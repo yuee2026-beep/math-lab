@@ -1,0 +1,14 @@
+{
+  "name": "mojing-math-lab",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "中文数学建模交互实验室",
+  "scripts": {
+    "dev": "node scripts/serve.mjs",
+    "build": "node scripts/build.mjs",
+    "preview": "node scripts/serve.mjs --dist",
+    "test": "node --test tests/*.test.mjs"
+  },
+  "engines": { "node": ">=20" }
+}

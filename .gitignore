@@ -1,0 +1,10 @@
+node_modules/
+dist/
+tmp/
+.env
+.env.*
+!.env.backend.example
+.dev.vars*
+*.log
+test-results/
+output/
