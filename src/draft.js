@@ -1,0 +1,60 @@
+import { STAGES, STAGE_IDS } from './content.js';
+import { shortId } from './utils.js';
+export const DRAFT_VERSION = 1;
+export function createDraft() {
+  return {
+    version: DRAFT_VERSION, experimentId: 1, attemptId: shortId(), createdAt: Date.now(), updatedAt: null,
+    lastRoute: '/experiment/1/intro', scope: 'guest',
+    stages: Object.fromEntries(STAGE_IDS.map(id => [id, { code: STAGES[id].template, note: '', savedCode: '', savedNote: '', savedAt: null, checks: [], hints: [] }])),
+    events: [], steps: {}, snapshots: []
+  };
+}
+export function normaliseDraft(input) {
+  if (!input || typeof input !== 'object' || input.version !== DRAFT_VERSION || input.experimentId !== 1 || !input.stages) throw new Error('这不是兼容的实验一草稿文件。');
+  const draft = createDraft();
+  draft.attemptId = typeof input.attemptId === 'string' && input.attemptId.length < 100 ? input.attemptId : draft.attemptId;
+  draft.createdAt = Number.isFinite(input.createdAt) ? input.createdAt : draft.createdAt;
+  draft.updatedAt = Number.isFinite(input.updatedAt) ? input.updatedAt : null;
+  draft.lastRoute = /^\/experiment\/1\/(intro|data|a|b|c|d|summary|extension)$/.test(input.lastRoute) ? input.lastRoute : draft.lastRoute;
+  for (const id of STAGE_IDS) {
+    const source = input.stages[id];
+    if (!source || typeof source.code !== 'string' || source.code.length > 200000 || typeof source.note !== 'string' || source.note.length > 10000) throw new Error('草稿中的代码或笔记格式不正确，或文件过大。');
+    const target = draft.stages[id];
+    target.code = source.code; target.note = source.note;
+    target.savedCode = typeof source.savedCode === 'string' && source.savedCode.length <= 200000 ? source.savedCode : '';
+    target.savedNote = typeof source.savedNote === 'string' && source.savedNote.length <= 10000 ? source.savedNote : '';
+    target.savedAt = Number.isFinite(source.savedAt) && target.savedCode ? source.savedAt : null;
+    target.checks = Array.isArray(source.checks) ? source.checks.filter(x => Number.isInteger(x) && x >= 0 && x < 3) : [];
+    target.hints = Array.isArray(source.hints) ? source.hints.filter(x => Number.isInteger(x) && x >= 0 && x < 3) : [];
+  }
+  // Imported files cannot authenticate a student or manufacture platform receipts.
+  draft.events = Array.isArray(input.events) ? input.events.slice(-600).filter(event => event && typeof event.type === 'string' && event.type.length < 60 && Number.isFinite(event.at)).map(event => ({ type: event.type, at: event.at, stage: STAGE_IDS.includes(event.stage) ? event.stage : undefined })) : [];
+  if (input.steps && typeof input.steps === 'object') for (const [id, step] of Object.entries(input.steps)) {
+    if (/^[a-z-]{1,30}$/.test(id) && Number.isFinite(step?.startTime) && Number.isFinite(step?.endTime)) draft.steps[id] = { startTime: step.startTime, endTime: step.endTime, visits: Math.min(999, Math.max(1, Number(step.visits) || 1)) };
+  }
+  return draft;
+}
+export const savedCount = draft => STAGE_IDS.filter(id => draft.stages[id].savedAt).length;
+export const isModified = (draft, id) => draft.stages[id].code !== (draft.stages[id].savedCode || STAGES[id].template) || draft.stages[id].note !== draft.stages[id].savedNote;
+export function saveStage(draft, id, now = Date.now()) {
+  const stage = draft.stages[id];
+  if (!stage || stage.code.trim() === STAGES[id].template.trim() || !stage.code.trim()) throw new Error('请先在模板中补充你的代码，再保存本题答案。');
+  stage.savedCode = stage.code; stage.savedNote = stage.note; stage.savedAt = now; draft.updatedAt = now;
+}
+export function recordStep(draft, id, now = Date.now()) {
+  const existing = draft.steps[id];
+  draft.steps[id] = { startTime: existing?.startTime ?? now, endTime: now, visits: (existing?.visits ?? 0) + 1 };
+}
+export function makeSnapshot(draft, identity = null, now = Date.now()) {
+  if (savedCount(draft) !== 4) throw new Error('请先保存四个编程任务的答案。');
+  if (STAGE_IDS.some(id => isModified(draft, id))) throw new Error('有修改尚未保存为本题答案，请先保存。');
+  return {
+    schemaVersion: 1, kind: 'experiment-final-snapshot', experimentId: 1,
+    attemptId: draft.attemptId, snapshotId: shortId(), createdAt: now,
+    student: identity ? { id: identity.id, displayName: identity.displayName } : null,
+    title: '人口预测：微分方程模型', startTime: draft.createdAt, endTime: now,
+    answers: STAGE_IDS.map(id => ({ taskId: id, title: STAGES[id].title, code: draft.stages[id].savedCode, observation: draft.stages[id].savedNote, savedAt: draft.stages[id].savedAt, hintsViewed: [...draft.stages[id].hints] })),
+    learningSteps: Object.entries(draft.steps).map(([id, step]) => ({ id, ...step })),
+    evaluation: { status: 'awaiting-teacher', score: null }, platformStatus: 'not-submitted'
+  };
+}
