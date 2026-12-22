@@ -46,7 +46,14 @@ export class Lab extends DurableObject {
       appid:env.ILAB_APPID,secret:env.ILAB_SECRET,upstream:'https://www.ilab-x.com',
       projectTitle:'AI-Assisted Engineering Modeling and Optimization Design'};
     // The teacher key is a generated 256-bit random credential, never a chosen password.
-    db.run("INSERT OR IGNORE INTO users VALUES('teacher:teacher','teacher','教师','teacher',NULL,?)",Date.now());
+    // Invalidate prior teacher logins on first migration and every credential rotation.
+    const version = digest(env.TEACHER_KEY_HASH);
+    db.transaction(() => {
+      const teacher = db.get("SELECT password_hash FROM users WHERE id='teacher:teacher'");
+      if (teacher?.password_hash === version) return;
+      db.run("DELETE FROM sessions WHERE user_id='teacher:teacher'");
+      db.run("INSERT INTO users VALUES('teacher:teacher','teacher','教师','teacher',?,?) ON CONFLICT(id) DO UPDATE SET password_hash=excluded.password_hash", version, Date.now());
+    });
     this.ready = Boolean(ready);
     this.service = createService({db,config,adapter:ready?createIlabClient(config):null,
       verifyTeacher:async key=>timingSafeEqual(Buffer.from(digest(key)),Buffer.from(env.TEACHER_KEY_HASH))});
