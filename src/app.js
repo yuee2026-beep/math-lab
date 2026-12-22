@@ -1,8 +1,11 @@
+import {trackVisits} from './visits.js';
+import {sendVisit} from './integration.js?v=stats1';
+let visits;
 import { POPULATION, YEARS, STAGE_IDS, STAGES, NAV_STEPS, EXTENSIONS, LEARNING_STEPS, COMMON_SETUP } from './content.js';
 import { icon, heroArt, experimentArt, populationChart, referenceChart, formulaBlock } from './visuals.js';
 import { createDraft, normaliseDraft, savedCount, isModified, saveStage, recordStep, makeSnapshot } from './draft.js';
 import { openDraftStorage } from './storage.js';
-import { DEFAULT_CONFIG, loadConfig, integrationReady, readPortalCallback, authenticateTicket, submitSnapshot, restoreSession, logout, clearSession, sendActivity, listSubmissions, getSubmission, retrySync } from './integration.js';
+import { DEFAULT_CONFIG, loadConfig, integrationReady, readPortalCallback, authenticateTicket, submitSnapshot, restoreSession, logout, clearSession, sendActivity, listSubmissions, getSubmission, retrySync } from './integration.js?v=stats1';
 import { escapeHTML as e, formatDate, downloadFile, highlightMatlab } from './utils.js';
 import { createReport, exportCode } from './report.js';
 
@@ -35,11 +38,23 @@ function markEvent(type, stage) {
   if (draft.events.length > 600) draft.events.shift();
 }
 function finishLearningStep() { if (activeLearningStep && draft.steps[activeLearningStep]) draft.steps[activeLearningStep].endTime = Date.now(); }
+let pendingActions=[], actionTimer;
 function queueProgress(kind, stepId) {
+  if(kind==='hint'||kind==='save')visits?.mark(kind);
   if (!identity || !integrationReady(config)) return;
   const attemptId = draft.attemptId;
+  clearTimeout(actionTimer);
+  if(kind==='hint'||kind==='save'){
+    pendingActions.push({kind,stepId});
+    if(pendingActions.length<8){
+      actionTimer=setTimeout(()=>queueProgress('batch'),5000);
+      return;
+    }
+    kind='batch';
+  }
+  const actions=pendingActions.splice(0);
   progressWrites = progressWrites.catch(() => {}).then(async () => {
-    const result = await sendActivity(config, attemptId, kind, stepId);
+    const result = await sendActivity(config, attemptId, kind, stepId, actions);
     progressError = ''; progressCount = result.progress;
     document.querySelectorAll('[data-progress-count]').forEach(el => el.textContent = `${progressCount} / 至少 10`);
     document.querySelectorAll('[data-progress-message]').forEach(el => el.textContent = '过程记录已连接');
@@ -95,7 +110,7 @@ function sidebar() {
 }
 function shell(content) {
   const label = route === '/home' ? '实验总览' : route === '/records' ? '学习记录' : `实验${['','一','二','三','四'][Number(route.split('/')[2])] || '一'}`;
-  return `${sidebar()}<div class="app-body"><header class="topbar"><div class="topbar-left"><button class="icon-btn mobile-menu" data-action="toggle-nav" aria-label="打开导航">${icon('menu')}</button><span class="topbar-root">课程空间</span>${icon('chevron',13)}<span>${label}</span></div><div class="topbar-actions"><span class="preview-badge"><span></span>${identity ? e(identity.displayName) : '本地预览'}</span><button class="topbar-backup" data-action="backup">${icon('download',16)}<span>草稿备份</span></button><span class="avatar" aria-label="${identity ? '已验证学习者' : '访客预览'}">${identity ? e(identity.displayName.slice(0,1)) : '访'}</span></div></header><main id="main-content" tabindex="-1">${connectedPanel()}${content}</main><footer class="page-footer"><span>模境实验室</span><span>从假设出发，让数据说话。</span><span>数学建模实验系列</span></footer></div><input type="file" id="draft-import" accept=".json,application/json" hidden/><input type="file" id="code-import" accept=".m,.txt,text/plain" hidden/>`;
+  return `${sidebar()}<div class="app-body"><header class="topbar"><div class="topbar-left"><button class="icon-btn mobile-menu" data-action="toggle-nav" aria-label="打开导航">${icon('menu')}</button><span class="topbar-root">课程空间</span>${icon('chevron',13)}<span>${label}</span></div><div class="topbar-actions"><span class="preview-badge"><span></span>${identity ? e(identity.displayName) : '本地预览'}</span><button class="topbar-backup" data-action="backup">${icon('download',16)}<span>草稿备份</span></button><span class="avatar" aria-label="${identity ? '已验证学习者' : '访客预览'}">${identity ? e(identity.displayName.slice(0,1)) : '访'}</span></div></header><main id="main-content" tabindex="-1">${connectedPanel()}${content}</main><footer class="page-footer"><span>模境实验室</span><span>访问统计仅保留 30 天浏览摘要，支持浏览器请勿跟踪设置。</span><span>数学建模实验系列</span></footer></div><input type="file" id="draft-import" accept=".json,application/json" hidden/><input type="file" id="code-import" accept=".m,.txt,text/plain" hidden/>`;
 }
 function homeView() {
   const count = savedCount(draft), hasDraft = draft.updatedAt;
@@ -163,7 +178,7 @@ function render() {
   bindHintEvents();
 }
 function navigate() {
-  finishLearningStep(); queueProgress('stop'); activeLearningStep = null;
+  const previousStep=activeLearningStep; finishLearningStep(); activeLearningStep = null;
   route = location.hash.slice(1) || '/home';
   if (!/^\/(home|records|experiment\/[1-4]\/(intro|data|a|b|c|d|summary|extension))$/.test(route)) route = '/home';
   mobileOpen = false;
@@ -174,6 +189,8 @@ function navigate() {
     else if (step === 'summary') beginLearningStep('summary');
     markEvent('visit',STAGE_IDS.includes(step) ? step : undefined); scheduleSave();
   }
+  if(previousStep && !activeLearningStep)queueProgress('stop');
+  visits?.mark(route.split('/').at(-1));
   render(); window.scrollTo({top:0,behavior:'instant'}); if (route === '/records' && identity) refreshRemoteRecords();
 }
 function bindHintEvents() {
@@ -209,7 +226,7 @@ document.addEventListener('click', async event => {
       if (config.environment !== 'mock') return;
       clearSession(); await persistNow(); identity = await authenticateTicket(config, 'demo:' + el.dataset.user); await loadIdentityDraft(); navigate();
     }
-    else if (action === 'logout') { queueProgress('stop'); await persistNow(); await progressWrites; try { await logout(config); } finally { identity = null; remoteSubmissions = []; await loadIdentityDraft(); navigate(); } }
+    else if (action === 'logout') { queueProgress('stop'); await persistNow(); await progressWrites; try { visits?.stop(); await logout(config); } finally { identity = null; remoteSubmissions = []; await loadIdentityDraft(); navigate(); } }
     else if (action === 'refresh-records') await refreshRemoteRecords();
     else if (action === 'show-records') { closeModal(); location.hash = '#/records'; }
     else if (action === 'retry-sync') { el.disabled = true; await retrySync(config, el.dataset.id); await refreshRemoteRecords(); }
@@ -231,7 +248,7 @@ document.addEventListener('click', async event => {
     else if (action === 'select-data') { selectedData = Number(el.dataset.index); render(); const box = document.querySelector('.data-table-scroll'), row = box?.querySelector(`[data-row="${selectedData}"]`); if (box && row) box.scrollTop = row.offsetTop - box.offsetTop - 60; recordStep(draft,'data-observe'); scheduleSave(); }
     else if (action === 'copy-data') { await copyText(COMMON_SETUP); beginLearningStep('data-units'); scheduleSave(); }
     else if (action === 'download-data') downloadFile('美国人口数据-1790-2010.csv','\uFEFF年份,人口（百万）\r\n'+YEARS.map((year,i)=>`${year},${POPULATION[i]}`).join('\r\n'),'text/csv;charset=utf-8');
-    else if (action === 'panel') { panels[id] = el.dataset.panel; beginLearningStep(`${id}-${el.dataset.panel === 'code' ? 'code' : 'theory'}`); scheduleSave(); render(); }
+    else if (action === 'panel') { panels[id] = el.dataset.panel; visits?.mark(panels[id]==='code'?'code':'theory'); beginLearningStep(`${id}-${el.dataset.panel === 'code' ? 'code' : 'theory'}`); scheduleSave(); render(); }
     else if (action === 'difference') { difference = el.dataset.value; render(); }
     else if (action === 'reference') openModal('教学参考图', `<span class="soft-badge">${e(STAGES[id].title)} · 趋势示意</span>${referenceChart(id)}<div class="reference-modal-note">${icon('info',18)}<p>依据教材图示重绘，帮助观察整体趋势。这不是你的代码运行结果，也不代表答案已被评阅。请结合公式、原始数据与自己的运行结果进行比较。</p></div>`, '', true);
     else if (action === 'copy-code') await copyText(draft.stages[id].code);
@@ -251,11 +268,11 @@ document.addEventListener('click', async event => {
       if (!identity) throw new Error('请从 iLAB 平台进入实验，完成身份识别后再提交。');
       if (!draft.aiUsage.confirmed) throw new Error('请先确认 AI 使用声明。');
       pendingSnapshot = makeSnapshot(draft,identity); await persistNow(); queueProgress('heartbeat'); await progressWrites; if (progressError) throw new Error(progressError);
-      openModal('确认提交最终代码？','<p>将提交四个任务已保存的代码、观察记录与过程摘要。提交期间继续编辑不会改变本次快照。本次代码将保存到学校数据库，由教师在本站工作台评阅。最终成绩与报告随后回传 iLAB。</p>',`${button('继续检查','close-modal')}${button('确认提交','confirm-submit','','primary','upload')}`);
+      openModal('确认提交最终代码？','<p>将提交四个任务已保存的代码、观察记录与过程摘要。提交期间继续编辑不会改变本次快照。本次代码将保存到实验数据库，由教师在本站工作台评阅。最终成绩与报告随后回传 iLAB。</p>',`${button('继续检查','close-modal')}${button('确认提交','confirm-submit','','primary','upload')}`);
     }
     else if (action === 'confirm-submit') {
       if (submitting || !pendingSnapshot) return; submitting = true; el.disabled = true; el.textContent = '正在提交…';
-      try { const receipt = await submitSnapshot(config,pendingSnapshot); draft.snapshots.push({ ...pendingSnapshot, platformStatus:'awaiting-review',receipt }); await persistNow(); openModal('已进入教师待评阅队列',`<p>四题代码与观察已保存到学校数据库。请在学习记录中查看成绩和教师反馈；当前尚未产生 iLAB 成绩回执。</p><p class="receipt-id">本站提交回执：${e(receipt.receiptId)}</p>`,button('查看学习记录','show-records','','primary')); }
+      try { const receipt = await submitSnapshot(config,pendingSnapshot); visits?.mark('submit'); visits?.flush(); draft.snapshots.push({ ...pendingSnapshot, platformStatus:'awaiting-review',receipt }); await persistNow(); openModal('已进入教师待评阅队列',`<p>四题代码与观察已保存到学校数据库。请在学习记录中查看成绩和教师反馈；当前尚未产生 iLAB 成绩回执。</p><p class="receipt-id">本站提交回执：${e(receipt.receiptId)}</p>`,button('查看学习记录','show-records','','primary')); }
       catch(error) { openModal('提交状态尚未确认',`<p>${e(error.message)}</p><p>本地代码与待提交快照均已保留。请先核对平台记录，再决定是否重试。</p>`,button('返回汇总','close-modal','','primary')); }
       finally { submitting = false; }
     }
@@ -339,7 +356,7 @@ document.addEventListener('keydown', event => {
   if (event.target.matches?.('.data-point') && ['Enter',' '].includes(event.key)) { event.preventDefault(); event.target.dispatchEvent(new MouseEvent('click',{bubbles:true})); }
 });
 document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'hidden') { queueProgress('stop'); persistNow().catch(()=>{}); } else if (activeLearningStep) queueProgress('start', activeLearningStep); });
-setInterval(() => { if (identity && activeLearningStep && document.visibilityState === 'visible') queueProgress('heartbeat'); }, 20000);
+setInterval(() => { if (identity && activeLearningStep && document.visibilityState === 'visible') queueProgress('heartbeat'); }, 90000);
 window.addEventListener('hashchange', navigate);
 
 async function loadIdentityDraft() {
@@ -364,6 +381,9 @@ async function initialise() {
   try { storage = await openDraftStorage(); const saved = await storage.get(storageKey); if (saved) draft = normaliseDraft(saved); storageState = saved ? 'saved' : 'ready'; }
   catch(error) { storageState = 'unavailable'; notice = error.message; }
   draft.scope = identity ? `student:${identity.id}` : 'guest';
-  navigate(); if (notice) toast(notice);
+  if(integrationReady(config)) {
+    try {visits=trackVisits(body=>sendVisit(config,body),Boolean(ticket));} catch {}
+  }
+  navigate(); visits?.flush(); if (notice) toast(notice);
 }
 initialise();

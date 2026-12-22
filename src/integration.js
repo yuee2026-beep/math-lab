@@ -32,7 +32,7 @@ function sessionToken() { try { return sessionStorage.getItem(SESSION_KEY); } ca
 export async function callBackend(config, path, body, signal) {
   if (!integrationReady(config)) throw new IntegrationUnavailableError();
   const token = sessionToken();
-  const response = await fetch(`${config.ilab.backendBaseUrl.replace(/\/$/, '')}${path}`, { method: body === undefined ? 'GET' : 'POST', credentials: 'omit', headers: { ...(body === undefined ? {} : { 'Content-Type': 'application/json' }), ...(token ? { Authorization: `Bearer ${token}` } : {}) }, body: body === undefined ? undefined : JSON.stringify(body), signal });
+  const response = await fetch(`${config.ilab.backendBaseUrl.replace(/\/$/, '')}${path}`, { method: body === undefined ? 'GET' : 'POST', credentials: 'omit', keepalive:path==='/api/activity', headers: { ...(body === undefined ? {} : { 'Content-Type': 'application/json' }), ...(token ? { Authorization: `Bearer ${token}` } : {}) }, body: body === undefined ? undefined : JSON.stringify(body), signal });
   const result = await response.json();
   if (response.status === 401) clearSession();
   if (!response.ok || result.ok !== true) { const error = new Error(result.message || '服务未确认接收，请保留草稿后重试。'); error.status = response.status; throw error; }
@@ -52,7 +52,7 @@ export async function restoreSession(config) {
   catch (error) { if (error.status === 401) return null; throw error; }
 }
 export async function logout(config) { try { await callBackend(config, '/api/logout', {}); } finally { clearSession(); } }
-export const sendActivity = (config, attemptId, kind, stepId) => callBackend(config, '/api/activity', { attemptId, kind, stepId });
+export const sendActivity = (config, attemptId, kind, stepId, actions=[]) => callBackend(config, '/api/activity', { attemptId, kind, stepId, actions });
 export const listSubmissions = async config => (await callBackend(config, '/api/submissions')).submissions;
 export const getSubmission = async (config, id) => (await callBackend(config, `/api/submissions/${id}`)).submission;
 export const retrySync = (config, id) => callBackend(config, `/api/submissions/${id}/sync`, {});
@@ -60,4 +60,12 @@ export async function submitSnapshot(config, snapshot) {
   const result = await callBackend(config, config.ilab.submitPath, { snapshot }, AbortSignal.timeout(30000));
   if (result.accepted !== true || typeof result.receiptId !== 'string' || !result.receiptId) throw new Error('平台暂未提供有效接收回执，请核对提交记录。');
   return { receiptId: result.receiptId, receivedAt: result.receivedAt || Date.now(), destination: result.destination, status: result.status };
+}
+
+export async function sendVisit(config,body){
+  const token=sessionToken();
+  const res=await fetch(config.ilab.backendBaseUrl+'/api/visits',{method:'POST',credentials:'omit',keepalive:true,referrerPolicy:'no-referrer',
+    headers:{'Content-Type':'application/json',...(token?{Authorization:'Bearer '+token}:{})},body:JSON.stringify(body)});
+  if(!res.ok)throw Error('统计暂不可用');
+  return res.json();
 }

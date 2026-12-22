@@ -211,3 +211,19 @@ test('configuration prevents public mock auth and accidental production activati
   assert.throws(()=>readConfig({ILAB_ENV:'sandbox',PUBLIC_ORIGIN:'https://school.example'}),/公共沙箱/);
   assert.throws(()=>readConfig({ILAB_ENV:'sandbox',PUBLIC_ORIGIN:'https://school.example',ILAB_ALLOW_INSECURE_SANDBOX:'true',ILAB_APPID:'14447',ILAB_SECRET:'synthetic',TOKEN_ENCRYPTION_KEY:randomBytes(32).toString('base64')}),/10000/);
 });
+
+test('batched saves and hints keep timing on the server and preserve all twelve learning steps',async t=>{
+  const f=await setup(t), id='batch_test';
+  for(const [step] of LEARNING_STEPS){
+    f.service.activity(f.student,id,'start',step);
+    f.advance(90000);
+    f.service.activity(f.student,id,'heartbeat');
+    f.advance(10000);
+    f.service.activity(f.student,id,'batch',null,[{kind:'save',stepId:step},{kind:'hint',stepId:step}]);
+  }
+  f.service.activity(f.student,id,'stop');
+  assert.equal(f.db.get('SELECT sum(elapsed_ms) AS ms FROM learning_steps').ms,LEARNING_STEPS.length*100000);
+  assert.equal(f.db.get("SELECT count(*) AS n FROM activity WHERE kind IN ('hint','save')").n,2*LEARNING_STEPS.length);
+  assert.throws(()=>f.service.activity(f.student,id,'batch',null,[{kind:'start',stepId:'data-units'}]));
+  assert.equal(f.service.progress(f.student,id),LEARNING_STEPS.length);
+});

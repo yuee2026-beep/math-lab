@@ -1,3 +1,4 @@
+import { createMetrics } from './metrics.mjs';
 import { createRouter } from './routes.mjs';
 import { createServer } from 'node:http';
 import { readFile, mkdir, writeFile } from 'node:fs/promises';
@@ -27,7 +28,10 @@ export async function createApplication(config, overrides = {}) {
   const db = overrides.db || openDatabase(config.database);
   const service = createService({ db, config, adapter: overrides.adapter || (config.mode === 'mock' ? createMockIlab(overrides.now) : createIlabClient(config)), now: overrides.now });
   await service.bootstrapTeacher(config.teacherUsername, config.teacherPassword);
-  const route = createRouter(service, config);
+  let last=0;
+  const metrics=createMetrics({...db,bytes:()=>db.get('PRAGMA page_count').page_count*db.get('PRAGMA page_size').page_size,
+    takeCounts(){const n=db.get('SELECT total_changes() n').n, writes=n-last;last=n;return {writes,reads:0};}},overrides.now);
+  const route = createRouter(service, config, metrics);
   const server = createServer(async (req, res) => {
     const send = (status, data) => { res.writeHead(status, { 'Content-Type': 'application/json; charset=utf-8' }); res.end(JSON.stringify(data)); };
     res.setHeader('Cache-Control', 'no-store');
@@ -42,7 +46,7 @@ export async function createApplication(config, overrides = {}) {
         if (req.method === 'OPTIONS') {
           res.writeHead(204, { 'Access-Control-Allow-Headers': 'Authorization, Content-Type', 'Access-Control-Allow-Methods': 'GET, POST, OPTIONS', 'Access-Control-Max-Age': '600' }); return res.end();
         }
-        return await route({ req, res, url, path, send });
+        try { return await route({ req, res, url, path, send }); } finally { metrics.record(); }
       }
       if (!config.serveFrontend || req.method !== 'GET') throw new ApiError(404, '未找到页面。');
       if (path === '/config.json') {

@@ -23,12 +23,12 @@ export function createService({ db, config, adapter, now = Date.now, verifyTeach
     db.run('INSERT INTO logins(user_id,at,method) VALUES(?,?,?)', user.id, now(), method);
     return { ok: true, sessionToken: token, expiresAt, student: user.role === 'student' ? { id: user.id, displayName: user.display_name, username: user.username } : undefined, teacher: user.role === 'teacher' ? { id: user.id, displayName: user.display_name } : undefined, environment: config.mode };
   }
-  function tick(user, attemptId) {
+  function tick(user, attemptId, updateClock=true) {
     const attempt = db.get('SELECT * FROM attempts WHERE id=? AND user_id=?', attemptId, user.id);
     if (attempt?.active_step) {
       const delta = Math.max(0, Math.min(120000, now() - attempt.last_tick));
       db.run('UPDATE learning_steps SET ended_at=?,elapsed_ms=elapsed_ms+? WHERE attempt_id=? AND user_id=? AND step_id=?', now(), delta, attemptId, user.id, attempt.active_step);
-      db.run('UPDATE attempts SET last_tick=? WHERE id=? AND user_id=?', now(), attemptId, user.id);
+      if (updateClock) db.run('UPDATE attempts SET last_tick=? WHERE id=? AND user_id=?', now(), attemptId, user.id);
     }
     return attempt;
   }
@@ -91,18 +91,19 @@ export function createService({ db, config, adapter, now = Date.now, verifyTeach
       if (db.get('SELECT password_hash FROM users WHERE id=?',user.id)?.password_hash !== user.password_hash) throw new ApiError(401,'密码已更改，请重新登录。');
       return issueSession(user, 'teacher-password');
     },
-    activity(user, attemptId, kind, stepId) {
+    activity(user, attemptId, kind, stepId, actions=[]) {
+      if (!Array.isArray(actions) || actions.length>8 || actions.some(a=>!['hint','save'].includes(a?.kind)||!Object.hasOwn(STEP_TITLES,a.stepId))) throw new ApiError(400,'操作摘要无效。');
       identifier(attemptId);
-      if (!['start', 'heartbeat', 'stop', 'save', 'hint'].includes(kind) || (kind === 'start' && !STEP_TITLES[stepId])) throw new ApiError(400, '学习事件无效。');
+      if (!['start', 'heartbeat', 'stop', 'save', 'hint','batch'].includes(kind) || (kind === 'start' && !Object.hasOwn(STEP_TITLES,stepId))) throw new ApiError(400, '学习事件无效。');
       if (db.get('SELECT id FROM submissions WHERE user_id=? AND attempt_id=?', user.id, attemptId)) return;
       db.transaction(() => {
-        db.run('INSERT INTO attempts(id,user_id,started_at,last_tick) VALUES(?,?,?,?) ON CONFLICT DO NOTHING', attemptId, user.id, now(), now());
-        tick(user, attemptId);
+        if (kind==='start' || kind==='stop' || kind==='heartbeat') tick(user,attemptId,kind==='heartbeat');
         if (kind === 'start') {
+          db.run('INSERT INTO attempts(id,user_id,started_at,last_tick,active_step) VALUES(?,?,?,?,?) ON CONFLICT(id,user_id) DO UPDATE SET active_step=excluded.active_step,last_tick=excluded.last_tick',attemptId,user.id,now(),now(),stepId);
           db.run('INSERT INTO learning_steps(attempt_id,user_id,step_id,started_at,ended_at) VALUES(?,?,?,?,?) ON CONFLICT(attempt_id,user_id,step_id) DO UPDATE SET visits=visits+1', attemptId, user.id, stepId, now(), now());
-          db.run('UPDATE attempts SET active_step=?,last_tick=? WHERE id=? AND user_id=?', stepId, now(), attemptId, user.id);
-        } else if (kind === 'stop') db.run('UPDATE attempts SET active_step=NULL WHERE id=? AND user_id=?', attemptId, user.id);
-        if (kind !== 'heartbeat') db.run('INSERT INTO activity(user_id,attempt_id,kind,step_id,at) VALUES(?,?,?,?,?)', user.id, attemptId, kind, STEP_TITLES[stepId] ? stepId : null, now());
+        } else if (kind === 'stop') db.run('UPDATE attempts SET active_step=NULL WHERE id=? AND user_id=? AND active_step IS NOT NULL', attemptId, user.id);
+        for (const a of actions) db.run('INSERT INTO activity(user_id,attempt_id,kind,step_id,at) VALUES(?,?,?,?,?)',user.id,attemptId,a.kind,a.stepId,now());
+        if (kind !== 'heartbeat' && kind !== 'batch') db.run('INSERT INTO activity(user_id,attempt_id,kind,step_id,at) VALUES(?,?,?,?,?)', user.id, attemptId, kind, STEP_TITLES[stepId] ? stepId : null, now());
       });
     },
     progress(user, attemptId) { return db.get('SELECT COUNT(*) AS count FROM learning_steps WHERE user_id=? AND attempt_id=? AND elapsed_ms>0', user.id, attemptId).count; },

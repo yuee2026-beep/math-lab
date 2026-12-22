@@ -1,5 +1,5 @@
 import { ApiError } from './model.mjs';
-export function createRouter(service, config) {
+export function createRouter(service, config, metrics) {
   const attempts = new Map();
   function rateLimit(key, max) {
     const time = Date.now(), entry = attempts.get(key);
@@ -8,10 +8,10 @@ export function createRouter(service, config) {
     if (attempts.size > 5000) for (const [k, v] of attempts) if (v.until < time) attempts.delete(k);
     if (attempts.size > 10000) throw new ApiError(429, '服务繁忙，请稍后重试。');
   }
-  async function jsonBody(req) {
+  async function jsonBody(req,limit=3_000_000) {
     if (!/^application\/json\b/i.test(req.headers['content-type'] || '')) throw new ApiError(415, '请使用 JSON 请求。');
     let size = 0; const chunks = [];
-    for await (const chunk of req) { size += chunk.length; if (size > 3_000_000) throw new ApiError(413, '请求内容过大。'); chunks.push(chunk); }
+    for await (const chunk of req) { size += chunk.length; if (size > limit) throw new ApiError(413, '请求内容过大。'); chunks.push(chunk); }
     try { const body = JSON.parse(Buffer.concat(chunks).toString('utf8')); if (!body || typeof body !== 'object' || Array.isArray(body)) throw new Error(); return body; }
     catch { throw new ApiError(400, '请求格式无效。'); }
   }
@@ -30,7 +30,13 @@ export function createRouter(service, config) {
       return send(200, await service.loginTeacher(body.username, body.password));
     }
     const token = (req.headers.authorization || '').match(/^Bearer ([A-Za-z0-9_-]+)$/)?.[1];
+    if (path === '/api/visits' && method === 'POST') {
+      rateLimit('visits:'+req.socket.remoteAddress,600);
+      const auth=token ? service.authenticateSession(token,'student') : null;
+      return send(200,{ok:true,accepted:metrics.visit(await jsonBody(req,2048),Boolean(auth))});
+    }
     const user = service.authenticateSession(token, path.startsWith('/api/teacher/') ? 'teacher' : undefined);
+    if (path === '/api/teacher/metrics' && method === 'GET') return send(200,{ok:true,...metrics.report()});
     if (path === '/api/teacher/password' && method === 'POST') {
       rateLimit('change:'+user.id,10);
       return send(200,await service.changePassword(user,await jsonBody(req)));
@@ -39,7 +45,7 @@ export function createRouter(service, config) {
     if (path === '/api/logout' && method === 'POST') { service.logout(token); return send(200, { ok: true }); }
     if (path === '/api/activity' && method === 'POST') {
       if (user.role !== 'student') throw new ApiError(403, '需要学生身份。');
-      const body = await jsonBody(req); service.activity(user, body.attemptId, body.kind, body.stepId); return send(200, { ok: true, progress: service.progress(user, body.attemptId) });
+      const body = await jsonBody(req); service.activity(user, body.attemptId, body.kind, body.stepId, body.actions); return send(200, { ok: true, progress: service.progress(user, body.attemptId) });
     }
     if (path === '/api/ilab/submissions' && method === 'POST') {
       if (user.role !== 'student') throw new ApiError(403, '需要学生身份。');

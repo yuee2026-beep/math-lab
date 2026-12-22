@@ -1,3 +1,5 @@
+import {visitorView,resourcesView} from './metrics.js';
+let metrics=null,range=7;
 import { loadConfig, integrationReady } from '../src/integration.js';
 import { escapeHTML as e, formatDate, downloadFile } from '../src/utils.js';
 const root = document.querySelector('#teacher-app'), sessionKey = 'math-lab.teacher.session';
@@ -10,7 +12,7 @@ function message(text) { const box = document.querySelector('#teacher-message');
 function token() { try { return sessionStorage.getItem(sessionKey); } catch { return null; } }
 async function api(path, body, raw = false) {
   const response = await fetch(config.ilab.backendBaseUrl.replace(/\/$/,'') + path, { method:body === undefined ? 'GET':'POST', credentials:'omit', headers:{ ...(token() ? {Authorization:'Bearer '+token()}:{}), ...(body === undefined ? {} : {'Content-Type':'application/json'}) }, body:body === undefined ? undefined:JSON.stringify(body), signal:AbortSignal.timeout(100000) });
-  if (response.status === 401 && teacher) { teacher=null; changing=false; sessionStorage.removeItem(sessionKey); render(); }
+  if (response.status === 401 && teacher) { teacher=null; view='queue'; metrics=null; changing=false; sessionStorage.removeItem(sessionKey); render(); }
   if (raw && response.ok) return response.text();
   const data = await response.json(); if (!response.ok || !data.ok) throw new Error(data.message || '操作未完成。'); return data;
 }
@@ -53,7 +55,7 @@ function passwordView() {
 }
 function render() {
   if ((changing && teacher) || setupCode) { root.innerHTML=passwordView(); return; }
-  root.innerHTML=!teacher ? loginView() : `${header()}<div class="teacher-navigation"><button class="${view==='queue'?'active':''}" data-action="queue">作品评阅</button><button class="${view==='audit'?'active':''}" data-action="audit">登录与操作记录</button><a href="../" target="_blank" rel="noopener">打开学生实验 ↗</a></div><main id="teacher-main" class="teacher-main">${view==='queue'?queueView():auditView()}</main>`;
+  root.innerHTML=!teacher ? loginView() : `${header()}<div class="teacher-navigation"><button class="${view==='queue'?'active':''}" data-action="queue">作品评阅</button><button class="${view==='audit'?'active':''}" data-action="audit">登录与操作记录</button><button class="${view==='visits'?'active':''}" data-action="visits">访问统计</button><button class="${view==='resources'?'active':''}" data-action="resources">系统资源监控</button><a href="../" target="_blank" rel="noopener">打开学生实验 ↗</a></div><main id="teacher-main" class="teacher-main">${view==='queue'?queueView():view==='visits'?visitorView(metrics,range):view==='resources'?resourcesView(metrics):auditView()}</main>`;
 }
 function rememberForm() {
   const form=document.querySelector('#grade-form'); if (!form || !selected) return;
@@ -77,7 +79,7 @@ document.addEventListener('submit',async event=>{
           password:fields.password.value,newPassword:fields.next.value
         });
         setupCode=null; changing=false; sessionStorage.removeItem(sessionKey);
-        teacher=null; selected=null; submissions=[]; audit=null; gradeDrafts.clear();
+        teacher=null; view='queue'; metrics=null; selected=null; submissions=[]; audit=null; gradeDrafts.clear();
         render(); message('密码已保存，请使用新密码登录。');
       } catch(error) { form.querySelector('#password-error').textContent=error.message; }
       finally { button.disabled=false; }
@@ -100,10 +102,19 @@ document.addEventListener('click',async event=>{
     const action=el.dataset.action;
     if(action==='change-password' && teacher && !busy) {rememberForm(); changing=true; render();}
     if(action==='cancel-password') {changing=false; setupCode=null; render();}
-    if(action==='logout') { await api('/api/logout',{}); sessionStorage.removeItem(sessionKey); teacher=null; selected=null; gradeDrafts.clear(); render(); }
+    if(action==='logout') { await api('/api/logout',{}); sessionStorage.removeItem(sessionKey); teacher=null; view='queue'; metrics=null; selected=null; gradeDrafts.clear(); render(); }
     if(action==='select' && !busy) { rememberForm(); await loadSelected(el.dataset.id); }
     if(action==='refresh') { rememberForm(); if(selected) selected=(await api(`/api/teacher/submissions/${selected.id}`)).submission; await loadQueue(); }
     if(action==='previous' || action==='next') { rememberForm(); page+=action==='next'?1:-1; await loadQueue(); }
+    if(action==='range' && metrics){range=Number(el.dataset.days);render();}
+    if(['visits','resources','reload-metrics'].includes(action)){
+      rememberForm();
+      const response=await api('/api/teacher/metrics');
+      if(!teacher)return;
+      metrics=response;
+      if(action!=='reload-metrics')view=action;
+      render();
+    }
     if(action==='queue') { view='queue'; await loadQueue(); }
     if(action==='audit' || action==='audit-next' || action==='audit-previous') { rememberForm(); if(action==='audit-next') auditPage++; if(action==='audit-previous') auditPage--; view='audit'; audit=(await api('/api/teacher/audit?page='+auditPage)); render(); }
     if(action==='fill-step-scores') { const value=document.querySelector('#grade-form').elements.score.value; if(value==='' || !Number.isInteger(Number(value)) || Number(value)<0 || Number(value)>100) throw new Error('请先填写有效总分。'); document.querySelectorAll('[data-step]').forEach(input=>input.value=value); rememberForm(); }
