@@ -1,9 +1,9 @@
 {
-  "mode": "prototype",
+  "mode": "connected",
   "siteName": "模境实验室",
   "ilab": {
-    "enabled": false,
-    "backendBaseUrl": "",
+    "enabled": true,
+    "backendBaseUrl": "https://math-lab-14447.mojing-math-lab.workers.dev",
     "authPath": "/api/ilab/auth",
     "submitPath": "/api/ilab/submissions",
     "portalUrl": "https://www.ilab-x.com/"
@@ -12,5 +12,6 @@
     "enabled": true,
     "provider": "jdoodle-handoff",
     "url": "https://www.jdoodle.com/api/redirect-to-post/execute-octave-matlab-online"
-  }
+  },
+  "environment": "production"
 }
