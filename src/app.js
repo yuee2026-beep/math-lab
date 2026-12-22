@@ -54,7 +54,7 @@ async function refreshRemoteRecords() {
   finally { remoteLoading = false; if (route === '/records') render(); }
 }
 function connectedPanel() {
-  if (!integrationReady(config)) return '';
+  if (!integrationReady(config)) return '<div class="connection-banner"><span>体验模式 · 仅在本机保存，无法提交成绩</span><a class="btn btn-quiet" href="./teacher/" target="_blank" rel="noopener">教师工作台</a></div>';
   return `<div class="connection-banner"><span>${config.environment === 'mock' ? '本机模拟联调 · 不会上传真实 iLAB' : config.environment === 'sandbox' ? '官方沙箱联调 · 测试数据' : 'iLAB 正式课程'}${identity ? ` · ${e(identity.displayName)}` : ' · 请从 iLAB 进入'}</span><span data-progress-message>${identity ? e(progressError || '过程记录已连接') : ''}</span><div>${config.environment === 'mock' && !identity ? '<button class="btn btn-quiet" data-action="demo-login" data-user="student_a">登录演示学生甲</button><button class="btn btn-quiet" data-action="demo-login" data-user="student_b">登录演示学生乙</button>' : ''}${identity ? '<button class="btn btn-quiet" data-action="logout">退出登录</button>' : ''}<a class="btn btn-quiet" href="./teacher/" target="_blank" rel="noopener">教师工作台</a></div></div>`;
 }
 function aiDisclosure() {
