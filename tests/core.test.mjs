@@ -62,6 +62,9 @@ test('a successful HTTP response without a business receipt is not a successful 
   }finally{globalThis.fetch=original;}
 });
 test('frontend configuration rejects secrets and unsupported runner destinations',()=>{
+  assert.equal(validateConfig({mode:'connected',environment:'sandbox',ilab:{backendBaseUrl:'http://127.0.0.1:4193'}}).environment,'sandbox');
+  assert.throws(()=>validateConfig({mode:'connected',environment:'sandbox',ilab:{backendBaseUrl:'http://public.example'}}),/HTTPS/);
+  assert.throws(()=>validateConfig({mode:'connected',environment:'production',ilab:{backendBaseUrl:'http://127.0.0.1:4193'}}),/HTTPS/);
   assert.throws(()=>validateConfig({...DEFAULT_CONFIG,SECRET:'test'}),/密钥/);
   assert.throws(()=>validateConfig({...DEFAULT_CONFIG,ilab:{SECRET:'test'}}),/密钥/);
   assert.throws(()=>validateConfig({...DEFAULT_CONFIG,ilab:{backendBaseUrl:'http://insecure.example'}}),/HTTPS/);

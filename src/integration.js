@@ -13,7 +13,7 @@ export function validateConfig(raw) {
   const containsSecret = value => value && typeof value === 'object' && Object.entries(value).some(([key, nested]) => /secret|password|private.?key|access.?token/i.test(key) || containsSecret(nested));
   if (containsSecret(raw)) throw new Error('前端配置不能包含服务端密钥。');
   const config = { ...DEFAULT_CONFIG, ...raw, ilab: { ...DEFAULT_CONFIG.ilab, ...raw.ilab }, onlineRunner: { ...DEFAULT_CONFIG.onlineRunner, ...raw.onlineRunner } };
-  if (config.ilab.backendBaseUrl && !/^https:\/\//.test(config.ilab.backendBaseUrl) && !(config.environment === 'mock' && /^http:\/\/(127\.0\.0\.1|localhost)(:\d+)?$/.test(config.ilab.backendBaseUrl))) throw new Error('平台服务地址必须使用 HTTPS。');
+  if (config.ilab.backendBaseUrl && !/^https:\/\//.test(config.ilab.backendBaseUrl) && !(['mock','sandbox'].includes(config.environment) && /^http:\/\/(127\.0\.0\.1|localhost)(:\d+)?$/.test(config.ilab.backendBaseUrl))) throw new Error('平台服务地址必须使用 HTTPS。');
   if (!/^https:\/\/(www\.)?jdoodle\.com\/api\/redirect-to-post\//.test(config.onlineRunner.url)) throw new Error('在线运行入口配置无效。');
   return config;
 }
