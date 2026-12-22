@@ -18,6 +18,11 @@ export function validateConfig(raw) {
   return config;
 }
 export function integrationReady(config) { return config.mode === 'connected' && config.ilab.enabled === true && Boolean(config.ilab.backendBaseUrl); }
+export function readPortalCallback(href) {
+  const url = new URL(href), ticket = url.searchParams.get('ticket');
+  for (const key of ['ticket', 'token', 'access_token']) url.searchParams.delete(key);
+  return { ticket, cleanUrl: url.pathname + url.search + url.hash };
+}
 export class IntegrationUnavailableError extends Error {
   constructor() { super('教学平台尚未连接。请先下载实验报告与代码，正式提交将在平台接通后开放。'); this.name = 'IntegrationUnavailableError'; }
 }

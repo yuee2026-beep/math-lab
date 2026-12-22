@@ -2,7 +2,7 @@ import { POPULATION, YEARS, STAGE_IDS, STAGES, NAV_STEPS, EXTENSIONS, LEARNING_S
 import { icon, heroArt, experimentArt, populationChart, referenceChart, formulaBlock } from './visuals.js';
 import { createDraft, normaliseDraft, savedCount, isModified, saveStage, recordStep, makeSnapshot } from './draft.js';
 import { openDraftStorage } from './storage.js';
-import { DEFAULT_CONFIG, loadConfig, integrationReady, authenticateTicket, submitSnapshot, restoreSession, logout, clearSession, sendActivity, listSubmissions, getSubmission, retrySync } from './integration.js';
+import { DEFAULT_CONFIG, loadConfig, integrationReady, readPortalCallback, authenticateTicket, submitSnapshot, restoreSession, logout, clearSession, sendActivity, listSubmissions, getSubmission, retrySync } from './integration.js';
 import { escapeHTML as e, formatDate, downloadFile, highlightMatlab } from './utils.js';
 import { createReport, exportCode } from './report.js';
 
@@ -351,8 +351,8 @@ async function loadIdentityDraft() {
   draft.scope = identity ? 'student:' + identity.id : 'guest';
 }
 async function initialise() {
-  const params = new URLSearchParams(location.search), ticket = params.get('ticket');
-  if (ticket) { params.delete('ticket'); history.replaceState(null,'',location.pathname+(params.size ? `?${params}` : '')+location.hash); }
+  const { ticket, cleanUrl } = readPortalCallback(location.href);
+  if (cleanUrl !== location.pathname + location.search + location.hash) history.replaceState(null,'',cleanUrl);
   let notice;
   try { config = await loadConfig(); } catch(error) { config = DEFAULT_CONFIG; notice = error.message; }
   if (!ticket && integrationReady(config)) { try { identity = await restoreSession(config); if (identity) storageKey = `student:${identity.id}:experiment-1`; } catch(error) { notice = error.message; } }

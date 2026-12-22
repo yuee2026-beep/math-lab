@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { POPULATION, YEARS, STAGES, STAGE_IDS } from '../src/content.js';
 import { createDraft, normaliseDraft, saveStage, savedCount, isModified, makeSnapshot } from '../src/draft.js';
 import { createReport, exportCode } from '../src/report.js';
-import { DEFAULT_CONFIG, validateConfig, integrationReady, callBackend, submitSnapshot, IntegrationUnavailableError } from '../src/integration.js';
+import { DEFAULT_CONFIG, validateConfig, integrationReady, readPortalCallback, callBackend, submitSnapshot, IntegrationUnavailableError } from '../src/integration.js';
 
 test('source data preserves all 23 observations, decade spacing and population units',()=>{
   assert.equal(POPULATION.length,23); assert.equal(YEARS.length,23);
@@ -50,6 +50,12 @@ test('prototype mode cannot make an authentication or submission request',async(
     await assert.rejects(submitSnapshot(DEFAULT_CONFIG,{}),IntegrationUnavailableError);
     assert.equal(requests,0);
   }finally{globalThis.fetch=original;}
+});
+
+test('portal callback removes URL credentials while only accepting the ticket for authentication',()=>{
+  assert.deepEqual(readPortalCallback('https://school.example/lab/?ticket=a%2Bb%252B&token=unused&access_token=unused&course=1#/experiment/1'),{ticket:'a+b%2B',cleanUrl:'/lab/?course=1#/experiment/1'});
+  assert.deepEqual(readPortalCallback('https://school.example/lab/?token=never-a-ticket'),{ticket:null,cleanUrl:'/lab/'});
+  assert.deepEqual(readPortalCallback('https://school.example/lab/?ticket=&course=1'),{ticket:'',cleanUrl:'/lab/?course=1'});
 });
 test('a successful HTTP response without a business receipt is not a successful submission',async()=>{
   const connected=validateConfig({...DEFAULT_CONFIG,mode:'connected',ilab:{enabled:true,backendBaseUrl:'https://example.edu'}});
