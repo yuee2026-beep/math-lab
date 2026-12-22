@@ -172,13 +172,14 @@ export function createService({ db, config, adapter, now = Date.now }) {
           token = { ...token, ...fresh, calls: 0 }; storeToken(submission.user_id, token);
         }
         const call = async (method, ...args) => { token.calls++; storeToken(submission.user_id, token); return adapter[method](token.current, ...args); };
-        const found = await call('find', id, payload.username);
+        const found = await call('find', id);
         if (found) {
           const keys = ['originId', 'username', 'title', 'score', 'status', 'startTime', 'endTime', 'timeUsed'];
           const sameSteps = Array.isArray(found.steps) && found.steps.length === payload.steps.length && payload.steps.every((step, i) => Object.keys(step).every(key => stable(found.steps[i]?.[key]) === stable(step[key])));
           if (keys.some(key => stable(found[key]) !== stable(payload[key])) || String(found.appid) !== payload.appid || !sameSteps || (found.ai_data && stable(found.ai_data) !== stable(payload.ai_data))) { update('conflict', 'iLAB 已有同编号但内容不同的记录，已停止自动回传。'); return this.detail(user, id); }
-          db.run('UPDATE outbox SET result_receipt=? WHERE submission_id=?', String(found.id || found.originId), id);
-          if (found.attachment) db.run('UPDATE outbox SET report_receipt=? WHERE submission_id=?', String(found.attachment), id);
+          if (!job.result_receipt) db.run('UPDATE outbox SET result_receipt=? WHERE submission_id=?', String(found.id || found.originId), id);
+          const attachment = found.attachmentId || found.attachment;
+          if (attachment && ['string','number'].includes(typeof attachment)) db.run('UPDATE outbox SET report_receipt=? WHERE submission_id=?', String(attachment), id);
         } else if (job.result_receipt) {
           update('unknown', '曾收到结果回执，但平台查询尚未找到该记录，请稍后核对。'); return this.detail(user, id);
         } else {

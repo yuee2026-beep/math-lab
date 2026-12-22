@@ -53,6 +53,24 @@ test('server timings cap idle gaps and final snapshots are immutable and idempot
   assert.throws(()=>f.service.submit(f.student,{...retry,snapshotId:'new_snapshot'}),/已有/);
   f.grade(s.id); assert.throws(()=>f.grade(s.id),/锁定/);
 });
+
+test('iLAB step duration follows the recorded time window while preserving active time across revisits',async t=>{
+  const f=await setup(t),attempt='revisited_attempt';
+  f.service.activity(f.student,attempt,'start','data-observe');f.advance(2500);
+  f.service.activity(f.student,attempt,'stop');f.advance(300000);
+  f.service.activity(f.student,attempt,'start','data-observe');f.advance(1500);
+  f.service.activity(f.student,attempt,'stop');
+  f.progress(attempt);const s=f.service.submit(f.student,f.input(attempt));f.grade(s.id);
+  const original=f.service.detail(f.teacher,s.id).snapshot.learningSteps.find(step=>step.id==='data-observe');
+  const payload=JSON.parse(f.db.get('SELECT payload FROM outbox WHERE submission_id=?',s.id).payload);
+  const step=payload.steps.find(item=>item.title===original.title);
+  assert.equal(step.startTime,original.startTime);assert.equal(step.endTime,original.endTime);
+  assert.equal(step.timeUsed,Math.floor((original.endTime-original.startTime)/1000));
+  assert.equal(step.ext_data.activeTimeUsed,original.timeUsed);
+  assert.ok(step.timeUsed>original.timeUsed);
+  assert.ok(step.remarks.includes('有效活动用时'));
+  await f.service.sync(f.teacher,s.id);assert.equal(f.service.detail(f.student,s.id).grade.score,83);
+});
 test('AI declarations and complete teacher step scores are required; client scores stay untrusted',async t=>{
   const f=await setup(t); f.progress('attempt_test');
   for(const ai of [{...emptyAi(),confirmed:false},{...emptyAi(),ai_call_count:2},{...emptyAi(),ai_call_count:-1}]) assert.throws(()=>f.service.submit(f.student,{...f.input(),aiUsage:ai}),/AI/);
@@ -74,9 +92,19 @@ test('report failure preserves result receipt and retry sends only the missing r
   detail=await f.service.sync(f.teacher,s.id);
   assert.equal(detail.sync.state,'synced'); assert.ok(detail.sync.reportReceipt); assert.equal(uploads,1); assert.equal(attaches,2);
 });
+
+test('attachmentId returned by the official sandbox reconciles a lost report receipt without re-uploading',async t=>{
+  let attaches=0;
+  const f=await setup(t,{adapter:mock=>({...mock,attach:async(_token,id)=>{attaches++;mock.records.get(id).attachmentId='1294';throw new IlabError('Synthetic lost report receipt','unknown');}})});
+  const s=f.submit();f.grade(s.id);
+  assert.equal((await f.service.sync(f.teacher,s.id)).sync.state,'unknown');
+  const result=await f.service.sync(f.teacher,s.id);
+  assert.equal(result.sync.state,'synced');assert.equal(result.sync.reportReceipt,'1294');assert.equal(attaches,1);
+  assert.equal(result.sync.resultReceipt,'mock_result_'+s.id);
+});
 test('a timed-out result is reconciled without another upload; extra echo fields are tolerated',async t=>{
   let uploads=0;
-  const f=await setup(t,{adapter:mock=>({...mock,upload:async(...args)=>{uploads++;await mock.upload(...args);throw new IlabError('Synthetic lost receipt','unknown');},find:async(...args)=>{const record=await mock.find(...args);return record?{...record,appid:10000,steps:record.steps.map(s=>({...s,remarks:'server default',ext_data:{}}))}:null;}})});
+  const f=await setup(t,{adapter:mock=>({...mock,upload:async(...args)=>{uploads++;await mock.upload(...args);throw new IlabError('Synthetic lost receipt','unknown');},find:async(...args)=>{const record=await mock.find(...args);return record?{...record,appid:10000,steps:record.steps.map(s=>({...s,platformNote:'server default'}))}:null;}})});
   f.config.appid='10000'; const s=f.submit();f.grade(s.id);
   assert.equal((await f.service.sync(f.teacher,s.id)).sync.state,'unknown');
   assert.equal((await f.service.sync(f.teacher,s.id)).sync.state,'synced'); assert.equal(uploads,1);
@@ -88,6 +116,23 @@ test('conflicting platform records are never overwritten',async t=>{
   assert.equal((await f.service.sync(f.teacher,s.id)).sync.state,'conflict');
   await assert.rejects(f.service.sync(f.teacher,s.id),/不同/);
   assert.equal(f.mock.records.get(s.id).score,99);
+});
+
+test('originId query omits the failing optional username filter but still rejects another student identity',async t=>{
+  let requested;
+  const client=createIlabClient({upstream:'http://39.105.173.29',appid:'10000',secret:'synthetic-secret'},async url=>{
+    requested=url;
+    return new Response(JSON.stringify({meta:{total:'0',start:'1',size:'0'},data:[]}));
+  });
+  assert.equal(await client.find('synthetic-token','synthetic_origin','student_a'),null);
+  assert.equal(requested.searchParams.get('originId'),'synthetic_origin');
+  assert.equal(requested.searchParams.get('start'),'1');
+  assert.equal(requested.searchParams.has('username'),false);
+  const f=await setup(t),s=f.submit();f.grade(s.id);
+  const payload=JSON.parse(f.db.get('SELECT payload FROM outbox WHERE submission_id=?',s.id).payload);
+  f.mock.records.set(s.id,{...payload,username:'student_b'});
+  assert.equal((await f.service.sync(f.teacher,s.id)).sync.state,'conflict');
+  assert.equal(f.mock.records.get(s.id).username,'student_b');
 });
 test('expired tokens use original-token refresh with a strict limit; fresh login resumes queued work',async t=>{
   let refreshes=0;

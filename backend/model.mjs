@@ -66,7 +66,7 @@ export function toIlabPayload(config, submission, grade) {
     timeUsed: Math.max(1, Math.ceil((snapshot.endTime - snapshot.startTime) / 1000)),
     steps: snapshot.learningSteps.map((step, i) => {
       const marked = grade.steps.find(s => s.id === step.id);
-      return { seq: i + 1, title: step.title, startTime: step.startTime, endTime: step.endTime, timeUsed: step.timeUsed, expectTime: step.id.endsWith('-code') ? 600 : 120, maxScore: 100, score: marked.score, repeatCount: step.visits, evaluation: marked.evaluation, scoringModel: marked.scoringModel };
+      return { seq: i + 1, title: step.title, startTime: step.startTime, endTime: step.endTime, timeUsed: Math.max(1, Math.floor((step.endTime - step.startTime) / 1000)), expectTime: step.id.endsWith('-code') ? 600 : 120, maxScore: 100, score: marked.score, repeatCount: step.visits, evaluation: marked.evaluation, scoringModel: marked.scoringModel, remarks: `服务器记录起止时间跨度；有效活动用时 ${step.timeUsed} 秒。`, ext_data: { activeTimeUsed: step.timeUsed } };
     }),
     ai_data: snapshot.aiUsage
   };

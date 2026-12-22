@@ -34,8 +34,10 @@ export function createIlabClient(config, fetchImpl = fetch) {
       return { username: data.un, displayName: data.dis, ...credential(data) };
     },
     async refresh(original) { return credential(await request('/open/api/v2/token/refresh', { access_token: original, appid: config.appid, signature: ilabSignature(original, config.appid, config.secret) })); },
-    async find(token, originId, username) {
-      const data = await request('/open/api/v2/data_get', { access_token: token, appid: config.appid, signature: ilabSignature(token, config.appid, config.secret), originId, username }, {}, true);
+    async find(token, originId) {
+      // The official public sandbox times out with the optional username filter.
+      // The service verifies the matched record's username before accepting it.
+      const data = await request('/open/api/v2/data_get', { access_token: token, appid: config.appid, signature: ilabSignature(token, config.appid, config.secret), start: 1, originId }, {}, true);
       if (!Array.isArray(data.data)) throw new IlabError('iLAB 查询未返回有效记录列表。');
       return data.data.find(row => row.originId === originId) || null;
     },
