@@ -12,11 +12,11 @@ async function api(path, body, raw = false) {
   if (raw && response.ok) return response.text();
   const data = await response.json(); if (!response.ok || !data.ok) throw new Error(data.message || '操作未完成。'); return data;
 }
-function environment() { return !config || !integrationReady(config) ? '后端尚未连接' : config.environment === 'mock' ? '本机模拟联调 · 不会上传真实 iLAB' : config.environment === 'sandbox' ? '官方沙箱 · 仅测试数据' : 'iLAB 项目 14447'; }
+function environment() { return !config || !integrationReady(config) ? '后端尚未连接' : config.environment === 'mock' ? '本机模拟联调 · 不会上传真实 iLAB' : config.environment === 'sandbox' ? '官方沙箱 · 仅测试数据' : config.environment === 'pending' ? '项目 14447 · 等待 iLAB 授权' : 'iLAB 项目 14447'; }
 function header() { return `<header class="teacher-header"><a class="brand" href="../"><span class="brand-mark">ƒ</span><span><strong>模境实验室</strong><small>教师工作台</small></span></a><div><span class="soft-badge">${e(environment())}</span>${teacher ? `<span>${e(teacher.displayName)}</span><button class="btn btn-quiet" data-action="logout">退出登录</button>` : ''}</div></header>`; }
 function loginView() {
   const ready = config && integrationReady(config);
-  return `${header()}<main id="teacher-main" class="teacher-login"><section><p class="eyebrow">TEACH · REVIEW · GUIDE</p><h1>看见思考，<br>给予下一步的启发。</h1><p>查看学生的最终代码、观察与学习过程。发布教师评阅后，再将成绩和实验报告回传 iLAB。</p><div class="teacher-login-note">学生作品、教师反馈与回传状态，在正式提交后保存在实验数据库中。</div></section><form id="login-form" class="panel"><span class="section-kicker">教师专用入口</span><h2>登录工作台</h2>${ready ? '<label>教师账号<input name="username" autocomplete="username" maxlength="80" required></label><label>密码<input name="password" type="password" autocomplete="current-password" maxlength="512" required></label><button class="btn btn-primary" type="submit">进入工作台</button><p>教师账号由学校管理员创建。</p>' : '<p>当前是静态原型，实验服务尚未连接。连接后即可登录并评阅作品。</p><a class="btn btn-secondary" href="../">返回实验网站</a>'}</form></main>`;
+  return `${header()}<main id="teacher-main" class="teacher-login"><section><p class="eyebrow">TEACH · REVIEW · GUIDE</p><h1>看见思考，<br>给予下一步的启发。</h1><p>查看学生的最终代码、观察与学习过程。发布教师评阅后，再将成绩和实验报告回传 iLAB。</p><div class="teacher-login-note">学生作品、教师反馈与回传状态，在正式提交后保存在实验数据库中。</div></section><form id="login-form" class="panel"><span class="section-kicker">教师专用入口</span><h2>登录工作台</h2>${ready ? '<label>教师账号<input name="username" autocomplete="username" maxlength="80" required></label><label>密码<input name="password" type="password" autocomplete="current-password" maxlength="512" required></label><button class="btn btn-primary" type="submit">进入工作台</button><p>教师账号由实验管理员创建。</p>' : '<p>当前是静态原型，实验服务尚未连接。连接后即可登录并评阅作品。</p><a class="btn btn-secondary" href="../">返回实验网站</a>'}</form></main>`;
 }
 function pagination() { return `<div class="teacher-pagination"><span>共 ${total} 份 · 第 ${page} 页</span><button class="btn btn-quiet" data-action="previous" ${page<=1?'disabled':''}>上一页</button><button class="btn btn-quiet" data-action="next" ${page*25>=total?'disabled':''}>下一页</button></div>`; }
 function queueView() {
@@ -79,5 +79,9 @@ document.addEventListener('click',async event=>{
     if(action==='download-report') downloadFile(`${selected.id}-评阅报告.txt`,await api(`/api/teacher/submissions/${selected.id}/report`,undefined,true));
   } catch(error) { message(error.message); }
 });
-try { config=await loadConfig(); if(integrationReady(config) && token()) { const result=await api('/api/session'); teacher=result.teacher; } render(); if(teacher) await loadQueue(); }
+try { config=await loadConfig();
+  if (config.mode === 'prototype' && location.origin === 'https://yuee2026-beep.github.io') {
+    config = { ...config, mode:'connected', environment:'pending', ilab:{ ...config.ilab, enabled:true, backendBaseUrl:'https://math-lab-14447.mojing-math-lab.workers.dev' } };
+  }
+  if(integrationReady(config) && token()) { const result=await api('/api/session'); teacher=result.teacher; } render(); if(teacher) await loadQueue(); }
 catch(error) { render(); message(error.message); }

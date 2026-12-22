@@ -1,7 +1,7 @@
 import { randomId, digest, passwordHash, passwordMatches, tokenVault } from './security.mjs';
 import { ApiError, identifier, text, STEP_TITLES, validateSnapshot, validateGrade, toIlabPayload, reportText } from './model.mjs';
 const stable = value => JSON.stringify(value, function (_key, item) { return item && typeof item === 'object' && !Array.isArray(item) ? Object.fromEntries(Object.keys(item).sort().map(k => [k, item[k]])) : item; });
-export function createService({ db, config, adapter, now = Date.now }) {
+export function createService({ db, config, adapter, now = Date.now, verifyTeacher = passwordMatches }) {
   const vault = tokenVault(config.key);
   const busyUsers = new Set(); // One Node process per database; serializes each student's platform token.
   const audit = (user, action, subject) => db.run('INSERT INTO audit(actor_id,action,subject_id,at) VALUES(?,?,?,?)', user.id, action, subject, now());
@@ -65,7 +65,7 @@ export function createService({ db, config, adapter, now = Date.now }) {
     async loginTeacher(username, password) {
       text(username, '教师账号', 80); text(password, '教师密码', 512);
       const user = db.get("SELECT * FROM users WHERE id=? AND role='teacher'", `teacher:${username}`);
-      if (!await passwordMatches(password, user?.password_hash) || !user) throw new ApiError(401, '账号或密码不正确。');
+      if (!await verifyTeacher(password, user?.password_hash) || !user) throw new ApiError(401, '账号或密码不正确。');
       return issueSession(user, 'teacher-password');
     },
     activity(user, attemptId, kind, stepId) {
