@@ -23,13 +23,18 @@ export function createRouter(service, config) {
       const body = await jsonBody(req);
       return send(200, await service.loginTicket(body.ticket));
     }
-    if (path === '/api/teacher/login' && method === 'POST') {
+    if (['/api/teacher/login','/api/teacher/setup'].includes(path) && method === 'POST') {
       const body = await jsonBody(req);
       rateLimit(`teacher:${req.socket.remoteAddress}:${String(body.username).slice(0, 80)}`, 10);
+      if (path.endsWith('/setup')) return send(200, await service.setupTeacher(body));
       return send(200, await service.loginTeacher(body.username, body.password));
     }
     const token = (req.headers.authorization || '').match(/^Bearer ([A-Za-z0-9_-]+)$/)?.[1];
     const user = service.authenticateSession(token, path.startsWith('/api/teacher/') ? 'teacher' : undefined);
+    if (path === '/api/teacher/password' && method === 'POST') {
+      rateLimit('change:'+user.id,10);
+      return send(200,await service.changePassword(user,await jsonBody(req)));
+    }
     if (path === '/api/session' && method === 'GET') return send(200, { ok: true, student: user.role === 'student' ? { id: user.id, displayName: user.display_name, username: user.username } : null, teacher: user.role === 'teacher' ? { id: user.id, displayName: user.display_name } : null, environment: config.mode });
     if (path === '/api/logout' && method === 'POST') { service.logout(token); return send(200, { ok: true }); }
     if (path === '/api/activity' && method === 'POST') {

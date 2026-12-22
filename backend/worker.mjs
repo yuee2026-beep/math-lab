@@ -1,10 +1,9 @@
 import { DurableObject } from 'cloudflare:workers';
-import { timingSafeEqual } from 'node:crypto';
+import { workerCredentials } from './teacher-credentials.mjs';
 import { schema } from './schema.mjs';
 import { createService } from './service.mjs';
 import { createRouter } from './routes.mjs';
 import { createIlabClient } from './ilab.mjs';
-import { digest } from './security.mjs';
 
 const site = 'https://yuee2026-beep.github.io';
 const fail = () => Response.json({ok:false,message:'实验服务尚未就绪。'},{status:503});
@@ -45,23 +44,14 @@ export class Lab extends DurableObject {
       key:Buffer.from(env.TOKEN_ENCRYPTION_KEY,'base64'),sessionMs:8*3600000,
       appid:env.ILAB_APPID,secret:env.ILAB_SECRET,upstream:'https://www.ilab-x.com',
       projectTitle:'AI-Assisted Engineering Modeling and Optimization Design'};
-    // The teacher key is a generated 256-bit random credential, never a chosen password.
-    // Invalidate prior teacher logins on first migration and every credential rotation.
-    const version = digest(env.TEACHER_KEY_HASH);
-    db.transaction(() => {
-      const teacher = db.get("SELECT password_hash FROM users WHERE id='teacher:teacher'");
-      if (teacher?.password_hash === version) return;
-      db.run("DELETE FROM sessions WHERE user_id='teacher:teacher'");
-      db.run("INSERT INTO users VALUES('teacher:teacher','teacher','教师','teacher',?,?) ON CONFLICT(id) DO UPDATE SET password_hash=excluded.password_hash", version, Date.now());
-    });
     this.ready = Boolean(ready);
     this.service = createService({db,config,adapter:ready?createIlabClient(config):null,
-      verifyTeacher:async key=>timingSafeEqual(Buffer.from(digest(key)),Buffer.from(env.TEACHER_KEY_HASH))});
+      ...workerCredentials(db,env.TEACHER_KEY_HASH)});
     this.route = createRouter(this.service,config);
   }
   async fetch(request) {
     const url = new URL(request.url), path = url.pathname;
-    if (!this.route || (!this.ready && !['/api/health','/api/session','/api/logout','/api/teacher/login','/api/teacher/submissions','/api/teacher/audit'].includes(path))) return fail();
+    if (!this.route || (!this.ready && !['/api/health','/api/session','/api/logout','/api/teacher/login','/api/teacher/setup','/api/teacher/password','/api/teacher/submissions','/api/teacher/audit'].includes(path))) return fail();
     const req = {method:request.method,headers:Object.fromEntries(request.headers),
       socket:{remoteAddress:request.headers.get('CF-Connecting-IP') || 'unknown'},
       async *[Symbol.asyncIterator]() { if(request.body) yield* request.body; }};

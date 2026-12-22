@@ -1,7 +1,7 @@
 import { randomId, digest, passwordHash, passwordMatches, tokenVault } from './security.mjs';
 import { ApiError, identifier, text, STEP_TITLES, validateSnapshot, validateGrade, toIlabPayload, reportText } from './model.mjs';
 const stable = value => JSON.stringify(value, function (_key, item) { return item && typeof item === 'object' && !Array.isArray(item) ? Object.fromEntries(Object.keys(item).sort().map(k => [k, item[k]])) : item; });
-export function createService({ db, config, adapter, now = Date.now, verifyTeacher = passwordMatches }) {
+export function createService({ db, config, adapter, now = Date.now, verifyTeacher = passwordMatches, hashTeacher = passwordHash, verifySetup }) {
   const vault = tokenVault(config.key);
   const busyUsers = new Set(); // One Node process per database; serializes each student's platform token.
   const audit = (user, action, subject) => db.run('INSERT INTO audit(actor_id,action,subject_id,at) VALUES(?,?,?,?)', user.id, action, subject, now());
@@ -32,7 +32,29 @@ export function createService({ db, config, adapter, now = Date.now, verifyTeach
     }
     return attempt;
   }
+  async function replacePassword(user, current, next) {
+    text(next,'新密码',128);
+    if (next.trim().length < 12 || next === current || /^(.)\1+$/.test(next)) throw new ApiError(400,'请使用至少 12 位的新密码，避免重复字符。');
+    const encoded = await hashTeacher(next);
+    return db.transaction(() => {
+      const result = db.run('UPDATE users SET password_hash=? WHERE id=? AND password_hash=?',encoded,user.id,user.password_hash);
+      if (!result.changes) throw new ApiError(409,'密码已更新，请重新登录。');
+      db.run('DELETE FROM sessions WHERE user_id=?',user.id);
+      audit(user,'password-changed',user.id);
+      return {ok:true};
+    });
+  }
   return {
+    async setupTeacher({username,password,code,newPassword}) {
+      const user = db.get("SELECT * FROM users WHERE username=? AND role='teacher'",text(username,'教师账号',80));
+      if (!verifySetup?.(user,password,code,now())) throw new ApiError(403,'首次设置链接已失效或账号、初始密码有误。已设置密码请直接登录。');
+      return replacePassword(user,password,newPassword);
+    },
+    async changePassword(user,{password,newPassword}) {
+      if (user.role !== 'teacher') throw new ApiError(403,'需要教师身份。');
+      if (!await verifyTeacher(text(password,'当前密码',512),user.password_hash)) throw new ApiError(403,'当前密码不正确。');
+      return replacePassword(user,password,newPassword);
+    },
     async bootstrapTeacher(username, password) {
       if (!username && !password) return;
       text(username, '教师账号', 80); text(password, '教师密码', 512);
@@ -64,8 +86,9 @@ export function createService({ db, config, adapter, now = Date.now, verifyTeach
     },
     async loginTeacher(username, password) {
       text(username, '教师账号', 80); text(password, '教师密码', 512);
-      const user = db.get("SELECT * FROM users WHERE id=? AND role='teacher'", `teacher:${username}`);
+      const user = db.get("SELECT * FROM users WHERE username=? AND role='teacher'", username);
       if (!await verifyTeacher(password, user?.password_hash) || !user) throw new ApiError(401, '账号或密码不正确。');
+      if (db.get('SELECT password_hash FROM users WHERE id=?',user.id)?.password_hash !== user.password_hash) throw new ApiError(401,'密码已更改，请重新登录。');
       return issueSession(user, 'teacher-password');
     },
     activity(user, attemptId, kind, stepId) {

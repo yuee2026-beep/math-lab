@@ -1,6 +1,8 @@
 import { loadConfig, integrationReady } from '../src/integration.js';
 import { escapeHTML as e, formatDate, downloadFile } from '../src/utils.js';
 const root = document.querySelector('#teacher-app'), sessionKey = 'math-lab.teacher.session';
+let setupCode = new URLSearchParams(location.hash.slice(1)).get('activate'), changing = false;
+if (setupCode) history.replaceState(null,'',location.pathname + location.search);
 let config, teacher = null, selected = null, submissions = [], page = 1, total = 0, search = '', filter = '', busy = false, view = 'queue', audit = null, auditPage = 1, noticeTimer;
 const gradeDrafts = new Map();
 const labels = { 'awaiting-review':'待评阅', queued:'等待回传', synced:'成绩与报告均已回传', 'needs-login':'等待学生重新进入 iLAB', unknown:'接收状态待核对', failed:'回传未完成', conflict:'平台记录冲突', 'sending-result':'正在回传成绩', 'sending-report':'正在回传报告' };
@@ -8,15 +10,15 @@ function message(text) { const box = document.querySelector('#teacher-message');
 function token() { try { return sessionStorage.getItem(sessionKey); } catch { return null; } }
 async function api(path, body, raw = false) {
   const response = await fetch(config.ilab.backendBaseUrl.replace(/\/$/,'') + path, { method:body === undefined ? 'GET':'POST', credentials:'omit', headers:{ ...(token() ? {Authorization:'Bearer '+token()}:{}), ...(body === undefined ? {} : {'Content-Type':'application/json'}) }, body:body === undefined ? undefined:JSON.stringify(body), signal:AbortSignal.timeout(100000) });
-  if (response.status === 401 && teacher) { teacher=null; sessionStorage.removeItem(sessionKey); render(); }
+  if (response.status === 401 && teacher) { teacher=null; changing=false; sessionStorage.removeItem(sessionKey); render(); }
   if (raw && response.ok) return response.text();
   const data = await response.json(); if (!response.ok || !data.ok) throw new Error(data.message || '操作未完成。'); return data;
 }
 function environment() { return !config || !integrationReady(config) ? '后端尚未连接' : config.environment === 'mock' ? '本机模拟联调 · 不会上传真实 iLAB' : config.environment === 'sandbox' ? '官方沙箱 · 仅测试数据' : config.environment === 'pending' ? '项目 14447 · 等待 iLAB 授权' : 'iLAB 项目 14447'; }
-function header() { return `<header class="teacher-header"><a class="brand" href="../"><span class="brand-mark">ƒ</span><span><strong>模境实验室</strong><small>教师工作台</small></span></a><div><span class="soft-badge">${e(environment())}</span>${teacher ? `<span>${e(teacher.displayName)}</span><button class="btn btn-quiet" data-action="logout">退出登录</button>` : ''}</div></header>`; }
+function header() { return `<header class="teacher-header"><a class="brand" href="../"><span class="brand-mark">ƒ</span><span><strong>模境实验室</strong><small>教师工作台</small></span></a><div><span class="soft-badge">${e(environment())}</span>${teacher ? `<span>${e(teacher.displayName)}</span><button class="btn btn-quiet" data-action="change-password">修改密码</button><button class="btn btn-quiet" data-action="logout">退出登录</button>` : ''}</div></header>`; }
 function loginView() {
   const ready = config && integrationReady(config);
-  return `${header()}<main id="teacher-main" class="teacher-login"><section><p class="eyebrow">TEACH · REVIEW · GUIDE</p><h1>看见思考，<br>给予下一步的启发。</h1><p>查看学生的最终代码、观察与学习过程。发布教师评阅后，再将成绩和实验报告回传 iLAB。</p><div class="teacher-login-note">学生作品、教师反馈与回传状态，在正式提交后保存在实验数据库中。</div></section><form id="login-form" class="panel"><span class="section-kicker">教师专用入口</span><h2>登录工作台</h2>${ready ? '<label>教师账号<input name="username" autocomplete="username" maxlength="80" required></label><label>密码<input name="password" type="password" autocomplete="current-password" maxlength="512" required></label><button class="btn btn-primary" type="submit">进入工作台</button><p>教师账号由实验管理员创建。</p>' : '<p>当前是静态原型，实验服务尚未连接。连接后即可登录并评阅作品。</p><a class="btn btn-secondary" href="../">返回实验网站</a>'}</form></main>`;
+  return `${header()}<main id="teacher-main" class="teacher-login"><section><p class="eyebrow">TEACH · REVIEW · GUIDE</p><h1>看见思考，<br>给予下一步的启发。</h1><p>查看学生的最终代码、观察与学习过程。发布教师评阅后，再将成绩和实验报告回传 iLAB。</p><div class="teacher-login-note">学生作品、教师反馈与回传状态，在正式提交后保存在实验数据库中。</div></section><form id="login-form" class="panel"><span class="section-kicker">教师专用入口</span><h2>登录工作台</h2>${ready ? '<label>教师账号<input name="username" autocomplete="username" maxlength="80" required></label><label>密码<input name="password" type="password" autocomplete="current-password" maxlength="512" required></label><button class="btn btn-primary" type="submit">进入工作台</button><p>首次使用请从管理员电脑打开专用设置链接。已设置密码可直接登录。</p>' : '<p>当前是静态原型，实验服务尚未连接。连接后即可登录并评阅作品。</p><a class="btn btn-secondary" href="../">返回实验网站</a>'}</form></main>`;
 }
 function pagination() { return `<div class="teacher-pagination"><span>共 ${total} 份 · 第 ${page} 页</span><button class="btn btn-quiet" data-action="previous" ${page<=1?'disabled':''}>上一页</button><button class="btn btn-quiet" data-action="next" ${page*25>=total?'disabled':''}>下一页</button></div>`; }
 function queueView() {
@@ -39,7 +41,18 @@ function auditView() {
   const tables=[['登录记录',['时间','账号','方式'],audit.logins.map(r=>[formatDate(r.at),r.display_name+' / '+r.username,r.method])],['交互记录',['时间','账号','事件','步骤'],audit.activity.map(r=>[formatDate(r.at),r.username,r.kind,r.step_id||'—'])],['提交与评阅历史',['时间','教师 / 学生','操作','记录'],audit.changes.map(r=>[formatDate(r.at),r.username,r.action,r.subject_id])]];
   return `<div class="teacher-heading"><div><p class="eyebrow">LEARNING RECORDS</p><h1>学习与评阅，有迹可循。</h1><p>按时间倒序显示登录、交互及成绩发布 / 回传记录，每类每页最多 100 条。</p></div><button class="btn btn-secondary" data-action="audit">刷新记录</button></div>${tables.map(([title,columns,rows])=>`<section class="panel audit-panel"><h2>${title}</h2><div class="teacher-table-scroll"><table class="teacher-table"><thead><tr>${columns.map(c=>`<th>${c}</th>`).join('')}</tr></thead><tbody>${rows.length?rows.map(row=>`<tr>${row.map(cell=>`<td>${e(cell)}</td>`).join('')}</tr>`).join(''):`<tr><td colspan="${columns.length}">本页无记录</td></tr>`}</tbody></table></div></section>`).join('')}<div class="teacher-pagination"><span>记录第 ${auditPage} 页</span><button class="btn btn-secondary" data-action="audit-previous" ${auditPage<=1?'disabled':''}>上一页记录</button><button class="btn btn-secondary" data-action="audit-next" ${auditPage*100>=audit.pagination.total?'disabled':''}>下一页记录</button></div>`;
 }
+function passwordView() {
+  const first=Boolean(setupCode);
+  return header() + '<main id="teacher-main" class="teacher-login"><section><p class="eyebrow">ACCOUNT SECURITY</p><h1>'+ (first?'设置教师密码':'修改密码') +'</h1><p>'+ (first?'此链接仅供首次设置，生成后 10 分钟内有效。':'保存后所有设备均须重新登录。请先保存未完成的评阅。') +'</p></section>'+
+    '<form class="panel" id="password-form">'+
+    (first?'<label>教师账号<input name="username" value="yuee" readonly autocomplete="username"></label>':'')+
+    '<label>'+ (first?'初始密码':'当前密码') +'<input type="password" autocomplete="current-password" name="password" required maxlength="512"></label>'+
+    '<label>新密码<input type="password" autocomplete="new-password" name="next" required minlength="12" maxlength="128" placeholder="至少 12 位"></label>'+
+    '<label>确认新密码<input type="password" autocomplete="new-password" name="repeat" required minlength="12" maxlength="128"></label>'+
+    '<button class="btn btn-primary" type="submit">保存并重新登录</button> <button class="btn btn-quiet" type="button" data-action="cancel-password">取消</button><p role="alert" id="password-error"></p></form></main>';
+}
 function render() {
+  if ((changing && teacher) || setupCode) { root.innerHTML=passwordView(); return; }
   root.innerHTML=!teacher ? loginView() : `${header()}<div class="teacher-navigation"><button class="${view==='queue'?'active':''}" data-action="queue">作品评阅</button><button class="${view==='audit'?'active':''}" data-action="audit">登录与操作记录</button><a href="../" target="_blank" rel="noopener">打开学生实验 ↗</a></div><main id="teacher-main" class="teacher-main">${view==='queue'?queueView():auditView()}</main>`;
 }
 function rememberForm() {
@@ -53,7 +66,24 @@ document.addEventListener('input',rememberForm);
 document.addEventListener('submit',async event=>{
   event.preventDefault(); const form=event.target;
   try {
-    if (form.id==='login-form') { const result=await api('/api/teacher/login',{username:form.elements.username.value,password:form.elements.password.value}); if(!result.teacher || !result.sessionToken) throw new Error('未获得教师身份。'); sessionStorage.setItem(sessionKey,result.sessionToken); teacher=result.teacher; await loadQueue(); }
+    if (form.id==='password-form') {
+      const fields=form.elements, button=form.querySelector('[type=submit]');
+      if (button.disabled) return;
+      button.disabled=true;
+      try {
+        if (fields.next.value!==fields.repeat.value) throw Error('两次输入的新密码不一致。');
+        await api(setupCode?'/api/teacher/setup':'/api/teacher/password',{
+          ...(setupCode?{username:fields.username.value,code:setupCode}:{}),
+          password:fields.password.value,newPassword:fields.next.value
+        });
+        setupCode=null; changing=false; sessionStorage.removeItem(sessionKey);
+        teacher=null; selected=null; submissions=[]; audit=null; gradeDrafts.clear();
+        render(); message('密码已保存，请使用新密码登录。');
+      } catch(error) { form.querySelector('#password-error').textContent=error.message; }
+      finally { button.disabled=false; }
+      return;
+    }
+    if (form.id==='login-form') { const result=await api('/api/teacher/login',{username:form.elements.username.value.trim(),password:form.elements.password.value}); if(!result.teacher || !result.sessionToken) throw new Error('未获得教师身份。'); sessionStorage.setItem(sessionKey,result.sessionToken); teacher=result.teacher; await loadQueue(); }
     if (form.id==='search-form') { rememberForm(); search=form.elements.search.value; filter=form.elements.filter.value; page=1; await loadQueue(); }
     if (form.id==='grade-form' && !busy) {
       rememberForm(); const grade={score:Number(form.elements.score.value),feedback:form.elements.feedback.value,confirmFinal:form.elements.confirmFinal.checked,steps:[...form.querySelectorAll('[data-step]')].map(el=>({id:el.dataset.step,score:Number(el.value)}))};
@@ -68,6 +98,8 @@ document.addEventListener('click',async event=>{
   const el=event.target.closest('[data-action]'); if(!el) return;
   try {
     const action=el.dataset.action;
+    if(action==='change-password' && teacher && !busy) {rememberForm(); changing=true; render();}
+    if(action==='cancel-password') {changing=false; setupCode=null; render();}
     if(action==='logout') { await api('/api/logout',{}); sessionStorage.removeItem(sessionKey); teacher=null; selected=null; gradeDrafts.clear(); render(); }
     if(action==='select' && !busy) { rememberForm(); await loadSelected(el.dataset.id); }
     if(action==='refresh') { rememberForm(); if(selected) selected=(await api(`/api/teacher/submissions/${selected.id}`)).submission; await loadQueue(); }
@@ -83,5 +115,5 @@ try { config=await loadConfig();
   if (config.mode === 'prototype' && location.origin === 'https://yuee2026-beep.github.io') {
     config = { ...config, mode:'connected', environment:'pending', ilab:{ ...config.ilab, enabled:true, backendBaseUrl:'https://math-lab-14447.mojing-math-lab.workers.dev' } };
   }
-  if(integrationReady(config) && token()) { const result=await api('/api/session'); teacher=result.teacher; } render(); if(teacher) await loadQueue(); }
+  if(!setupCode && integrationReady(config) && token()) { const result=await api('/api/session'); teacher=result.teacher; } render(); if(teacher) await loadQueue(); }
 catch(error) { render(); message(error.message); }
