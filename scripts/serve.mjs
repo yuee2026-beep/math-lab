@@ -16,7 +16,7 @@ const server = http.createServer(async (req, res) => {
     if (!url.pathname.startsWith(base)) { res.writeHead(404).end(); return; }
     let relative = decodeURIComponent(url.pathname.slice(base.length)) || 'index.html';
     if (relative.endsWith('/')) relative += 'index.html';
-    if (!/^(index\.html|config\.json|favicon\.svg|src\/[\w./-]+|assets\/[\w./-]+)$/.test(relative) || relative.split('/').some(part => part.startsWith('.'))) { res.writeHead(404).end(); return; }
+    if (!/^(index\.html|config\.json|favicon\.svg|src\/[\w./-]+|assets\/[\w./-]+|teacher\/[\w./-]+)$/.test(relative) || relative.split('/').some(part => part.startsWith('.'))) { res.writeHead(404).end(); return; }
     const target = resolve(root, relative);
     if (!target.startsWith(resolve(root) + sep) || !(await stat(target)).isFile()) { res.writeHead(404).end(); return; }
     const body = await readFile(target);

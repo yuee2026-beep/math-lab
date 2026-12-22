@@ -1,0 +1,83 @@
+import { loadConfig, integrationReady } from '../src/integration.js';
+import { escapeHTML as e, formatDate, downloadFile } from '../src/utils.js';
+const root = document.querySelector('#teacher-app'), sessionKey = 'math-lab.teacher.session';
+let config, teacher = null, selected = null, submissions = [], page = 1, total = 0, search = '', filter = '', busy = false, view = 'queue', audit = null, auditPage = 1, noticeTimer;
+const gradeDrafts = new Map();
+const labels = { 'awaiting-review':'待评阅', queued:'等待回传', synced:'成绩与报告均已回传', 'needs-login':'等待学生重新进入 iLAB', unknown:'接收状态待核对', failed:'回传未完成', conflict:'平台记录冲突', 'sending-result':'正在回传成绩', 'sending-report':'正在回传报告' };
+function message(text) { const box = document.querySelector('#teacher-message'); box.textContent = text; box.classList.add('visible'); clearTimeout(noticeTimer); noticeTimer = setTimeout(()=>box.classList.remove('visible'),6000); }
+function token() { try { return sessionStorage.getItem(sessionKey); } catch { return null; } }
+async function api(path, body, raw = false) {
+  const response = await fetch(config.ilab.backendBaseUrl.replace(/\/$/,'') + path, { method:body === undefined ? 'GET':'POST', credentials:'omit', headers:{ ...(token() ? {Authorization:'Bearer '+token()}:{}), ...(body === undefined ? {} : {'Content-Type':'application/json'}) }, body:body === undefined ? undefined:JSON.stringify(body), signal:AbortSignal.timeout(100000) });
+  if (response.status === 401 && teacher) { teacher=null; sessionStorage.removeItem(sessionKey); render(); }
+  if (raw && response.ok) return response.text();
+  const data = await response.json(); if (!response.ok || !data.ok) throw new Error(data.message || '操作未完成。'); return data;
+}
+function environment() { return !config || !integrationReady(config) ? '后端尚未连接' : config.environment === 'mock' ? '本机模拟联调 · 不会上传真实 iLAB' : config.environment === 'sandbox' ? '官方沙箱 · 仅测试数据' : 'iLAB 项目 14447'; }
+function header() { return `<header class="teacher-header"><a class="brand" href="../"><span class="brand-mark">ƒ</span><span><strong>模境实验室</strong><small>教师工作台</small></span></a><div><span class="soft-badge">${e(environment())}</span>${teacher ? `<span>${e(teacher.displayName)}</span><button class="btn btn-quiet" data-action="logout">退出登录</button>` : ''}</div></header>`; }
+function loginView() {
+  const ready = config && integrationReady(config);
+  return `${header()}<main id="teacher-main" class="teacher-login"><section><p class="eyebrow">TEACH · REVIEW · GUIDE</p><h1>看见思考，<br>给予下一步的启发。</h1><p>查看学生的最终代码、观察与学习过程。发布教师评阅后，再将成绩和实验报告回传 iLAB。</p><div class="teacher-login-note">学生作品、教师反馈与回传状态，保存在学校服务器的实验数据库中。</div></section><form id="login-form" class="panel"><span class="section-kicker">教师专用入口</span><h2>登录工作台</h2>${ready ? '<label>教师账号<input name="username" autocomplete="username" maxlength="80" required></label><label>密码<input name="password" type="password" autocomplete="current-password" maxlength="512" required></label><button class="btn btn-primary" type="submit">进入工作台</button><p>教师账号由学校管理员创建。</p>' : '<p>当前是静态原型，学校后端尚未连接。教师工作台将在学校服务配置完成后开放。</p><a class="btn btn-secondary" href="../">返回实验网站</a>'}</form></main>`;
+}
+function pagination() { return `<div class="teacher-pagination"><span>共 ${total} 份 · 第 ${page} 页</span><button class="btn btn-quiet" data-action="previous" ${page<=1?'disabled':''}>上一页</button><button class="btn btn-quiet" data-action="next" ${page*25>=total?'disabled':''}>下一页</button></div>`; }
+function queueView() {
+  return `<div class="teacher-heading"><div><p class="eyebrow">REVIEW WORKSPACE</p><h1>每一份思考，都值得回应。</h1><p>实验一 · 人口预测：微分方程模型</p></div><button class="btn btn-secondary" data-action="refresh">刷新记录</button></div><form id="search-form" class="teacher-filters"><label>查找学生<input name="search" placeholder="姓名或平台账号" value="${e(search)}" maxlength="100"></label><label>记录状态<select name="filter"><option value="">全部记录</option><option value="awaiting-review" ${filter==='awaiting-review'?'selected':''}>待评阅</option><option value="graded" ${filter==='graded'?'selected':''}>已评阅</option><option value="needs-sync" ${filter==='needs-sync'?'selected':''}>待回传 / 回传异常</option></select></label><button class="btn btn-primary">查询</button></form><div class="teacher-workspace"><section class="panel teacher-queue" aria-label="学生提交队列"><div class="queue-title"><h2>提交队列</h2><span>${total} 份</span></div>${!submissions.length ? '<div class="queue-empty"><h3>这里暂时没有提交。</h3><p>学生提交四题最终代码后，会出现在这里。</p></div>' : submissions.map(s=>`<button class="queue-entry ${selected?.id===s.id?'selected':''}" data-action="select" data-id="${e(s.id)}"><span><strong>${e(s.student.displayName)}</strong><small>${e(s.student.username)}</small></span><span class="queue-score">${s.grade ? s.grade.score+' 分':'待评阅'}</span><small>${formatDate(s.submittedAt)}</small><small>${e(labels[s.sync.state] || s.sync.state)}</small></button>`).join('')}${pagination()}</section><section class="teacher-detail" aria-label="评阅详情">${selected ? detailView() : '<div class="panel detail-empty"><span class="empty-symbol">✎</span><h2>从一份学生作品开始。</h2><p>在左侧选择记录，阅读代码、观察与过程，再给出你的反馈。</p></div>'}</section></div>`;
+}
+function detailView() {
+  const s=selected, snapshot=s.snapshot, ai=snapshot.aiUsage;
+  const saved=gradeDrafts.get(s.id) || {};
+  return `<article class="panel teacher-submission"><div class="submission-person"><div><span class="section-kicker">学生最终提交</span><h2>${e(s.student.displayName)}</h2><p>${e(s.student.username)} · ${formatDate(s.submittedAt)}</p></div><span class="soft-badge">${s.grade?'已评阅':'待评阅'}</span></div><p class="record-reference">记录编号 ${e(s.id)}</p><div class="review-tabs-note">以下为本次提交的固定快照；学生后续草稿修改不会改变它。</div>${snapshot.answers.map(a=>`<details class="review-answer" open><summary><span>${a.taskId.toUpperCase()}</span>${e(a.title)}</summary><pre class="review-code"><code>${e(a.code)}</code></pre><h4>学生观察</h4><p class="teacher-feedback">${e(a.observation || '未填写观察')}</p></details>`).join('')}<details class="review-ai"><summary>AI 使用声明 · ${ai.ai_call_count} 次（学生自报）</summary>${ai.ai_models_used.map(m=>`<p>${e(m.model)} · ${e(m.version)} · ${e(m.deployment)}${m.provider?' · '+e(m.provider):''}</p>`).join('')}<p>${e(ai.ai_usage_scenarios.join('；') || '未使用 AI')}</p><p>${e(ai.ai_remark || '')}</p></details></article><section class="panel teacher-marking"><span class="section-kicker">教师评阅</span><h2>${s.grade?'已发布的评阅':'给思考一个回应'}</h2>${s.grade ? `<strong class="grade-score">${s.grade.score}<small> / 100</small></strong><p class="teacher-feedback">${e(s.grade.feedback)}</p><p>发布于 ${formatDate(s.grade.gradedAt)}。最终成绩已锁定。</p>${stepsTable(s.grade.steps)}${syncView()}` : `<form id="grade-form"><div class="grade-score-field"><label>实验总分（0–100）<input name="score" type="number" min="0" max="100" step="1" value="${e(String(saved.score ?? ''))}" required></label><button class="btn btn-secondary" type="button" data-action="fill-step-scores">按总分为各步骤填入相同分数</button></div><p class="teacher-small">总分与各步骤均由教师确认。步骤采用独立百分制，列表中的用时由服务器记录。</p>${stepsTable(saved.steps)}<label>教师反馈<textarea name="feedback" rows="5" maxlength="5000" placeholder="指出建模、代码和结论中的优点，以及可以改进的地方。" required>${e(saved.feedback || '')}</textarea></label><label class="final-confirm"><input name="confirmFinal" type="checkbox" required>我已核对最终成绩和每一步评分，确认发布给学生并回传 iLAB。发布后将锁定；iLAB 已完成记录不支持修改。</label><button class="btn btn-primary" type="submit" ${busy?'disabled':''}>${busy?'正在保存与回传…':'发布最终成绩并回传 iLAB'}</button><p class="teacher-small">先保存教师评阅，再依次回传成绩、实验报告。网络失败不会丢失已保存的评阅。</p></form>`}</section>`;
+}
+function stepsTable(marked) {
+  return `<div class="teacher-table-scroll"><table class="teacher-table"><thead><tr><th>学习步骤</th><th>记录用时</th><th>评分 / 100</th></tr></thead><tbody>${selected.snapshot.learningSteps.map(step=>`<tr><td>${e(step.title)}<small>访问 ${step.visits} 次</small></td><td>${step.timeUsed} 秒</td><td>${selected.grade ? e(String(marked.find(s=>s.id===step.id)?.score ?? '')) : `<input class="step-score" aria-label="${e(step.title)}评分" data-step="${e(step.id)}" type="number" min="0" max="100" step="1" value="${e(String(marked?.find(s=>s.id===step.id)?.score ?? ''))}" required>`}</td></tr>`).join('')}</tbody></table></div>`;
+}
+function syncView() {
+  const sync=selected.sync;
+  return `<div class="teacher-sync ${sync.state==='synced'?'complete':''}"><h3>${e(labels[sync.state] || sync.state)}</h3>${sync.message?`<p>${e(sync.message)}</p>`:''}<p>成绩回执：${e(sync.resultReceipt || '尚未确认')}<br>报告回执：${e(sync.reportReceipt || '尚未确认')}</p>${sync.state!=='synced' && sync.state!=='conflict' ? `<button class="btn btn-primary" data-action="sync" ${busy?'disabled':''}>${busy?'正在核对与回传…':'核对平台并重试回传'}</button>`:''}<button class="btn btn-secondary" data-action="download-report">下载评阅报告</button></div>`;
+}
+function auditView() {
+  if (!audit) return '<div class="panel detail-empty">正在读取记录…</div>';
+  const tables=[['登录记录',['时间','账号','方式'],audit.logins.map(r=>[formatDate(r.at),r.display_name+' / '+r.username,r.method])],['交互记录',['时间','账号','事件','步骤'],audit.activity.map(r=>[formatDate(r.at),r.username,r.kind,r.step_id||'—'])],['提交与评阅历史',['时间','教师 / 学生','操作','记录'],audit.changes.map(r=>[formatDate(r.at),r.username,r.action,r.subject_id])]];
+  return `<div class="teacher-heading"><div><p class="eyebrow">LEARNING RECORDS</p><h1>学习与评阅，有迹可循。</h1><p>按时间倒序显示登录、交互及成绩发布 / 回传记录，每类每页最多 100 条。</p></div><button class="btn btn-secondary" data-action="audit">刷新记录</button></div>${tables.map(([title,columns,rows])=>`<section class="panel audit-panel"><h2>${title}</h2><div class="teacher-table-scroll"><table class="teacher-table"><thead><tr>${columns.map(c=>`<th>${c}</th>`).join('')}</tr></thead><tbody>${rows.length?rows.map(row=>`<tr>${row.map(cell=>`<td>${e(cell)}</td>`).join('')}</tr>`).join(''):`<tr><td colspan="${columns.length}">本页无记录</td></tr>`}</tbody></table></div></section>`).join('')}<div class="teacher-pagination"><span>记录第 ${auditPage} 页</span><button class="btn btn-secondary" data-action="audit-previous" ${auditPage<=1?'disabled':''}>上一页记录</button><button class="btn btn-secondary" data-action="audit-next" ${auditPage*100>=audit.pagination.total?'disabled':''}>下一页记录</button></div>`;
+}
+function render() {
+  root.innerHTML=!teacher ? loginView() : `${header()}<div class="teacher-navigation"><button class="${view==='queue'?'active':''}" data-action="queue">作品评阅</button><button class="${view==='audit'?'active':''}" data-action="audit">登录与操作记录</button><a href="../" target="_blank" rel="noopener">打开学生实验 ↗</a></div><main id="teacher-main" class="teacher-main">${view==='queue'?queueView():auditView()}</main>`;
+}
+function rememberForm() {
+  const form=document.querySelector('#grade-form'); if (!form || !selected) return;
+  gradeDrafts.set(selected.id,{score:form.elements.score.value,feedback:form.elements.feedback.value,steps:[...form.querySelectorAll('[data-step]')].map(el=>({id:el.dataset.step,score:el.value}))});
+}
+async function loadQueue() { const data=await api(`/api/teacher/submissions?page=${page}&limit=25&search=${encodeURIComponent(search)}&status=${encodeURIComponent(filter)}`); submissions=data.submissions; total=data.pagination.total; render(); }
+async function loadSelected(id) { selected=(await api(`/api/teacher/submissions/${id}`)).submission; render(); }
+async function syncSelected() { busy=true; render(); try { selected=(await api(`/api/teacher/submissions/${selected.id}/sync`,{})).submission; message(labels[selected.sync.state] || selected.sync.state); } finally { busy=false; await loadQueue(); } }
+document.addEventListener('input',rememberForm);
+document.addEventListener('submit',async event=>{
+  event.preventDefault(); const form=event.target;
+  try {
+    if (form.id==='login-form') { const result=await api('/api/teacher/login',{username:form.elements.username.value,password:form.elements.password.value}); if(!result.teacher || !result.sessionToken) throw new Error('未获得教师身份。'); sessionStorage.setItem(sessionKey,result.sessionToken); teacher=result.teacher; await loadQueue(); }
+    if (form.id==='search-form') { rememberForm(); search=form.elements.search.value; filter=form.elements.filter.value; page=1; await loadQueue(); }
+    if (form.id==='grade-form' && !busy) {
+      rememberForm(); const grade={score:Number(form.elements.score.value),feedback:form.elements.feedback.value,confirmFinal:form.elements.confirmFinal.checked,steps:[...form.querySelectorAll('[data-step]')].map(el=>({id:el.dataset.step,score:Number(el.value)}))};
+      busy=true; render();
+      try { selected={...selected,...(await api(`/api/teacher/submissions/${selected.id}/grade`,grade)).submission}; gradeDrafts.delete(selected.id); }
+      finally { busy=false; render(); }
+      await syncSelected();
+    }
+  } catch(error) { message(error.message); }
+});
+document.addEventListener('click',async event=>{
+  const el=event.target.closest('[data-action]'); if(!el) return;
+  try {
+    const action=el.dataset.action;
+    if(action==='logout') { await api('/api/logout',{}); sessionStorage.removeItem(sessionKey); teacher=null; selected=null; gradeDrafts.clear(); render(); }
+    if(action==='select' && !busy) { rememberForm(); await loadSelected(el.dataset.id); }
+    if(action==='refresh') { rememberForm(); if(selected) selected=(await api(`/api/teacher/submissions/${selected.id}`)).submission; await loadQueue(); }
+    if(action==='previous' || action==='next') { rememberForm(); page+=action==='next'?1:-1; await loadQueue(); }
+    if(action==='queue') { view='queue'; await loadQueue(); }
+    if(action==='audit' || action==='audit-next' || action==='audit-previous') { rememberForm(); if(action==='audit-next') auditPage++; if(action==='audit-previous') auditPage--; view='audit'; audit=(await api('/api/teacher/audit?page='+auditPage)); render(); }
+    if(action==='fill-step-scores') { const value=document.querySelector('#grade-form').elements.score.value; if(value==='' || !Number.isInteger(Number(value)) || Number(value)<0 || Number(value)>100) throw new Error('请先填写有效总分。'); document.querySelectorAll('[data-step]').forEach(input=>input.value=value); rememberForm(); }
+    if(action==='sync' && !busy) await syncSelected();
+    if(action==='download-report') downloadFile(`${selected.id}-评阅报告.txt`,await api(`/api/teacher/submissions/${selected.id}/report`,undefined,true));
+  } catch(error) { message(error.message); }
+});
+try { config=await loadConfig(); if(integrationReady(config) && token()) { const result=await api('/api/session'); teacher=result.teacher; } render(); if(teacher) await loadQueue(); }
+catch(error) { render(); message(error.message); }

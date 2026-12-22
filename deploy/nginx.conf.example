@@ -1,0 +1,18 @@
+# Include inside the nginx http context; replace school domain and certificate paths.
+# Deliberately excludes query strings, which can contain iLAB login tickets.
+log_format math_lab '$remote_addr [$time_local] "$request_method $uri $server_protocol" $status $body_bytes_sent';
+server {
+    listen 443 ssl;
+    server_name lab.school.example;
+    ssl_certificate /etc/nginx/certs/lab.school.example.fullchain.pem;
+    ssl_certificate_key /etc/nginx/certs/lab.school.example.key;
+    access_log /var/log/nginx/math-lab-access.log math_lab;
+    client_max_body_size 3m;
+    location / {
+        proxy_pass http://127.0.0.1:3000;
+        proxy_set_header Host $host;
+        proxy_set_header X-Forwarded-Proto https;
+        proxy_set_header X-Forwarded-For $remote_addr;
+        proxy_read_timeout 120s;
+    }
+}

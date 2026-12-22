@@ -6,7 +6,7 @@ export function createDraft() {
     version: DRAFT_VERSION, experimentId: 1, attemptId: shortId(), createdAt: Date.now(), updatedAt: null,
     lastRoute: '/experiment/1/intro', scope: 'guest',
     stages: Object.fromEntries(STAGE_IDS.map(id => [id, { code: STAGES[id].template, note: '', savedCode: '', savedNote: '', savedAt: null, checks: [], hints: [] }])),
-    events: [], steps: {}, snapshots: []
+    events: [], steps: {}, snapshots: [], aiUsage: { confirmed: false, ai_call_count: 0, ai_models_used: [], ai_usage_scenarios: [], ai_remark: '' }
   };
 }
 export function normaliseDraft(input) {
@@ -32,6 +32,12 @@ export function normaliseDraft(input) {
   if (input.steps && typeof input.steps === 'object') for (const [id, step] of Object.entries(input.steps)) {
     if (/^[a-z-]{1,30}$/.test(id) && Number.isFinite(step?.startTime) && Number.isFinite(step?.endTime)) draft.steps[id] = { startTime: step.startTime, endTime: step.endTime, visits: Math.min(999, Math.max(1, Number(step.visits) || 1)) };
   }
+  if (input.aiUsage && typeof input.aiUsage === 'object') {
+    const ai = input.aiUsage;
+    draft.aiUsage = { confirmed: ai.confirmed === true, ai_call_count: Number.isSafeInteger(ai.ai_call_count) && ai.ai_call_count >= 0 ? ai.ai_call_count : 0,
+      ai_models_used: Array.isArray(ai.ai_models_used) ? ai.ai_models_used.slice(0, 12).filter(m => m && ['model','version','deployment'].every(k => typeof m[k] === 'string' && m[k].length <= 100)).map(m => ({ model: m.model, version: m.version, deployment: m.deployment, provider: typeof m.provider === 'string' ? m.provider.slice(0, 100) : '' })) : [],
+      ai_usage_scenarios: Array.isArray(ai.ai_usage_scenarios) ? ai.ai_usage_scenarios.filter(s => typeof s === 'string' && s.length <= 200).slice(0, 12) : [], ai_remark: typeof ai.ai_remark === 'string' ? ai.ai_remark.slice(0, 500) : '' };
+  }
   return draft;
 }
 export const savedCount = draft => STAGE_IDS.filter(id => draft.stages[id].savedAt).length;
@@ -55,6 +61,7 @@ export function makeSnapshot(draft, identity = null, now = Date.now()) {
     title: '人口预测：微分方程模型', startTime: draft.createdAt, endTime: now,
     answers: STAGE_IDS.map(id => ({ taskId: id, title: STAGES[id].title, code: draft.stages[id].savedCode, observation: draft.stages[id].savedNote, savedAt: draft.stages[id].savedAt, hintsViewed: [...draft.stages[id].hints] })),
     learningSteps: Object.entries(draft.steps).map(([id, step]) => ({ id, ...step })),
+    aiUsage: structuredClone(draft.aiUsage),
     evaluation: { status: 'awaiting-teacher', score: null }, platformStatus: 'not-submitted'
   };
 }

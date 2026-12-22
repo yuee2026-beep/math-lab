@@ -1,0 +1,77 @@
+import { STAGE_IDS, STAGES, LEARNING_STEPS } from '../src/content.js';
+export class ApiError extends Error { constructor(status, message) { super(message); this.status = status; } }
+const fail = message => { throw new ApiError(400, message); };
+export function text(value, label, max, empty = false) {
+  if (typeof value !== 'string' || value.length > max || (!empty && !value.trim()) || value.includes('\0')) fail(`${label}格式不正确。`);
+  return value;
+}
+export function identifier(value) { if (typeof value !== 'string' || !/^[A-Za-z0-9_-]{1,100}$/.test(value)) fail('记录标识格式不正确。'); return value; }
+export function integer(value, label, min = 0, max = 100) { if (!Number.isSafeInteger(value) || value < min || value > max) fail(`${label}超出允许范围。`); return value; }
+export const STEP_TITLES = Object.fromEntries(LEARNING_STEPS);
+export function validateAi(input) {
+  if (!input || input.confirmed !== true) fail('请确认本次实验的 AI 使用声明。');
+  const count = integer(input.ai_call_count, 'AI 使用次数', 0, 1000000);
+  const models = input.ai_models_used, scenarios = input.ai_usage_scenarios;
+  if (!Array.isArray(models) || models.length > 12 || !Array.isArray(scenarios) || scenarios.length > 12 || (count > 0 && (!models.length || !scenarios.length)) || (count === 0 && (models.length || scenarios.length))) fail('AI 模型与使用场景声明不完整。');
+  const data = {
+    ai_call_count: count,
+    ai_models_used: models.map(m => {
+      if (!['公有云服务', '私有化部署', '混合服务', '本地运行'].includes(m?.deployment)) fail('AI 部署方式无效。');
+      return { model: text(m.model, '模型', 100), version: text(m.version, '版本', 100), deployment: m.deployment, ...(m.provider ? { provider: text(m.provider, '提供方', 100) } : {}) };
+    }),
+    ai_usage_scenarios: scenarios.map(s => text(s, 'AI 场景', 200)),
+    ai_remark: text(input.ai_remark || '', 'AI 备注', 500, true)
+  };
+  for (const key of ['ai_input_token_count', 'ai_output_token_count']) if (input[key] !== undefined) data[key] = integer(input[key], 'AI token 数', 0, Number.MAX_SAFE_INTEGER);
+  return data;
+}
+export function validateSnapshot(input, user, attempt, steps, now) {
+  if (!input || input.schemaVersion !== 1 || input.experimentId !== 1) fail('实验快照格式无效。');
+  identifier(input.attemptId); identifier(input.snapshotId);
+  if (!Array.isArray(input.answers) || input.answers.length !== 4 || new Set(input.answers.map(a => a.taskId)).size !== 4) fail('须提交四个不同任务的最终代码。');
+  const answers = STAGE_IDS.map(id => {
+    const a = input.answers.find(answer => answer.taskId === id);
+    if (!a) fail('编程任务不完整。');
+    const code = text(a.code, '代码', 200000);
+    if (code.trim() === STAGES[id].template.trim()) fail('请完成代码后提交。');
+    return { taskId: id, title: STAGES[id].title, code, observation: text(a.observation || '', '观察', 10000, true) };
+  });
+  if (!attempt || steps.filter(s => s.elapsed_ms > 0).length < 10) fail('正式提交至少需要十个已记录用时的真实学习步骤，请完成导览中的理解、编程和汇总环节。');
+  return {
+    schemaVersion: 1, experimentId: 1, attemptId: input.attemptId, snapshotId: input.snapshotId,
+    title: '人口预测：微分方程模型', student: { id: user.id, username: user.username, displayName: user.display_name },
+    answers, startTime: attempt.started_at, endTime: now,
+    learningSteps: steps.filter(s => s.elapsed_ms > 0).map(s => ({ id: s.step_id, title: STEP_TITLES[s.step_id], startTime: s.started_at, endTime: s.ended_at, timeUsed: Math.max(1, Math.ceil(s.elapsed_ms / 1000)), visits: s.visits })),
+    aiUsage: validateAi(input.aiUsage), aiProvenance: 'student-declared'
+  };
+}
+export function validateGrade(input, snapshot) {
+  if (input?.confirmFinal !== true) fail('请明确确认最终成绩；回传后 iLAB 完成记录不可修改。');
+  const score = integer(input.score, '总分');
+  const feedback = text(input.feedback, '教师反馈', 5000);
+  if (!Array.isArray(input.steps) || input.steps.length !== snapshot.learningSteps.length || new Set(input.steps.map(s => s.id)).size !== input.steps.length) fail('请对每个真实学习步骤给分。');
+  const steps = snapshot.learningSteps.map(step => {
+    const value = input.steps.find(s => s.id === step.id);
+    if (!value) fail('步骤评分不完整。');
+    return { id: step.id, score: integer(value.score, '步骤成绩'), evaluation: text(value.evaluation || '教师评阅', '步骤评价', 200), scoringModel: text(value.scoringModel || '教师依代码、观察与过程记录综合评阅；步骤采用百分制独立评分。', '赋分模型', 200) };
+  });
+  return { score, feedback, steps };
+}
+export function toIlabPayload(config, submission, grade) {
+  const snapshot = submission.snapshot;
+  return {
+    username: snapshot.student.username, title: config.projectTitle, childProjectTitle: snapshot.title,
+    status: 1, score: grade.score, appid: config.appid, originId: submission.id,
+    startTime: snapshot.startTime, endTime: snapshot.endTime,
+    timeUsed: Math.max(1, Math.ceil((snapshot.endTime - snapshot.startTime) / 1000)),
+    steps: snapshot.learningSteps.map((step, i) => {
+      const marked = grade.steps.find(s => s.id === step.id);
+      return { seq: i + 1, title: step.title, startTime: step.startTime, endTime: step.endTime, timeUsed: step.timeUsed, expectTime: step.id.endsWith('-code') ? 600 : 120, maxScore: 100, score: marked.score, repeatCount: step.visits, evaluation: marked.evaluation, scoringModel: marked.scoringModel };
+    }),
+    ai_data: snapshot.aiUsage
+  };
+}
+export function reportText(submission, grade) {
+  const s = submission.snapshot;
+  return `实验报告：${s.title}\n学生：${s.student.displayName}（${s.student.username}）\n记录：${submission.id}\n成绩：${grade.score}/100\n教师反馈：${grade.feedback}\nAI 使用声明（学生自报）：${JSON.stringify(s.aiUsage, null, 2)}\n\n` + s.answers.map(a => `${a.taskId.toUpperCase()} ${a.title}\n观察：${a.observation}\nMATLAB 源码：\n${a.code}`).join('\n\n') + '\n\n学习过程：\n' + s.learningSteps.map(step => `${step.title}，用时 ${step.timeUsed} 秒，访问 ${step.visits} 次`).join('\n');
+}

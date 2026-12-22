@@ -2,7 +2,7 @@ import { POPULATION, YEARS, STAGE_IDS, STAGES, NAV_STEPS, EXTENSIONS, LEARNING_S
 import { icon, heroArt, experimentArt, populationChart, referenceChart, formulaBlock } from './visuals.js';
 import { createDraft, normaliseDraft, savedCount, isModified, saveStage, recordStep, makeSnapshot } from './draft.js';
 import { openDraftStorage } from './storage.js';
-import { DEFAULT_CONFIG, loadConfig, integrationReady, authenticateTicket, submitSnapshot } from './integration.js';
+import { DEFAULT_CONFIG, loadConfig, integrationReady, authenticateTicket, submitSnapshot, restoreSession, logout, clearSession, sendActivity, listSubmissions, getSubmission, retrySync } from './integration.js';
 import { escapeHTML as e, formatDate, downloadFile, highlightMatlab } from './utils.js';
 import { createReport, exportCode } from './report.js';
 
@@ -11,6 +11,7 @@ let storageState = 'ready', route = '/home', mobileOpen = false, selectedData = 
 let rangeFrom = 0, rangeTo = 22, difference = 'middle', pendingSnapshot = null, submitting = false;
 let storageKey = 'guest:experiment-1', saveTimer, toastTimer, modalReturnFocus, activeLearningStep = null;
 let writes = Promise.resolve();
+let progressWrites = Promise.resolve(), progressError = '', progressCount = 0, remoteSubmissions = [], remoteLoading = false;
 const panels = {};
 const root = document.querySelector('#app');
 
@@ -34,7 +35,37 @@ function markEvent(type, stage) {
   if (draft.events.length > 600) draft.events.shift();
 }
 function finishLearningStep() { if (activeLearningStep && draft.steps[activeLearningStep]) draft.steps[activeLearningStep].endTime = Date.now(); }
-function beginLearningStep(id) { finishLearningStep(); recordStep(draft,id); activeLearningStep = id; }
+function queueProgress(kind, stepId) {
+  if (!identity || !integrationReady(config)) return;
+  const attemptId = draft.attemptId;
+  progressWrites = progressWrites.catch(() => {}).then(async () => {
+    const result = await sendActivity(config, attemptId, kind, stepId);
+    progressError = ''; progressCount = result.progress;
+    document.querySelectorAll('[data-progress-count]').forEach(el => el.textContent = `${progressCount} / 至少 10`);
+    document.querySelectorAll('[data-progress-message]').forEach(el => el.textContent = '过程记录已连接');
+  }).catch(error => { progressError = error.message; document.querySelectorAll('[data-progress-message]').forEach(el => el.textContent = `过程记录未同步：${error.message}`); });
+}
+function beginLearningStep(id) { finishLearningStep(); recordStep(draft,id); activeLearningStep = id; queueProgress('start', id); }
+async function refreshRemoteRecords() {
+  if (!identity || remoteLoading) return;
+  remoteLoading = true;
+  try { remoteSubmissions = await listSubmissions(config); }
+  catch (error) { toast(error.message); }
+  finally { remoteLoading = false; if (route === '/records') render(); }
+}
+function connectedPanel() {
+  if (!integrationReady(config)) return '';
+  return `<div class="connection-banner"><span>${config.environment === 'mock' ? '本机模拟联调 · 不会上传真实 iLAB' : config.environment === 'sandbox' ? '官方沙箱联调 · 测试数据' : 'iLAB 正式课程'}${identity ? ` · ${e(identity.displayName)}` : ' · 请从 iLAB 进入'}</span><span data-progress-message>${identity ? e(progressError || '过程记录已连接') : ''}</span><div>${config.environment === 'mock' && !identity ? '<button class="btn btn-quiet" data-action="demo-login" data-user="student_a">登录演示学生甲</button><button class="btn btn-quiet" data-action="demo-login" data-user="student_b">登录演示学生乙</button>' : ''}${identity ? '<button class="btn btn-quiet" data-action="logout">退出登录</button>' : ''}<a class="btn btn-quiet" href="./teacher/" target="_blank" rel="noopener">教师工作台</a></div></div>`;
+}
+function aiDisclosure() {
+  const ai = draft.aiUsage;
+  return `<section class="panel ai-declaration"><h3>本次实验的 AI 使用声明</h3><p>请如实记录本次实验中使用的 AI。网站的教学提示和参考图不计作 AI 调用；本网站自身没有调用 AI 模型。</p><label>AI 使用次数<input data-ai="ai_call_count" type="number" min="0" max="1000000" value="${ai.ai_call_count}" /></label>${ai.ai_call_count > 0 ? `${ai.ai_models_used.map((m,i) => `<div class="ai-model-row"><label>模型名称<input data-ai-model="model" data-index="${i}" value="${e(m.model)}" maxlength="100" /></label><label>版本<input data-ai-model="version" data-index="${i}" value="${e(m.version)}" maxlength="100" /></label><label>部署方式<select data-ai-model="deployment" data-index="${i}">${['公有云服务','私有化部署','混合服务','本地运行'].map(v=>`<option ${v === m.deployment ? 'selected' : ''}>${v}</option>`).join('')}</select></label><label>提供方（选填）<input data-ai-model="provider" data-index="${i}" value="${e(m.provider || '')}" maxlength="100" /></label></div>`).join('')}<button class="btn btn-quiet" data-action="add-ai-model">添加使用过的模型</button><label>使用场景（每行一个）<textarea data-ai="ai_usage_scenarios" maxlength="2400">${e(ai.ai_usage_scenarios.join('\n'))}</textarea></label>` : '<p class="muted">次数为 0 表示本次实验未使用 AI。</p>'}<label>补充说明（选填）<textarea data-ai="ai_remark" maxlength="500">${e(ai.ai_remark)}</textarea></label><label class="ai-confirm"><input id="ai-confirmed" data-ai="confirmed" type="checkbox" ${ai.confirmed ? 'checked' : ''} />我确认上述声明真实，并同意将此声明随实验结果提交。</label>${identity ? `<p>服务器记录的学习环节：<strong data-progress-count>${progressCount} / 至少 10</strong>。登录后完成各模型的理解、编程及汇总环节即可积累真实记录。</p>` : ''}</section>`;
+}
+const syncLabel = state => ({ 'awaiting-review':'待教师评阅', queued:'等待回传', synced:'iLAB 结果与报告均已接收', 'needs-login':'需要从 iLAB 重新进入后回传', unknown:'iLAB 接收状态待核对', conflict:'平台记录冲突，请联系教师', failed:'回传未完成', 'sending-result':'正在回传成绩', 'sending-report':'正在回传报告' }[state] || state);
+function remoteRecordsView() {
+  if (!identity) return '';
+  return `<section class="remote-records"><div class="section-heading"><h2>已提交的实验与教师反馈</h2><button class="btn btn-secondary" data-action="refresh-records">刷新批阅结果</button></div>${remoteLoading ? '<p>正在读取记录…</p>' : !remoteSubmissions.length ? '<p>尚无正式提交记录。</p>' : remoteSubmissions.map(s=>`<article class="panel remote-record"><span class="soft-badge">${s.grade ? '已评阅' : '待评阅'}</span><h3>人口预测：微分方程模型</h3><p>${formatDate(s.submittedAt)} · 回执 ${e(s.id)}</p>${s.grade ? `<strong class="grade-score">${s.grade.score}<small> / 100</small></strong><p class="teacher-feedback">${e(s.grade.feedback)}</p>` : '<p>教师正在等待评阅，成绩暂未产生。</p>'}<p>${e(syncLabel(s.sync.state))}</p>${s.sync.message ? `<p>${e(s.sync.message)}</p>` : ''}<button class="btn btn-secondary" data-action="view-submission" data-id="${e(s.id)}">查看已提交代码</button>${s.grade && s.sync.state !== 'synced' && s.sync.state !== 'conflict' ? `<button class="btn btn-quiet" data-action="retry-sync" data-id="${e(s.id)}">核对并重试 iLAB 回传</button>` : ''}</article>`).join('')}<button class="btn btn-quiet" data-action="new-attempt">新建实验记录</button></section>`;
+}
 function scheduleSave() {
   draft.updatedAt = Date.now(); storageState = storage ? 'saving' : 'unavailable'; updateSaveState();
   clearTimeout(saveTimer); saveTimer = setTimeout(() => persistNow().catch(() => {}), 280);
@@ -64,7 +95,7 @@ function sidebar() {
 }
 function shell(content) {
   const label = route === '/home' ? '实验总览' : route === '/records' ? '学习记录' : `实验${['','一','二','三','四'][Number(route.split('/')[2])] || '一'}`;
-  return `${sidebar()}<div class="app-body"><header class="topbar"><div class="topbar-left"><button class="icon-btn mobile-menu" data-action="toggle-nav" aria-label="打开导航">${icon('menu')}</button><span class="topbar-root">课程空间</span>${icon('chevron',13)}<span>${label}</span></div><div class="topbar-actions"><span class="preview-badge"><span></span>${identity ? e(identity.displayName) : '本地预览'}</span><button class="topbar-backup" data-action="backup">${icon('download',16)}<span>草稿备份</span></button><span class="avatar" aria-label="${identity ? '已验证学习者' : '访客预览'}">${identity ? e(identity.displayName.slice(0,1)) : '访'}</span></div></header><main id="main-content" tabindex="-1">${content}</main><footer class="page-footer"><span>模境实验室</span><span>从假设出发，让数据说话。</span><span>数学建模实验系列</span></footer></div><input type="file" id="draft-import" accept=".json,application/json" hidden/><input type="file" id="code-import" accept=".m,.txt,text/plain" hidden/>`;
+  return `${sidebar()}<div class="app-body"><header class="topbar"><div class="topbar-left"><button class="icon-btn mobile-menu" data-action="toggle-nav" aria-label="打开导航">${icon('menu')}</button><span class="topbar-root">课程空间</span>${icon('chevron',13)}<span>${label}</span></div><div class="topbar-actions"><span class="preview-badge"><span></span>${identity ? e(identity.displayName) : '本地预览'}</span><button class="topbar-backup" data-action="backup">${icon('download',16)}<span>草稿备份</span></button><span class="avatar" aria-label="${identity ? '已验证学习者' : '访客预览'}">${identity ? e(identity.displayName.slice(0,1)) : '访'}</span></div></header><main id="main-content" tabindex="-1">${connectedPanel()}${content}</main><footer class="page-footer"><span>模境实验室</span><span>从假设出发，让数据说话。</span><span>数学建模实验系列</span></footer></div><input type="file" id="draft-import" accept=".json,application/json" hidden/><input type="file" id="code-import" accept=".m,.txt,text/plain" hidden/>`;
 }
 function homeView() {
   const count = savedCount(draft), hasDraft = draft.updatedAt;
@@ -107,7 +138,7 @@ function stageView(id) {
 }
 function summaryView() {
   const count = savedCount(draft), changed = STAGE_IDS.filter(id=>isModified(draft,id));
-  return `<div class="stage-section-heading"><div><span class="section-kicker">07 / 结果汇总与提交</span><h2>让每一次思考，留下记录。</h2><p>检查四个任务的最终代码与观察，再导出报告或提交到教学平台。</p></div><span class="soft-badge">${count} / 4 答案已保存</span></div><div class="summary-grid"><div><div class="summary-notice">${icon('info',19)}<p>${changed.length ? '部分草稿有修改尚未保存为本题答案。请回到对应任务保存后，再生成最终提交。' : '以下展示当前草稿。保存答案只代表记录已保存，正式成绩由教学平台的教师评阅。'}</p></div>${STAGE_IDS.map(id=>`<details class="summary-answer panel"><summary><span class="summary-letter">${id.toUpperCase()}</span><div><strong>${e(STAGES[id].title)}</strong><small>${draft.stages[id].savedAt ? `保存于 ${formatDate(draft.stages[id].savedAt)}` : '尚未保存本题答案'}</small></div><span class="answer-status ${draft.stages[id].savedAt ? 'saved' : ''}">${isModified(draft,id) ? '有未保存修改' : draft.stages[id].savedAt ? '已保存' : '待完成'}</span>${icon('down',16)}</summary><div class="summary-answer-body"><pre>${e(draft.stages[id].code)}</pre><h4>我的观察</h4><p>${e(draft.stages[id].note || '尚未填写观察记录。')}</p><a class="text-button" href="${link(stagePath(id))}" data-action="edit-answer" data-stage="${id}">返回修改 ${icon('arrow',15)}</a></div></details>`).join('')}</div><aside class="summary-aside"><section class="panel submission-card"><span class="mini-icon">${icon('upload',23)}</span><h3>保存与提交你的实验</h3><p>将代码、观察与过程摘要整理成一份完整记录。</p><div class="completion-row"><span>编程答案</span><strong>${count} / 4</strong></div><div class="progress-track"><span style="width:${count*25}%"></span></div><div class="platform-state"><span class="status-dot ${integrationReady(config) && identity ? '' : 'pending'}"></span><div><strong>${integrationReady(config) && identity ? '已连接教学平台' : '教学平台待连接'}</strong><small>${integrationReady(config) && identity ? '确认后将提交本次最终代码' : '本地预览可完整编辑、保存与导出'}</small></div></div>${button('提交到教学平台','submit-final','','primary','upload')}${button('下载实验报告','download-report','','secondary','file')}${button('下载全部代码','download-all-code','','quiet','code')}<p class="submission-footnote">正式提交以平台接收回执为准。<br>建议同时下载一份本地备份。</p></section><button class="backup-link" data-action="backup">${icon('save',17)}导出 / 导入草稿 ${icon('chevron',15)}</button></aside></div>`;
+  return `<div class="stage-section-heading"><div><span class="section-kicker">07 / 结果汇总与提交</span><h2>让每一次思考，留下记录。</h2><p>检查四个任务的最终代码与观察，再导出报告或提交到教学平台。</p></div><span class="soft-badge">${count} / 4 答案已保存</span></div><div class="summary-grid"><div><div class="summary-notice">${icon('info',19)}<p>${changed.length ? '部分草稿有修改尚未保存为本题答案。请回到对应任务保存后，再生成最终提交。' : '以下展示当前草稿。保存答案只代表记录已保存，正式成绩由教师在本站工作台评阅，并回传 iLAB。'}</p></div>${STAGE_IDS.map(id=>`<details class="summary-answer panel"><summary><span class="summary-letter">${id.toUpperCase()}</span><div><strong>${e(STAGES[id].title)}</strong><small>${draft.stages[id].savedAt ? `保存于 ${formatDate(draft.stages[id].savedAt)}` : '尚未保存本题答案'}</small></div><span class="answer-status ${draft.stages[id].savedAt ? 'saved' : ''}">${isModified(draft,id) ? '有未保存修改' : draft.stages[id].savedAt ? '已保存' : '待完成'}</span>${icon('down',16)}</summary><div class="summary-answer-body"><pre>${e(draft.stages[id].code)}</pre><h4>我的观察</h4><p>${e(draft.stages[id].note || '尚未填写观察记录。')}</p><a class="text-button" href="${link(stagePath(id))}" data-action="edit-answer" data-stage="${id}">返回修改 ${icon('arrow',15)}</a></div></details>`).join('')}${aiDisclosure()}</div><aside class="summary-aside"><section class="panel submission-card"><span class="mini-icon">${icon('upload',23)}</span><h3>保存与提交你的实验</h3><p>将代码、观察与过程摘要整理成一份完整记录。</p><div class="completion-row"><span>编程答案</span><strong>${count} / 4</strong></div><div class="progress-track"><span style="width:${count*25}%"></span></div><div class="platform-state"><span class="status-dot ${integrationReady(config) && identity ? '' : 'pending'}"></span><div><strong>${integrationReady(config) && identity ? '已连接教学平台' : '教学平台待连接'}</strong><small>${integrationReady(config) && identity ? '确认后将提交本次最终代码' : '本地预览可完整编辑、保存与导出'}</small></div></div>${button('提交给教师评阅','submit-final','','primary','upload')}${button('下载实验报告','download-report','','secondary','file')}${button('下载全部代码','download-all-code','','quiet','code')}<p class="submission-footnote">提交后进入本站教师待评阅队列。<br>建议同时下载一份本地备份。</p></section><button class="backup-link" data-action="backup">${icon('save',17)}导出 / 导入草稿 ${icon('chevron',15)}</button></aside></div>`;
 }
 function extensionView() {
   return `<div class="stage-section-heading"><div><span class="section-kicker">08 / 自主拓展练习</span><h2>问题的边界，由你继续探索。</h2><p>以下练习来自教材第三部分，供自主尝试与参考学习。</p></div><span class="soft-badge">选做 · 不计入完成进度</span></div><div class="extension-intro">${icon('leaf',24)}<p>不急着寻找标准答案。试着改变一个条件，观察结果，记录新的问题。</p></div><div class="extension-grid">${EXTENSIONS.map((item,index)=>`<article class="panel extension-card"><div class="extension-top"><span>0${index+1}</span><span class="soft-badge">${item.label}</span></div><h3>${item.title}</h3><p>${item.question}</p><details><summary>${icon('bulb',17)}展开一点提示${icon('down',14)}</summary><p>${item.hint}</p>${index === 2 ? '<div class="extension-formula">r(t) = a + bt + ct²<br>x(t) = x₀ exp(at + bt²/2 + ct³/3)</div>' : ''}</details><a class="text-button" href="${link(stagePath(['a','b','c'][index]))}">回看相关模型 ${icon('arrow',16)}</a></article>`).join('')}</div><div class="extension-footer">${icon('book',19)}这些练习无需额外提交，也不进行自动评分。你可以在本地运行环境中自由尝试。</div>`;
@@ -122,7 +153,7 @@ function placeholderView(number) {
 }
 function recordsView() {
   const count = savedCount(draft);
-  return `<div class="records-page page-enter"><div class="page-heading"><div><p class="eyebrow">YOUR LEARNING JOURNEY</p><h1>每一步探索，都值得记下。</h1><p class="page-description">这里是保存在当前设备上的学习进度与答案。</p></div>${button('草稿备份','backup','','secondary','save')}</div>${draft.updatedAt ? `<article class="panel record-card"><div class="record-illustration">${experimentArt(1)}</div><div class="record-description"><span class="card-kicker">实验一 · 本地学习记录</span><h2>人口预测：微分方程模型</h2><p>最近保存 ${formatDate(draft.updatedAt)}<span class="dot-separator">·</span>${count}/4 份答案已保存</p><div class="record-progress">${STAGE_IDS.map(id=>`<a href="${link(stagePath(id))}" class="${draft.stages[id].savedAt ? 'saved' : ''}">${draft.stages[id].savedAt ? icon('check',13) : icon('code',13)}${STAGES[id].title}</a>`).join('')}</div></div><a class="btn btn-primary" href="${link(draft.lastRoute)}">继续学习 ${icon('arrow',17)}</a></article>` : `<div class="empty-records panel"><span class="empty-icon">${icon('book',34)}</span><h2>你的学习故事，从这里开始。</h2><p>开始实验后，草稿与进度会自动保存在此设备。</p><a class="btn btn-primary" href="${link(stagePath('intro'))}">开启第一次探索 ${icon('arrow',17)}</a></div>`}<div class="local-record-note">${icon('info',19)}<p>这些是本地草稿记录，暂不跨设备同步。正式提交记录、成绩和教师意见请在 iLAB 平台查看。</p></div><div class="records-tools">${button('下载实验报告','download-report','','secondary','file')}${button('下载全部代码','download-all-code','','quiet','download')}</div></div>`;
+  return `<div class="records-page page-enter"><div class="page-heading"><div><p class="eyebrow">YOUR LEARNING JOURNEY</p><h1>每一步探索，都值得记下。</h1><p class="page-description">这里是保存在当前设备上的学习进度与答案。</p></div>${button('草稿备份','backup','','secondary','save')}</div>${draft.updatedAt ? `<article class="panel record-card"><div class="record-illustration">${experimentArt(1)}</div><div class="record-description"><span class="card-kicker">实验一 · 本地学习记录</span><h2>人口预测：微分方程模型</h2><p>最近保存 ${formatDate(draft.updatedAt)}<span class="dot-separator">·</span>${count}/4 份答案已保存</p><div class="record-progress">${STAGE_IDS.map(id=>`<a href="${link(stagePath(id))}" class="${draft.stages[id].savedAt ? 'saved' : ''}">${draft.stages[id].savedAt ? icon('check',13) : icon('code',13)}${STAGES[id].title}</a>`).join('')}</div></div><a class="btn btn-primary" href="${link(draft.lastRoute)}">继续学习 ${icon('arrow',17)}</a></article>` : `<div class="empty-records panel"><span class="empty-icon">${icon('book',34)}</span><h2>你的学习故事，从这里开始。</h2><p>开始实验后，草稿与进度会自动保存在此设备。</p><a class="btn btn-primary" href="${link(stagePath('intro'))}">开启第一次探索 ${icon('arrow',17)}</a></div>`}<div class="local-record-note">${icon('info',19)}<p>这些是本地草稿记录，暂不跨设备同步。正式提交、成绩和教师意见可在下方查看，最终成绩将回传 iLAB。</p></div>${remoteRecordsView()}<div class="records-tools">${button('下载实验报告','download-report','','secondary','file')}${button('下载全部代码','download-all-code','','quiet','download')}</div></div>`;
 }
 function render() {
   const match = route.match(/^\/experiment\/([1-4])\/(intro|data|a|b|c|d|summary|extension)$/);
@@ -132,7 +163,7 @@ function render() {
   bindHintEvents();
 }
 function navigate() {
-  finishLearningStep(); activeLearningStep = null;
+  finishLearningStep(); queueProgress('stop'); activeLearningStep = null;
   route = location.hash.slice(1) || '/home';
   if (!/^\/(home|records|experiment\/[1-4]\/(intro|data|a|b|c|d|summary|extension))$/.test(route)) route = '/home';
   mobileOpen = false;
@@ -143,13 +174,13 @@ function navigate() {
     else if (step === 'summary') beginLearningStep('summary');
     markEvent('visit',STAGE_IDS.includes(step) ? step : undefined); scheduleSave();
   }
-  render(); window.scrollTo({top:0,behavior:'instant'});
+  render(); window.scrollTo({top:0,behavior:'instant'}); if (route === '/records' && identity) refreshRemoteRecords();
 }
 function bindHintEvents() {
   document.querySelectorAll('details[data-hint]').forEach(details => details.addEventListener('toggle', () => {
     if (!details.open) return;
     const id = details.dataset.stage, index = Number(details.dataset.hint);
-    if (!draft.stages[id].hints.includes(index)) { draft.stages[id].hints.push(index); markEvent('hint-open',id); scheduleSave(); }
+    if (!draft.stages[id].hints.includes(index)) { draft.stages[id].hints.push(index); markEvent('hint-open',id); queueProgress('hint', `${id}-code`); scheduleSave(); }
   }));
 }
 
@@ -174,7 +205,19 @@ document.addEventListener('click', async event => {
   if (action === 'modal-backdrop' && event.target !== el) return;
   if (action === 'edit-answer') { panels[id] = 'code'; return; }
   try {
-    if (action === 'skip-main') { event.preventDefault(); document.querySelector('#main-content').focus(); }
+    if (action === 'demo-login') {
+      if (config.environment !== 'mock') return;
+      clearSession(); await persistNow(); identity = await authenticateTicket(config, 'demo:' + el.dataset.user); await loadIdentityDraft(); navigate();
+    }
+    else if (action === 'logout') { queueProgress('stop'); await persistNow(); await progressWrites; try { await logout(config); } finally { identity = null; remoteSubmissions = []; await loadIdentityDraft(); navigate(); } }
+    else if (action === 'refresh-records') await refreshRemoteRecords();
+    else if (action === 'show-records') { closeModal(); location.hash = '#/records'; }
+    else if (action === 'retry-sync') { el.disabled = true; await retrySync(config, el.dataset.id); await refreshRemoteRecords(); }
+    else if (action === 'view-submission') { const s = await getSubmission(config, el.dataset.id); openModal('已提交的最终代码', s.snapshot.answers.map(a=>`<h3>${e(a.title)}</h3><pre class="modal-code">${e(a.code)}</pre><p>${e(a.observation)}</p>`).join(''), '', true); }
+    else if (action === 'new-attempt') openModal('新建实验记录？', '<p>当前本地草稿将重新开始。已经提交的代码和教师评阅仍保留在学习记录中。建议先下载当前草稿。</p>', button('取消','close-modal') + button('确认新建','confirm-new-attempt','','primary'));
+    else if (action === 'confirm-new-attempt') { queueProgress('stop'); await progressWrites; draft = createDraft(); draft.scope = identity ? 'student:' + identity.id : 'guest'; pendingSnapshot = null; progressCount = 0; activeLearningStep = null; await persistNow(); closeModal(); location.hash = '#/experiment/1/intro'; }
+    else if (action === 'add-ai-model') { if (draft.aiUsage.ai_models_used.length >= 12) throw new Error('最多记录 12 个模型。'); draft.aiUsage.ai_models_used.push({ model:'', version:'', deployment:'公有云服务', provider:'' }); draft.aiUsage.confirmed = false; scheduleSave(); render(); }
+    else if (action === 'skip-main') { event.preventDefault(); document.querySelector('#main-content').focus(); }
     else if (action === 'toggle-nav' || action === 'close-nav') { mobileOpen = action === 'toggle-nav' ? !mobileOpen : false; render(); }
     else if (action === 'close-modal' || action === 'modal-backdrop') closeModal();
     else if (action === 'backup') openBackup();
@@ -186,7 +229,7 @@ document.addEventListener('click', async event => {
     }
     else if (action === 'start-course') { closeModal(); location.hash = link(stagePath('intro')); }
     else if (action === 'select-data') { selectedData = Number(el.dataset.index); render(); const box = document.querySelector('.data-table-scroll'), row = box?.querySelector(`[data-row="${selectedData}"]`); if (box && row) box.scrollTop = row.offsetTop - box.offsetTop - 60; recordStep(draft,'data-observe'); scheduleSave(); }
-    else if (action === 'copy-data') { await copyText(COMMON_SETUP); recordStep(draft,'data-units'); scheduleSave(); }
+    else if (action === 'copy-data') { await copyText(COMMON_SETUP); beginLearningStep('data-units'); scheduleSave(); }
     else if (action === 'download-data') downloadFile('美国人口数据-1790-2010.csv','\uFEFF年份,人口（百万）\r\n'+YEARS.map((year,i)=>`${year},${POPULATION[i]}`).join('\r\n'),'text/csv;charset=utf-8');
     else if (action === 'panel') { panels[id] = el.dataset.panel; beginLearningStep(`${id}-${el.dataset.panel === 'code' ? 'code' : 'theory'}`); scheduleSave(); render(); }
     else if (action === 'difference') { difference = el.dataset.value; render(); }
@@ -195,7 +238,7 @@ document.addEventListener('click', async event => {
     else if (action === 'import-code') { const file = document.querySelector('#code-import'); file.dataset.stage = id; file.click(); }
     else if (action === 'reset-code') openModal('恢复初始模板？', '<p>当前编辑内容将被本题初始模板替换。已保存的答案仍保留，建议先下载当前代码。</p>',`${button('取消','close-modal')}${button('恢复模板','confirm-reset',`data-stage="${id}"`,'primary')}`);
     else if (action === 'confirm-reset') { draft.stages[id].code = STAGES[id].template; scheduleSave(); closeModal(); render(); toast('已恢复本题模板'); }
-    else if (action === 'save-stage') { saveStage(draft,id); finishLearningStep(); if (draft.stages[id].note.trim()) recordStep(draft,'reflection'); markEvent('answer-saved',id); let saved = false; try { saved = await persistNow(); } catch {} render(); toast(saved ? '本题答案已保存。保存状态不代表批阅结果。' : '答案暂存在本次页面中，请立即下载草稿备份。'); }
+    else if (action === 'save-stage') { saveStage(draft,id); finishLearningStep(); if (draft.stages[id].note.trim()) beginLearningStep('reflection'); queueProgress('save', `${id}-code`); markEvent('answer-saved',id); let saved = false; try { saved = await persistNow(); } catch {} render(); toast(saved ? '本题答案已保存。保存状态不代表批阅结果。' : '答案暂存在本次页面中，请立即下载草稿备份。'); }
     else if (action === 'download-stage') downloadFile(`人口预测-${id.toUpperCase()}-${STAGES[id].title}.m`,draft.stages[id].code);
     else if (action === 'download-all-code') downloadFile('人口预测实验-全部代码.m',exportCode(draft));
     else if (action === 'download-report') downloadFile('人口预测实验-本地报告.html',createReport(draft,identity),'text/html;charset=utf-8');
@@ -206,12 +249,13 @@ document.addEventListener('click', async event => {
     else if (action === 'submit-final') {
       if (!integrationReady(config)) { openModal('教学平台提交暂未开放', '<div class="submission-preview-icon">'+icon('lock',28)+'</div><p>你正在使用本地预览。可以完整编辑、保存和导出实验；正式提交将在教学平台接通后开放。</p><p>建议先下载实验报告与代码作为备份。本次操作不会上传记录，也不会产生正式成绩。</p>',`${button('下载实验报告','download-report','','secondary','file')}${button('知道了','close-modal','','primary')}`); return; }
       if (!identity) throw new Error('请从 iLAB 平台进入实验，完成身份识别后再提交。');
-      pendingSnapshot = makeSnapshot(draft,identity); await persistNow();
-      openModal('确认提交最终代码？','<p>将提交四个任务已保存的代码、观察记录与过程摘要。提交期间继续编辑不会改变本次快照。正式成绩由教师在平台评阅。</p>',`${button('继续检查','close-modal')}${button('确认提交','confirm-submit','','primary','upload')}`);
+      if (!draft.aiUsage.confirmed) throw new Error('请先确认 AI 使用声明。');
+      pendingSnapshot = makeSnapshot(draft,identity); await persistNow(); queueProgress('heartbeat'); await progressWrites; if (progressError) throw new Error(progressError);
+      openModal('确认提交最终代码？','<p>将提交四个任务已保存的代码、观察记录与过程摘要。提交期间继续编辑不会改变本次快照。本次代码将保存到学校数据库，由教师在本站工作台评阅。最终成绩与报告随后回传 iLAB。</p>',`${button('继续检查','close-modal')}${button('确认提交','confirm-submit','','primary','upload')}`);
     }
     else if (action === 'confirm-submit') {
       if (submitting || !pendingSnapshot) return; submitting = true; el.disabled = true; el.textContent = '正在提交…';
-      try { const receipt = await submitSnapshot(config,pendingSnapshot); draft.snapshots.push({ ...pendingSnapshot, platformStatus:'accepted',receipt }); await persistNow(); openModal('平台已确认接收',`<p>本次提交已被教学平台接收。成绩和教师意见请在平台查看。</p><p class="receipt-id">回执：${e(receipt.receiptId)}</p>`,button('完成','close-modal','','primary')); }
+      try { const receipt = await submitSnapshot(config,pendingSnapshot); draft.snapshots.push({ ...pendingSnapshot, platformStatus:'awaiting-review',receipt }); await persistNow(); openModal('已进入教师待评阅队列',`<p>四题代码与观察已保存到学校数据库。请在学习记录中查看成绩和教师反馈；当前尚未产生 iLAB 成绩回执。</p><p class="receipt-id">本站提交回执：${e(receipt.receiptId)}</p>`,button('查看学习记录','show-records','','primary')); }
       catch(error) { openModal('提交状态尚未确认',`<p>${e(error.message)}</p><p>本地代码与待提交快照均已保留。请先核对平台记录，再决定是否重试。</p>`,button('返回汇总','close-modal','','primary')); }
       finally { submitting = false; }
     }
@@ -220,6 +264,16 @@ document.addEventListener('click', async event => {
 
 document.addEventListener('input', event => {
   const el = event.target, id = el.dataset.stage;
+  if (el.dataset.ai || el.dataset.aiModel) {
+    const ai = draft.aiUsage;
+    if (el.dataset.aiModel) ai.ai_models_used[Number(el.dataset.index)][el.dataset.aiModel] = el.value;
+    else if (el.dataset.ai === 'confirmed') ai.confirmed = el.checked;
+    else if (el.dataset.ai === 'ai_call_count') return;
+    else if (el.dataset.ai === 'ai_usage_scenarios') ai.ai_usage_scenarios = el.value.split('\n').filter(s=>s.trim()).slice(0,12);
+    else ai[el.dataset.ai] = el.value;
+    if (el.dataset.ai !== 'confirmed') { ai.confirmed = false; const check = document.querySelector('#ai-confirmed'); if (check) check.checked = false; }
+    scheduleSave(); return;
+  }
   if (el.dataset.input === 'code') {
     if (el.value.length > 200000) { toast('单题代码请控制在 200,000 个字符以内。'); return; }
     draft.stages[id].code = el.value;
@@ -239,10 +293,17 @@ document.addEventListener('scroll', event => {
 document.addEventListener('change', async event => {
   const el = event.target;
   try {
+    if (el.dataset.ai === 'ai_call_count') {
+      const count = Number(el.value); if (!Number.isSafeInteger(count) || count < 0 || count > 1000000) throw new Error('AI 使用次数须为非负整数。');
+      const ai = draft.aiUsage; ai.ai_call_count = count; ai.confirmed = false;
+      if (!count) { ai.ai_models_used = []; ai.ai_usage_scenarios = []; }
+      else if (!ai.ai_models_used.length) ai.ai_models_used.push({model:'',version:'',deployment:'公有云服务',provider:''});
+      scheduleSave(); render();
+    }
     if (el.dataset.change === 'connect-data') { connectData = el.checked; render(); }
     if (el.dataset.change === 'range-from' || el.dataset.change === 'range-to') {
       const value = Number(el.value); if (el.dataset.change === 'range-from') { rangeFrom = value; if (rangeTo < value) rangeTo = value; } else { rangeTo = value; if (rangeFrom > value) rangeFrom = value; }
-      recordStep(draft,'data-units'); scheduleSave(); render();
+      beginLearningStep('data-units'); scheduleSave(); render();
     }
     if (el.dataset.change === 'self-check') { const list = draft.stages[el.dataset.stage].checks, index = Number(el.dataset.index); if (el.checked && !list.includes(index)) list.push(index); else if (!el.checked) list.splice(list.indexOf(index),1); scheduleSave(); }
     if (el.id === 'draft-import' && el.files[0]) {
@@ -277,15 +338,26 @@ document.addEventListener('keydown', event => {
   if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === 's' && route.startsWith('/experiment/1/')) { event.preventDefault(); persistNow().then(saved=>toast(saved ? '当前草稿已保存到此设备' : '请下载草稿以保留本次编辑')).catch(error=>toast(error.message)); }
   if (event.target.matches?.('.data-point') && ['Enter',' '].includes(event.key)) { event.preventDefault(); event.target.dispatchEvent(new MouseEvent('click',{bubbles:true})); }
 });
-document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'hidden') persistNow().catch(()=>{}); });
+document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'hidden') { queueProgress('stop'); persistNow().catch(()=>{}); } else if (activeLearningStep) queueProgress('start', activeLearningStep); });
+setInterval(() => { if (identity && activeLearningStep && document.visibilityState === 'visible') queueProgress('heartbeat'); }, 20000);
 window.addEventListener('hashchange', navigate);
 
+async function loadIdentityDraft() {
+  await writes.catch(()=>{}); await progressWrites;
+  storageKey = identity ? 'student:' + identity.id + ':experiment-1' : 'guest:experiment-1';
+  draft = createDraft(); activeLearningStep = null; progressCount = 0; progressError = ''; pendingSnapshot = null;
+  const saved = storage ? await storage.get(storageKey) : null;
+  if (saved) draft = normaliseDraft(saved);
+  draft.scope = identity ? 'student:' + identity.id : 'guest';
+}
 async function initialise() {
   const params = new URLSearchParams(location.search), ticket = params.get('ticket');
   if (ticket) { params.delete('ticket'); history.replaceState(null,'',location.pathname+(params.size ? `?${params}` : '')+location.hash); }
   let notice;
   try { config = await loadConfig(); } catch(error) { config = DEFAULT_CONFIG; notice = error.message; }
+  if (!ticket && integrationReady(config)) { try { identity = await restoreSession(config); if (identity) storageKey = `student:${identity.id}:experiment-1`; } catch(error) { notice = error.message; } }
   if (ticket) {
+    clearSession();
     if (integrationReady(config)) { try { identity = await authenticateTicket(config,ticket); storageKey = `student:${identity.id}:experiment-1`; } catch(error) { notice = error.message; } }
     else notice = '平台登录尚未连接，已进入本地预览。你可以继续编辑并导出代码。';
   }

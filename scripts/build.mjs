@@ -12,7 +12,7 @@ async function copyTree(from, to) {
 }
 await mkdir(dist, { recursive: true });
 for (const file of ['index.html', 'config.json']) await copyFile(join(root, file), join(dist, file));
-for (const folder of ['src', 'assets']) await copyTree(join(root, folder), join(dist, folder));
+for (const folder of ['src', 'assets', 'teacher']) await copyTree(join(root, folder), join(dist, folder));
 await copyFile(join(root, 'assets', 'favicon.svg'), join(dist, 'favicon.svg'));
 await copyFile(join(root, 'assets', '.nojekyll'), join(dist, '.nojekyll'));
 console.log('构建完成：dist/。所有资源均为相对路径，可部署到 GitHub Pages 仓库子目录。');

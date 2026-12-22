@@ -1,0 +1,14 @@
+services:
+  math-lab:
+    build:
+      context: ..
+      dockerfile: deploy/Dockerfile
+    restart: unless-stopped
+    env_file: ../.env.backend
+    ports:
+      - "127.0.0.1:3000:3000"
+    volumes:
+      - math-lab-data:/data
+    stop_grace_period: 120s
+volumes:
+  math-lab-data:
