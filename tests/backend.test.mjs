@@ -227,3 +227,16 @@ test('batched saves and hints keep timing on the server and preserve all twelve 
   assert.throws(()=>f.service.activity(f.student,id,'batch',null,[{kind:'start',stepId:'data-units'}]));
   assert.equal(f.service.progress(f.student,id),LEARNING_STEPS.length);
 });
+
+test('iLAB requests work on the pinned Worker runtime and never follow redirects',async()=>{
+  const config={upstream:'https://example.test',appid:'test',secret:'synthetic'};
+  const calls=[];
+  const client=createIlabClient(config,async(url,options)=>{
+    calls.push(url.pathname);
+    assert.equal(options.redirect,'manual');
+    return new Response(null,{status:302,headers:{Location:'https://other.example/'}});
+  });
+  await assert.rejects(client.authenticate('synthetic-ticket'),/HTTP 302/);
+  await assert.rejects(client.upload('synthetic-token',{}),/未获确认/);
+  assert.deepEqual(calls,['/open/api/v2/token','/open/api/v2/data_upload']);
+});

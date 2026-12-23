@@ -9,17 +9,26 @@ export function createIlabClient(config, fetchImpl = fetch) {
     for (const [key, value] of Object.entries(params)) url.searchParams.set(key, String(value));
     let response, data;
     try {
-      response = await fetchImpl(url, { ...options, redirect: 'error', signal: AbortSignal.timeout(20000) });
+      // Workerd with our compatibility date rejects redirect: 'error' before sending.
+      // Never follow a redirect carrying a ticket, signature, token or report.
+      response = await fetchImpl(url, { ...options, redirect: 'manual', signal: AbortSignal.timeout(20000) });
       if (!response.ok) throw new Error('http');
       const body = await response.text();
       if (body.length > 4_000_000) throw new Error('size');
       data = JSON.parse(body);
-    } catch { throw new IlabError('iLAB 请求未获确认，请保留记录并查询接收状态。', 'unknown'); }
+    } catch (error) {
+      if (path.endsWith('/token')) {
+        const reason = error?.name === 'TimeoutError' ? '连接超时' : !response ? '无法连接平台' :
+          !response.ok ? '平台 HTTP ' + response.status : '平台响应格式异常';
+        throw new IlabError('iLAB 登录未完成（' + reason + '）。', 'unknown');
+      }
+      throw new IlabError('iLAB 请求未获确认，请保留记录并查询接收状态。', 'unknown');
+    }
     if (allowData && Array.isArray(data.data) && (data.code === undefined || data.code === 0)) return data;
     if (data.code !== 0) {
       const isToken = path.endsWith('/token') || path.endsWith('/refresh');
       const authFailure = isToken || (path.endsWith('data_upload') && [2, 5, 18].includes(data.code)) || (path.endsWith('data_get') && [3, 5].includes(data.code)) || (path.endsWith('attachment_upload') && [3, 5].includes(data.code));
-      throw new IlabError(`iLAB 未确认接收（接口返回码 ${Number.isInteger(data.code) ? data.code : '未知'}）。`, authFailure ? 'reauth' : 'upstream', data.code);
+      throw new IlabError(`iLAB ${isToken ? "登录未通过" : "未确认接收"}（接口返回码 ${Number.isInteger(data.code) ? data.code : '未知'}）。`, authFailure ? 'reauth' : 'upstream', data.code);
     }
     return data;
   }

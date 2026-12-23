@@ -30,8 +30,15 @@ export default {
 };
 
 export class Lab extends DurableObject {
+  // Internal RPC only. Restrict requests to the official v2 operations, without forwarding browser headers.
+  async platformRequest(href, method, contentType, body) {
+    const url=new URL(href);
+    if(url.origin!=='https://www.ilab-x.com' || !['/open/api/v2/token','/open/api/v2/token/refresh','/open/api/v2/data_upload','/open/api/v2/attachment_upload','/open/api/v2/data_get'].includes(url.pathname)) throw Error('Invalid platform endpoint');
+    return fetch(url,{method,headers:contentType?{'Content-Type':contentType}:{},body,redirect:'manual',signal:AbortSignal.timeout(20000)});
+  }
   constructor(ctx,env) {
     super(ctx,env);
+    if(ctx.id.equals(env.LAB.idFromName('ilab-apac')))return;
     if (!env.TOKEN_ENCRYPTION_KEY || !/^[a-f0-9]{64}$/.test(env.TEACHER_KEY_HASH)) return;
     const sql = ctx.storage.sql;
     sql.exec(schema);
@@ -44,7 +51,8 @@ export class Lab extends DurableObject {
       appid:env.ILAB_APPID,secret:env.ILAB_SECRET,upstream:'https://www.ilab-x.com',
       projectTitle:'AI-Assisted Engineering Modeling and Optimization Design'};
     this.ready = Boolean(ready);
-    this.service = createService({db,config,adapter:ready?createIlabClient(config):null,
+    this.service = createService({db,config,adapter:ready?createIlabClient(config,(url,options)=>
+        env.LAB.getByName('ilab-apac',{locationHint:'apac'}).platformRequest(url.href,options.method||'GET',options.headers?.['Content-Type'],options.body)):null,
       ...workerCredentials(db,env.TEACHER_KEY_HASH)});
     this.route = createRouter(this.service,config,this.metrics);
   }

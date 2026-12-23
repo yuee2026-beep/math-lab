@@ -1,11 +1,11 @@
 import {trackVisits} from './visits.js';
-import {sendVisit} from './integration.js?v=stats1';
-let visits;
+import {sendVisit} from './integration.js?v=login2';
+let visits, loginFailure = '';
 import { POPULATION, YEARS, STAGE_IDS, STAGES, NAV_STEPS, EXTENSIONS, LEARNING_STEPS, COMMON_SETUP } from './content.js';
 import { icon, heroArt, experimentArt, populationChart, referenceChart, formulaBlock } from './visuals.js';
 import { createDraft, normaliseDraft, savedCount, isModified, saveStage, recordStep, makeSnapshot } from './draft.js';
 import { openDraftStorage } from './storage.js';
-import { DEFAULT_CONFIG, loadConfig, integrationReady, readPortalCallback, authenticateTicket, submitSnapshot, restoreSession, logout, clearSession, sendActivity, listSubmissions, getSubmission, retrySync } from './integration.js?v=stats1';
+import { DEFAULT_CONFIG, loadConfig, integrationReady, readPortalCallback, authenticateTicket, submitSnapshot, restoreSession, logout, clearSession, sendActivity, listSubmissions, getSubmission, retrySync } from './integration.js?v=login2';
 import { escapeHTML as e, formatDate, downloadFile, highlightMatlab } from './utils.js';
 import { createReport, exportCode } from './report.js';
 
@@ -69,6 +69,8 @@ async function refreshRemoteRecords() {
   finally { remoteLoading = false; if (route === '/records') render(); }
 }
 function connectedPanel() {
+  if (loginFailure && !identity) return `<div class="connection-banner" role="alert" style="background:#fff5df;color:#793e13;border-color:#eed1a3"><div><strong>iLAB 身份验证未完成</strong> <span>${e(loginFailure)}</span></div><span>当前仅在本机保存，无法提交。请从项目页重新开始实验，获取新票据。</span><a class="btn btn-secondary" href="https://www.ilab-x.com/details/page?id=14447" rel="noreferrer">返回 iLAB 项目页</a></div>`;
+
   if (!integrationReady(config)) return '<div class="connection-banner"><span>体验模式 · 仅在本机保存，无法提交成绩</span><a class="btn btn-quiet" href="./teacher/" target="_blank" rel="noopener">教师工作台</a></div>';
   return `<div class="connection-banner"><span>${config.environment === 'mock' ? '本机模拟联调 · 不会上传真实 iLAB' : config.environment === 'sandbox' ? '官方沙箱联调 · 测试数据' : 'iLAB 正式课程'}${identity ? ` · ${e(identity.displayName)}` : ' · 请从 iLAB 进入'}</span><span data-progress-message>${identity ? e(progressError || '过程记录已连接') : ''}</span><div>${config.environment === 'mock' && !identity ? '<button class="btn btn-quiet" data-action="demo-login" data-user="student_a">登录演示学生甲</button><button class="btn btn-quiet" data-action="demo-login" data-user="student_b">登录演示学生乙</button>' : ''}${identity ? '<button class="btn btn-quiet" data-action="logout">退出登录</button>' : ''}<a class="btn btn-quiet" href="./teacher/" target="_blank" rel="noopener">教师工作台</a></div></div>`;
 }
@@ -110,7 +112,7 @@ function sidebar() {
 }
 function shell(content) {
   const label = route === '/home' ? '实验总览' : route === '/records' ? '学习记录' : `实验${['','一','二','三','四'][Number(route.split('/')[2])] || '一'}`;
-  return `${sidebar()}<div class="app-body"><header class="topbar"><div class="topbar-left"><button class="icon-btn mobile-menu" data-action="toggle-nav" aria-label="打开导航">${icon('menu')}</button><span class="topbar-root">课程空间</span>${icon('chevron',13)}<span>${label}</span></div><div class="topbar-actions"><span class="preview-badge"><span></span>${identity ? e(identity.displayName) : '本地预览'}</span><button class="topbar-backup" data-action="backup">${icon('download',16)}<span>草稿备份</span></button><span class="avatar" aria-label="${identity ? '已验证学习者' : '访客预览'}">${identity ? e(identity.displayName.slice(0,1)) : '访'}</span></div></header><main id="main-content" tabindex="-1">${connectedPanel()}${content}</main><footer class="page-footer"><span>模境实验室</span><span>访问统计仅保留 30 天浏览摘要，支持浏览器请勿跟踪设置。</span><span>数学建模实验系列</span></footer></div><input type="file" id="draft-import" accept=".json,application/json" hidden/><input type="file" id="code-import" accept=".m,.txt,text/plain" hidden/>`;
+  return `${sidebar()}<div class="app-body"><header class="topbar"><div class="topbar-left"><button class="icon-btn mobile-menu" data-action="toggle-nav" aria-label="打开导航">${icon('menu')}</button><span class="topbar-root">课程空间</span>${icon('chevron',13)}<span>${label}</span></div><div class="topbar-actions"><span class="preview-badge"><span></span>${identity ? e(identity.displayName) : loginFailure ? '验证未完成' : '本地预览'}</span><button class="topbar-backup" data-action="backup">${icon('download',16)}<span>草稿备份</span></button><span class="avatar" aria-label="${identity ? '已验证学习者' : loginFailure ? '登录未完成' : '访客预览'}">${identity ? e(identity.displayName.slice(0,1)) : loginFailure ? '!' : '访'}</span></div></header><main id="main-content" tabindex="-1">${connectedPanel()}${content}</main><footer class="page-footer"><span>模境实验室</span><span>访问统计仅保留 30 天浏览摘要，支持浏览器请勿跟踪设置。</span><span>数学建模实验系列</span></footer></div><input type="file" id="draft-import" accept=".json,application/json" hidden/><input type="file" id="code-import" accept=".m,.txt,text/plain" hidden/>`;
 }
 function homeView() {
   const count = savedCount(draft), hasDraft = draft.updatedAt;
@@ -374,9 +376,12 @@ async function initialise() {
   try { config = await loadConfig(); } catch(error) { config = DEFAULT_CONFIG; notice = error.message; }
   if (!ticket && integrationReady(config)) { try { identity = await restoreSession(config); if (identity) storageKey = `student:${identity.id}:experiment-1`; } catch(error) { notice = error.message; } }
   if (ticket) {
+    const boot=document.querySelector('.boot p');
+    if(boot) boot.textContent='正在验证 iLAB 身份，请勿刷新…';
     clearSession();
     if (integrationReady(config)) { try { identity = await authenticateTicket(config,ticket); storageKey = `student:${identity.id}:experiment-1`; } catch(error) { notice = error.message; } }
-    else notice = '平台登录尚未连接，已进入本地预览。你可以继续编辑并导出代码。';
+    else notice = '实验服务配置未加载。';
+    if (!identity) loginFailure=notice || '登录失败。';
   }
   try { storage = await openDraftStorage(); const saved = await storage.get(storageKey); if (saved) draft = normaliseDraft(saved); storageState = saved ? 'saved' : 'ready'; }
   catch(error) { storageState = 'unavailable'; notice = error.message; }

@@ -40,7 +40,14 @@ export async function callBackend(config, path, body, signal) {
 }
 export async function authenticateTicket(config, ticket) {
   if (typeof ticket !== 'string' || !ticket || ticket.length > 16000) throw new Error('平台登录凭据无效，请从教学平台重新进入。');
-  const result = await callBackend(config, config.ilab.authPath, { ticket }, AbortSignal.timeout(15000));
+  let result;
+  try { result = await callBackend(config, config.ilab.authPath, { ticket }, AbortSignal.timeout(30000)); }
+  catch (error) {
+    if (error.message?.includes('登录未通过（接口返回码 4）')) throw new Error('iLAB 未接受本次登录票据（返回码 4），请勿重复打开旧链接。');
+    if (error.name==='TimeoutError') throw new Error('身份验证超时。');
+    if (error instanceof TypeError || error instanceof SyntaxError) throw new Error('无法连接实验服务，请检查网络。');
+    throw error;
+  }
   if (!result.student?.id || !result.student?.displayName) throw new Error('平台身份信息不完整，请重新进入。');
   if (typeof result.sessionToken !== 'string') throw new Error('服务未建立有效登录会话。');
   try { sessionStorage.setItem(SESSION_KEY, result.sessionToken); } catch { throw new Error('请允许当前标签页的会话存储后再登录。'); }
