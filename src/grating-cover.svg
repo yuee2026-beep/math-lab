@@ -1,0 +1,54 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 320 130" preserveAspectRatio="none" role="img" aria-label="复合光经透射光栅分离成三束不同波长的光">
+<defs>
+ <linearGradient id="sky" x2=".45" y2="1"><stop stop-color="#e3f1e8"/><stop offset=".38" stop-color="#fff6dd"/><stop offset="1" stop-color="#a3cdbb"/></linearGradient>
+ <linearGradient id="glass" x2=".9" y2=".3"><stop stop-color="#256660"/><stop offset=".4" stop-color="#8aced1"/><stop offset=".7" stop-color="#ddfff2"/><stop offset="1" stop-color="#559da2"/></linearGradient>
+ <linearGradient id="edge" x2="0" y2="1"><stop stop-color="#effff5"/><stop offset=".32" stop-color="#8bcac2"/><stop offset="1" stop-color="#145563"/></linearGradient>
+ <radialGradient id="halo"><stop stop-color="#fff"/><stop offset=".35" stop-color="#fffbc7" stop-opacity=".88"/><stop offset="1" stop-color="#fffde4" stop-opacity="0"/></radialGradient>
+ <radialGradient id="shadow"><stop stop-color="#176758" stop-opacity=".46"/><stop offset="1" stop-color="#176758" stop-opacity="0"/></radialGradient>
+</defs>
+<path fill="url(#sky)" d="M0 0H320V130H0Z"/>
+<circle cx="148" cy="70" r="90" fill="url(#halo)"/>
+<g fill="none" stroke="#598f85" stroke-width=".65" opacity=".27">
+<path d="M-8 78 Q55 152 147 103 T330 64"/>
+<path d="M-8 82 Q55 155 147 106 T330 71"/>
+<path d="M-8 86 Q55 158 147 109 T330 78"/>
+<path d="M-8 90 Q55 161 147 112 T330 85"/>
+<path d="M-8 94 Q55 164 147 115 T330 92"/>
+<path d="M-8 98 Q55 167 147 118 T330 99"/>
+<path d="M-8 102 Q55 170 147 121 T330 106"/>
+<path d="M-8 106 Q55 173 147 124 T330 113"/>
+<path d="M-8 110 Q55 176 147 127 T330 120"/>
+<path d="M-8 114 Q55 179 147 130 T330 127"/>
+<path d="M-8 118 Q55 182 147 133 T330 134"/>
+<path d="M-8 122 Q55 185 147 136 T330 141"/>
+<path d="M-8 126 Q55 188 147 139 T330 148"/>
+</g>
+<ellipse cx="141" cy="115" rx="85" ry="13" fill="url(#shadow)"/>
+<g fill="none">
+<path d="M-8 32L144 69" stroke="#4a7396" stroke-width="13" opacity=".18"/>
+<path d="M-8 32L144 69" stroke="#f9ffef" stroke-width="8"/>
+<path d="M-8 29 L141 66" stroke="#e79445" stroke-width="1.9"/><path d="M-8 32 L141 69" stroke="#248e7c" stroke-width="1.9"/><path d="M-8 35 L141 72" stroke="#5473bb" stroke-width="1.9"/>
+</g>
+<g transform="rotate(-13 146 69)" stroke-linejoin="round">
+<path d="M113 40L169 18L183 24V96L127 120L113 114Z" fill="#2c726e"/>
+<path d="M127 46L183 24V96L127 120Z" fill="url(#glass)" stroke="#fcffea"/>
+<path d="M113 40L169 18L183 24L127 46Z" fill="#dcfff1" stroke="#fff"/>
+<path d="M113 40L127 46V120L113 114Z" fill="#578f89" />
+<g transform="translate(0 0)"><path d="M109 39L164 17L172 20L117 43Z" fill="#e5fff0" stroke="#78afac" stroke-width=".5"/><path d="M117 43L172 20V24L117 47Z" fill="url(#edge)"/><path d="M109 39L117 43V47L109 43Z" fill="#2f666c"/></g>
+<g transform="translate(0 6.6)"><path d="M109 39L164 17L172 20L117 43Z" fill="#e5fff0" stroke="#78afac" stroke-width=".5"/><path d="M117 43L172 20V24L117 47Z" fill="url(#edge)"/><path d="M109 39L117 43V47L109 43Z" fill="#2f666c"/></g>
+<g transform="translate(0 13.2)"><path d="M109 39L164 17L172 20L117 43Z" fill="#e5fff0" stroke="#78afac" stroke-width=".5"/><path d="M117 43L172 20V24L117 47Z" fill="url(#edge)"/><path d="M109 39L117 43V47L109 43Z" fill="#2f666c"/></g>
+<g transform="translate(0 19.799999999999997)"><path d="M109 39L164 17L172 20L117 43Z" fill="#e5fff0" stroke="#78afac" stroke-width=".5"/><path d="M117 43L172 20V24L117 47Z" fill="url(#edge)"/><path d="M109 39L117 43V47L109 43Z" fill="#2f666c"/></g>
+<g transform="translate(0 26.4)"><path d="M109 39L164 17L172 20L117 43Z" fill="#e5fff0" stroke="#78afac" stroke-width=".5"/><path d="M117 43L172 20V24L117 47Z" fill="url(#edge)"/><path d="M109 39L117 43V47L109 43Z" fill="#2f666c"/></g>
+<g transform="translate(0 33)"><path d="M109 39L164 17L172 20L117 43Z" fill="#e5fff0" stroke="#78afac" stroke-width=".5"/><path d="M117 43L172 20V24L117 47Z" fill="url(#edge)"/><path d="M109 39L117 43V47L109 43Z" fill="#2f666c"/></g>
+<g transform="translate(0 39.599999999999994)"><path d="M109 39L164 17L172 20L117 43Z" fill="#e5fff0" stroke="#78afac" stroke-width=".5"/><path d="M117 43L172 20V24L117 47Z" fill="url(#edge)"/><path d="M109 39L117 43V47L109 43Z" fill="#2f666c"/></g>
+<g transform="translate(0 46.199999999999996)"><path d="M109 39L164 17L172 20L117 43Z" fill="#e5fff0" stroke="#78afac" stroke-width=".5"/><path d="M117 43L172 20V24L117 47Z" fill="url(#edge)"/><path d="M109 39L117 43V47L109 43Z" fill="#2f666c"/></g>
+<g transform="translate(0 52.8)"><path d="M109 39L164 17L172 20L117 43Z" fill="#e5fff0" stroke="#78afac" stroke-width=".5"/><path d="M117 43L172 20V24L117 47Z" fill="url(#edge)"/><path d="M109 39L117 43V47L109 43Z" fill="#2f666c"/></g>
+<g transform="translate(0 59.4)"><path d="M109 39L164 17L172 20L117 43Z" fill="#e5fff0" stroke="#78afac" stroke-width=".5"/><path d="M117 43L172 20V24L117 47Z" fill="url(#edge)"/><path d="M109 39L117 43V47L109 43Z" fill="#2f666c"/></g>
+<g transform="translate(0 66)"><path d="M109 39L164 17L172 20L117 43Z" fill="#e5fff0" stroke="#78afac" stroke-width=".5"/><path d="M117 43L172 20V24L117 47Z" fill="url(#edge)"/><path d="M109 39L117 43V47L109 43Z" fill="#2f666c"/></g>
+</g>
+<path d="M147 68L330 13V37Z" fill="#e77834" opacity=".23"/><path d="M147 68L330 25" stroke="#e77834" stroke-width="5"/><path d="M147 68L330 25" stroke="#fffce8" stroke-width="1.6"/>
+<path d="M147 68L330 58V82Z" fill="#059e84" opacity=".23"/><path d="M147 68L330 70" stroke="#059e84" stroke-width="5"/><path d="M147 68L330 70" stroke="#fffce8" stroke-width="1.6"/>
+<path d="M147 68L330 103V127Z" fill="#496cca" opacity=".23"/><path d="M147 68L330 115" stroke="#496cca" stroke-width="5"/><path d="M147 68L330 115" stroke="#fffce8" stroke-width="1.6"/>
+<circle cx="147" cy="68" r="28" fill="url(#halo)"/>
+<path d="M147 48L149 65L164 68L149 70L147 88L145 70L129 68L145 65Z" fill="white"/>
+</svg>
