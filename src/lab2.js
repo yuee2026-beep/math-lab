@@ -1,0 +1,496 @@
+import {icon} from './visuals.js';
+import {escapeHTML as e,downloadFile as dl} from './utils.js';
+import {starter} from './descent.js';
+import {plot} from './descentPlot.js';
+import {scripts} from './lab2Files.js';
+const ids=['intro','data','a','b','c','d','extension','summary']
+const titles=['选方向','走十步','看路线','学会停止','调步长','换地形','拓展 · AI 训练','实验报告']
+const lessons=[
+ ['站在山坡上，往哪边走下降最快？','地图上的位置用 (x, y) 表示，山坡的高度用 <strong>f(x, y) = x² + y²</strong> 表示。起点是 <strong>P = (2, 2)</strong>，这里的高度是 2² + 2² = 8。<br>每次都从 P 出发，在地图上沿直线走 <strong>1 个单位</strong>（水平距离）。只改变方向，比较走完一步后的高度。','从 P 出发走同样远，朝哪个方向高度降得最多？','同一圈上的点一样高，越靠近谷底，地势越低。橙色箭头表示走一步。',[]],
+ ['从 3 出发，十步后离谷底多远？','点「走一步」，留意橙点每次移动的距离。','越靠近谷底，步子有什么变化？','谷底在 0。这里的 h 控制每次走多远，并不表示每次固定走 0.3 个单位。','把同类项合并，x − 0.3 × 2x = 0.4x。第二步得到 3 × 0.4²，重复 k 次得到 xₖ = 3 × 0.4ᵏ。第十步离谷底约 0.000315，高度还要把这个距离平方。',['scalar_check']],
+ ['换个山谷，还能走直线吗？','切换两种地形，比较前两步的路线。','在哪种地形里，橙点会越过横轴？','两张地图的起点相同。椭圆谷在纵向更陡，同样的步长系数会让你跨过横轴。','把两条更新式分别合并，得到新横坐标 = 0.4x，新纵坐标 = (1 − 0.6a)y。圆形谷中两个坐标都乘 0.4，方向不变。椭圆谷中 y 每次乘 −0.2，所以会在横轴两侧交替。',['paths']],
+ ['什么时候可以停下来？','让程序在圆形谷里自动走。改变停止要求，观察它多走了几步。','为什么记录的点比走过的步数多一个？','程序先记下起点。每走一步，就比较前后两次高度。变化小于指定值时停止。','两个坐标都变为原来的 0.4 倍，高度就变为原来的 0.16 倍。因此走完第 k 步时，前后高度差为 8 × 0.84 × 0.16⁽ᵏ⁻¹⁾。用标准阈值核对第 9 步和第 10 步，哪一步首次满足要求？',['Gmethod','demo_gradient']],
+ ['步子越大，到得越快吗？','从 3 出发走十步。先试 0.5，再试 1，切换位置和高度看看。','高度没变，就能说明到谷底了吗？','位置的正负表示在谷底哪一侧。高度相同的两个点可能分处谷底两侧。','将更新式写成 新位置 = (1 − 2h)x。每次到谷底的距离都乘 |1 − 2h|。要让距离缩小，需要 −1 < 1 − 2h < 1，解得 0 < h < 1。h = 1 时位置在 ±3 之间跳动，高度始终为 9，斜率大小仍为 6。',['compare_steps','stop_test']],
+ ['起点不同，会走到同一个谷底吗？','在左右两侧分别出发。再把山谷调成对称，比较两边的高度。','从双谷图中指定的左右两个起点出发，会到同一个谷底吗？','图上画的是 y = 0 时的山谷剖面，橙点标出当前的横向位置。实际高度由 x 和 y 一起决定。','双谷中，对 (x² − 1)² 用链式法则求导，得到 2(x² − 1) × 2x。加上倾斜项的导数 a，就是横向斜率。起点在不同侧，下降路线可能通向不同的局部极小点。比较两边的最终高度，才能判断哪个更低。',['gradientND','verifyND','wells']],
+ ['怎样让直线更贴近这五个点？','点「训练一次」。看橙线如何转动和平移，留意预测误差。','为什么训练很多次后，误差仍不为零？','把预测误差想成山谷的高度。每次调整直线的斜率和截距，让误差更小。这就是一次训练。','先手算三个点 (0,1)、(1,3)、(2,5)。从零开始，残差为 −1、−3、−5。均方误差的梯度为 (−26/3,−6)，学习率 0.1，首步得到 (13/15,3/5)。图中换成五个点，横坐标为 −2 到 2，纵坐标依次为 −3、−1、1、2、6。以 0.2 为学习率，沿均方误差的负梯度更新。最小二乘解为 (2.1,1)，最低均方误差为 0.38。神经网络也通过降低损失来调整参数。',['regression']]
+]
+const initial=j=>({angle:180,h:.3,n:[1,0,2,1000,10,20,0][j],a:1,eps:1e-6,mode:j===5?3:0,tilt:.2,side:1,height:0})
+const key='mojing.vector.matlab.v3',oldKey='mojing.vector.matlab.v2',url=j=>'#/experiment/2/'+ids[j]
+const emptyLab2=()=>({params:lessons.map((_,j)=>initial(j)),notes:lessons.map(()=>''),code:starter,extra:'% 自定义目标函数，核对首步和终点',ai:'',last:0,
+ confirmed:lessons.map(()=>null),tasks:lessons.map(()=>({seen:{},pick:null,grade:null})),sign:'',firstX:''})
+let i=0,d=emptyLab2()
+try{
+ const saved=JSON.parse(localStorage.getItem(key))
+ if(saved)d=saved
+ else{
+  const old=JSON.parse(localStorage.getItem(oldKey))
+  if(old)Object.assign(d,{code:old.code??starter,extra:old.extra??d.extra,ai:old.ai||'',final:old.final,legacy:old.notes})
+ }
+}catch{}
+d.confirmed ??= lessons.map(()=>null)
+d.tasks ??= lessons.map(()=>({seen:{},pick:null,grade:null}))
+d.sign ??= ''
+d.firstX ??= ''
+const firstOK=()=>d.sign==='minus' && /^0*1[.]20*$/.test(d.firstX.normalize('NFKC').trim())
+const firstRecord=()=>firstOK()?'梯度下降首步　取负梯度方向，h = 0.2，位移 (−0.8, −0.8)，新位置 (1.2, 1.2)。':'梯度下降首步　待完成'
+const done=j=>!!d.confirmed[j]?.checked && passed(j)
+const count=()=>ids.slice(0,6).filter((_,j)=>done(j)).length
+const when=t=>new Date(t).toLocaleString('zh-CN',{hour12:false})
+const current=()=>!!d.final && count()===6 && d.final.body===report()
+const status=j=>done(j)?'已完成':passed(j)?'待确认':d.tasks[j].grade?'待改错':j===6?'选做':ready(j)?'待答题':'待操作'
+const fmt=x=>Number(x.toPrecision(5)).toString()
+const btn=(id,t,active=false)=>`<button type="button" class="btn btn-${active?'primary':'secondary'}" data-lab="${id}">${t}</button>`
+export const backup2=()=>dl('实验二-草稿.json',JSON.stringify(d,null,2),'application/json')
+export const record2=()=>d.saved?`<article class="panel gpanel"><div class="section-kicker">实验二 · 向量分析的应用实例</div><p>已完成 ${count()} / 6 个环节${current()?" · 实验已提交到本机":""}</p><a class="btn btn-primary" href="${url(d.last)}">继续学习</a></article>`:''
+function calc(j,p){
+ const {angle,a,h,n,mode,tilt,side}=p,rows=[]
+ let x=j===1||j===4?3:2,y=2,z=0
+ if(j===5){[x,y]=mode===3?[side*.35,1.3]:[+(mode===2),0]}
+ if(j===6)x=y=0
+ for(let k=0;k<=n;k++){
+  if(!j){
+   const t=angle*Math.PI/180
+   rows.push([k,x,y,x*x+y*y]);x+=Math.cos(t);y+=Math.sin(t)
+  }else if(j===1||j===4){
+   rows.push([k,x,x*x]);x-=2*h*x
+  }else if(j===2||j===3){
+   const f=x*x+a*y*y
+   rows.push([k,x,y,f])
+   if(k&&p.eps>0&&j===3&&Math.abs(rows[k-1][3]-f)<p.eps)break
+   x-=2*h*x;y-=2*h*a*y
+  }else if(j===5){
+   const [f,u,v,w]=[
+    [(x-1)**2+2*(y+1)**2,2*x-2,4*y+4,0],
+    [(x-1)**2+2*(y+1)**2+3*(z-2)**2,2*x-2,4*y+4,6*z-12],
+    [(x+y)**2+y*y,2*(x+y),2*x+4*y,0],
+    [(x*x-1)**2+y*y+tilt*x,4*x*(x*x-1)+tilt,2*y,0]][mode]
+   rows.push([k,x,y,...(mode===1?[z]:[]),f])
+   if(Math.hypot(u,v,w)<=1e-8)break
+   x-=.1*u;y-=.1*v;z-=.1*w
+  }else{
+   const r=[-3,-1,1,2,6].map((b,t)=>x*(t-2)+y-b)
+   rows.push([k,x,y,r.reduce((s,b)=>s+b*b,0)/5])
+   x-=.08*r.reduce((s,b,t)=>s+b*(t-2),0);y-=.08*r.reduce((s,b)=>s+b,0)
+  }
+ }
+ return rows
+}
+function controls(p){
+ const group=(k,choices)=>`<div class="gbar">${choices.map(([v,t])=>btn(k+'='+v,t,p[k]===v)).join('')}</div>`
+ const range=(k,label,max,step=1,min=0)=>`<label class="slide2">${label}<input type="range" data-param="${k}" min="${min}" max="${max}" step="${step}" value="${p[k]}"><output>${p[k]}${k==='angle'?'°':''}</output></label>`
+ const steps=(max,t='走一步')=>range('n',i===6?'训练次数':'步数',max)+`<div class="gbar">${p.n<max?btn('advance',t,true):''}${btn('n='+max,i===6?'训练到 40 次':'走到第 '+max+' 步')}${btn('n=0','回到起点')}</div>`
+ switch(i){
+ case 0:return group('angle',[[45,'↗ 右上'],[135,'↖ 左上'],[225,'↙ 左下']])+range('angle','转动箭头',360)
+ case 1:return steps(10)
+ case 2:return group('a',[[1,'圆形谷'],[2,'椭圆谷']])+steps(7)
+ case 3:return group('eps',[[.001,'宽松'],[1e-6,'标准'],[1e-9,'严格']])
+ case 4:return group('height',[[0,'看位置'],[1,'看高度']])+range('h','步长',1.2,.1,.1)+group('h',[.3,.5,.8,1,1.2].map(v=>[v,v]))
+ case 5:return (p.mode===3?group('side',[[-1,'左侧出发'],[1,'右侧出发']])+group('tilt',[[0,'对称'],[.2,'倾斜']]):'')+range('n','最多走',200)+group('n',[[1,'看第一步'],[200,'看终点']])+`<details><summary>进阶 · 切换算例</summary>${group('mode',[[0,'两个坐标'],[1,'三个坐标'],[2,'相互影响'],[3,'两个谷底']])}</details>`
+ case 6:return steps(40,'训练一次')
+ }
+}
+function info(j,p,rows){
+ const r=rows.at(-1),[k,x,y]=r,f=r.at(-1)
+ if(!j)return `高度 8 → ${f.toFixed(2)}　${Math.abs(f-8)<1e-9?'保持不变':(f<8?'下降 ':'上升 ')+Math.abs(f-8).toFixed(2)}`
+ if(j===1)return `第 ${k} 步　离谷底还有 ${fmt(Math.abs(x))}`
+ if(j===3)return `走了 ${k} 步，记录 ${k+1} 个点。高度变化已小于 ${p.eps}。`
+ if(j===4)return `${p.h===1?'左右来回，离谷底一样远':p.h>1?'越走越远':p.h===.5?'一步到达谷底':p.h>.5?'左右交替，逐渐靠近':'从同一侧逐渐靠近'}。第 10 步${p.height?'高度 '+fmt(f):'位置 '+fmt(x)}。`
+ if(j===6)return `训练 ${k} 次　均方误差 ${fmt(f)}　直线斜率 ${fmt(x)}，截距 ${fmt(y)}`
+ return `第 ${k} 步　位置 (${r.slice(1,-1).map(fmt).join(', ')})　高度 ${fmt(f)}`
+}
+const cols=(j,p)=>j===6?'k,w,b,MSE':j===1||j===4?'k,x,f':j===5&&p.mode===1?'k,x,y,z,f':'k,x,y,f'
+function update(p){
+ const rows=calc(i,p),[,x,y]=rows.at(-1)
+ let extra=''
+ if(!i)extra='箭头从正右方逆时针转动。此处沿箭头的瞬时变化率为 '+fmt(Math.abs(4*(x+y-4))<1e-10?0:4*(x+y-4))+'。'
+ if(i===3)extra='距谷底 '+fmt(Math.hypot(x,y))+'，梯度大小 '+fmt(2*Math.hypot(x,y))+'。'
+ if(i===4)extra='首次距零小于 0.001 的步数为 '+(calc(i,{...p,n:100}).find(r=>Math.abs(r[1])<.001)?.[0]??'100 步内未达到')+'。'
+ if(i===6)extra='参数与最小二乘解的距离为 '+fmt(Math.hypot(x-2.1,y-1))+'。'
+ return [plot(i,p,rows,lessons[i][0]),info(i,p,rows),`<p>${e(extra)}</p>${btn('csv','下载数据 CSV')}<div class="scroll2"><table><thead><tr>${cols(i,p).split(',').map(c=>'<th>'+c+'</th>').join('')}</tr></thead><tbody>${rows.map(r=>'<tr>'+r.map(v=>'<td>'+fmt(v)+'</td>').join('')+'</tr>').join('')}</tbody></table></div>`]
+}
+const field=(k,label,placeholder='')=>`<label><strong>${label}</strong><textarea ${k==="note"&&done(i)?"readonly":""} data-text="${k}" placeholder="${placeholder}" class="${['code','extra'].includes(k)?'python4':''}">${e(k==='note'?d.notes[i]:d[k])}</textarea></label>`
+function programs(files){
+ const k=i===3?'code':'extra'
+ return `<details><summary>进阶 · 用 MATLAB 核对</summary><p>在本机 MATLAB 里运行。${i===3?'先补全三处 TODO，下载后运行 lab2.m。核对第一步是否到达 (0.8, 0.8)。参考文件放在同一目录，运行 demo_gradient.m。':i===5?'把三个文件放在同一目录，运行 verifyND.m 和 wells.m。尝试让 AI 写出同步更新，再用首步结果检查。':'下载脚本，运行后与图中的结果对照。'}</p>
+ ${i===3||i===5?field(k,'我的程序')+btn(k,'下载我的程序'):''}
+ ${files.map(f=>`<details><summary>参考程序 · ${f}.m</summary><pre>${e(scripts[f])}</pre>${btn('file:'+f,'下载 '+f+'.m')}</details>`).join('')}</details>`
+}
+const keys2=[
+ {options:['右上方（45°）','左上方（135°）','左下方（225°）'],right:2,
+  why:'从 (2, 2) 向左下走 1 个水平单位，高度从 8 降到约 3.34。向右上、左上走，高度分别约为 14.66 和 9。'},
+ {options:['越来越短','每步一样长','越来越长'],right:0,
+  why:'位置依次是 3、1.2、0.48。第一步走了 1.8，第二步只走了 0.72。步长系数不变，实际位移逐步缩小。'},
+ {options:['圆形谷','椭圆谷','两种都会'],right:1,
+  why:'椭圆谷的纵坐标从 2 变到 −0.4，再变到 0.08，正负交替。圆形谷的纵坐标每次乘 0.4，始终在横轴上方。'},
+ {options:['最后一个点记了两次','多走了一步','记录中包含起点'],right:2,
+  why:'第 0 步就记录了起点。标准阈值下更新 10 次，共有 1 + 10 = 11 个点。'},
+ {options:['不能判断','一定到了谷底'],right:0,
+  why:'取 h = 1 时，位置在 3 与 −3 之间来回跳，高度一直是 9，谷底高度却是 0。只看高度变化会误判。'},
+ {options:['到同一个谷底','分别到左右两个谷底'],right:1,
+  why:'从左右两个指定起点出发，会分别走向左右谷底。对称时两边等高。倾斜系数为 0.2 时，左侧约为 −0.2024，右侧约为 0.1974，左边更低。'},
+ {options:['训练次数太少','五个点不在同一直线上','学习率太小'],right:1,
+  why:'一条直线无法同时穿过全部五个点。最小二乘解为 y = 2.1x + 1，最小均方误差约为 0.38。'},
+]
+const solution=j=>keys2[j].options[keys2[j].right]
+// Each required comparison stores the actual settings used, independent of later exploration.
+const tasks=[
+ [['右上',{angle:45}],['左上',{angle:135}],['左下',{angle:225}]],
+ [['走到第 10 步',{n:10}]],
+ [['圆形谷',{a:1}],['椭圆谷',{a:2}]],
+ [['宽松',{eps:.001}],['标准',{eps:1e-6}],['严格',{eps:1e-9}]],
+ [['步长 0.5',{h:.5}],['步长 1',{h:1}]],
+ [['对称 · 左',{tilt:0,side:-1}],['对称 · 右',{tilt:0,side:1}],['倾斜 · 左',{tilt:.2,side:-1}],['倾斜 · 右',{tilt:.2,side:1}]],
+ [['训练一次',{}]]
+]
+const prompts=['分别点三个方向，比较高度。','从起点走到第 10 步，可以一键走完。','在两种地形中各看至少两步，点地形按钮记录。','依次点三种停止要求，比较记录点数。','分别试 0.5 和 1，比较位置和高度。','在双谷中点「看终点」，再分别切换对称、倾斜和左右起点。','点「训练一次」观察误差。']
+function matches(j,k,p){
+ return !!p && Object.entries(tasks[j][k][1]).every(([key,v])=>p[key]===v)
+  && (j!==2||p.n>=2) && (j!==5||p.mode===3&&p.n===200) && (j!==6||p.n>0)
+}
+const ready=j=>tasks[j].every((_,k)=>matches(j,k,d.tasks[j].seen[k]))
+const passed=j=>ready(j)&&d.tasks[j].grade?.ok===true&&d.tasks[j].pick===keys2[j].right&&(j!==0||firstOK())
+function track(j,p){
+ if(done(j))return
+ tasks[j].forEach((_,k)=>{
+  if(matches(j,k,p)&&!d.tasks[j].seen[k])d.tasks[j].seen[k]={...p}
+ })
+}
+function progress(j){
+ return `<strong>${j===6?'选做':'动手操作'} · ${prompts[j]}</strong><div class="steps2">${tasks[j].map(([label],k)=>`<span class="${d.tasks[j].seen[k]?'ok2':''}">${d.tasks[j].seen[k]?'✓':'○'} ${label}</span>`).join('')}</div>`
+}
+function choices(j){
+ const t=d.tasks[j]
+ return `<fieldset class="clarify2" ${done(j)?'disabled':''}><legend><strong>${j===6?'选做':'必答'} · ${lessons[j][2]}</strong></legend>${keys2[j].options.map((label,m)=>`<label><input type="radio" name="verdict2" value="${m}" ${t.pick===m?'checked':''}> ${label}</label>`).join('')}</fieldset>`
+}
+function reviewSlot(j){
+ const g=d.tasks[j].grade
+ if(!g)return ''
+ return `<div class="review2 ${g.ok?'':'retry2'}"><strong>${g.ok?'✓ 回答正确':'回答有误，请修改后重新批阅'}</strong>
+ ${j===0?`<p>${g.first?'✓ 首步正确':g.sign!=='minus'?'方向选择有误':'新横坐标有误'}。沿负梯度走，x₁ = 2 − 0.2 × 4 = 1.2。−0.8 是位移。</p>`:''}
+ <p>${g.pick===keys2[j].right?'✓ 选择正确':'选择有误'}。正确答案　<b>${solution(j)}</b></p><p>${keys2[j].why}</p></div>`
+}
+function evidence(j){
+ const seen=done(j)?d.confirmed[j].seen:d.tasks[j].seen
+ return tasks[j].flatMap(([label],k)=>{
+  const p=seen[k]
+  if(!p)return []
+  const setup=['起点 (2, 2)，方向 '+p.angle+'°，水平距离 1','起点 3，h = 0.3','起点 (2, 2)，h = 0.3','阈值 '+p.eps,'起点 3','倾斜系数 '+p.tilt+'，h = 0.1','学习率 0.2'][j]
+  const rows=calc(j,p)
+  const result=j===4
+   ? '第 1 步位置 '+fmt(rows[1][1])+'，第 10 步位置 '+fmt(rows[10][1])+'，第 10 步高度 '+fmt(rows[10][2])+'。'
+   : info(j,p,rows)
+  return [label+'　'+setup+'　'+result]
+ })
+}
+function report(){
+ const items=lessons.flatMap((l,j)=>{
+
+  if(j===6&&!done(j))return []
+  return [[(j+1)+'．'+titles[j]+' · '+status(j)+(done(j)?'  '+when(d.confirmed[j].time):''),...evidence(j),
+   ...(done(j)?[...(j===0?[firstRecord()]:[]),l[2],'我的答案　'+solution(j)+'　✓ 回答正确',keys2[j].why]:[]),
+   ...(d.notes[j].trim()?['个人观察（选填，未批阅）　'+d.notes[j]]:[])].join('\n')]
+ })
+ if(d.ai.trim())items.push('复现与 AI 使用记录\n'+d.ai)
+ if(d.code!==starter)items.push('我的程序\n'+d.code)
+ if(d.extra!=='% 自定义目标函数，核对首步和终点')items.push('拓展程序\n'+d.extra)
+ return items.join('\n\n')
+}
+function noteActions(){
+ if(done(i))return `<div class="actions2"><strong class="ok2">✓ 本环节已完成</strong>${btn('edit','修改答案')}<a class="btn btn-primary" href="${url(i>=5?7:i+1)}">${i>=5?'查看实验报告':'进入下一环节'} →</a></div><small>已在本机确认 · ${when(d.confirmed[i].time)}。继续探索不会改变记录的数据。</small>`
+ const t=d.tasks[i],ok=passed(i)
+ const missing=tasks[i].filter((_,k)=>!t.seen[k]).map(([label])=>label)
+ const tip=missing.length?'请先操作　'+missing.join('、'):ok?'确认后计入完成记录':t.grade?'请直接修改上方答案':'选择答案后提交批阅'
+ return `<div class="actions2"><button type="button" class="btn btn-primary" data-lab="${ok?'finish':'grade'}" ${ready(i)?'':'disabled'}>${ok?'确认完成':t.grade?'重新批阅':'提交批阅'}</button><small>${tip}</small></div><small id="save2" role="status"></small>`
+}
+const heading='实验二 · 向量分析的应用实例'
+const finalText=()=>heading+'\n已提交到本机 · '+when(d.final.time)+'\n\n'+d.final.body
+function finalActions(){
+ const ready=count()===6,submitted=current()
+ return `<div role="status" class="status2">${submitted?'<strong class="ok2">✓ 实验已提交到本机 · '+when(d.final.time)+'</strong>':(ready?'六个基础环节均已完成，可以提交实验。':'还需确认 '+(6-count())+' 个基础环节。')+(d.final?' 上次提交已保留，修改后请重新提交。':'')}</div>
+ <div class="actions2">${btn('preview','查看实验报告')}<button type="button" data-lab="submit" class="btn btn-primary" ${!ready||submitted?'disabled':''}>${submitted?'实验已提交':'提交实验报告'}</button>${btn('report',submitted?'下载实验报告':'下载草稿')}${!submitted&&d.final?btn('previous','下载上次提交版'):''}</div>`
+}
+function summary(){
+ return `<section class="panel gpanel"><h2>我的实验报告</h2><p>六个必做环节都确认完成后即可提交。个人观察选填，不参与批阅。报告仅保存在此浏览器，不会发送给老师或平台。</p>
+ ${lessons.map((l,j)=>`<div class="row2"><div><b>${j+1}．${titles[j]}</b>　<small class="${done(j)?'ok2':''}">${status(j)}</small>
+ ${done(j)?`<p>我的答案　${solution(j)}</p>${j===0?'<p>'+firstRecord()+'</p>':''}<details><summary>操作记录与解析</summary>${evidence(j).map(line=>'<p>'+e(line)+'</p>').join('')}${reviewSlot(j)}</details>`:''}
+ ${d.notes[j].trim()?'<p>个人观察（未批阅）　'+e(d.notes[j])+'</p>':''}</div><a class="btn btn-secondary" href="${url(j)}">${done(j)?'查看':j===6?'去体验':'继续'}</a></div>`).join('')} 
+ <details><summary>选做 · 复现与 AI 使用记录</summary>${field('ai','复现记录','记录 MATLAB 版本、脚本名、提示词和修改依据。')}<small id="save2"></small></details>
+ <div id="final2">${finalActions()}</div><pre id="report2" hidden tabindex="-1"></pre></section>`
+}
+// Keep the model and the actual inputs next to the interactive figure.
+function basics(j,p){
+ if(j===0||j===6)return ''
+ const h=p.h
+ const eps={0.001:'10⁻³',0.000001:'10⁻⁶',0.000000001:'10⁻⁹'}
+ let model,start,method
+ if(j===1||j===4){
+  model='f(x) = x²，谷底在 x = 0'
+  start=`x₀ = 3，初始高度为 9，步长系数 h = ${h}`
+  method=j===1
+   ?'当前位置的斜率是 2x。新位置 = x − 0.3 × 2x。第一步算得 3 − 0.3 × 6 = 1.2。以后每步都在新位置重新算斜率。'
+   :`每步用 x − h × 2x 算新位置，再把新位置平方得到高度。当前第一步从 3 到 ${fmt(3-6*h)}。固定走 10 步，只改变 h。`
+ }else if(j===2){
+  model=`f(x, y) = x² + ay²，圆形谷 a = 1，椭圆谷 a = 2`
+  start=`(2, 2)，当前 a = ${p.a}，初始高度为 ${4+4*p.a}，h = 0.3`
+  method=`横向和纵向的斜率合在一起叫梯度，记作 (2x, 2ay)。每一步都用当前位置的两个斜率同时更新，新位置为 (x − 0.3 × 2x, y − 0.3 × 2ay)。第一步到 (0.8, ${p.a===1?'0.8':'−0.4'})。`
+ }else if(j===3){
+  model='f(x, y) = x² + y²，沿用圆形谷'
+  start='(2, 2)，初始高度为 8，h = 0.3'
+  method=`每步把两个坐标同时乘 0.4，再算新高度。当 |新高度 − 旧高度| < ${eps[p.eps]??p.eps} 时停止，最多走 1000 步。这里比较的是高度变化量。`
+ }else{
+  const [f,point,g]=[
+   ['F = (x − 1)² + 2(y + 1)²','(0, 0)','(2(x − 1), 4(y + 1))'],
+   ['G = (x − 1)² + 2(y + 1)² + 3(z − 2)²','(0, 0, 0)','(2(x − 1), 4(y + 1), 6(z − 2))'],
+   ['C = (x + y)² + y²','(1, 0)','(2(x + y), 2(x + y) + 2y)'],
+   [`H = (x² − 1)² + y² + ax，a = ${p.tilt}（${p.tilt?'倾斜':'对称'}）`,`(${p.side<0?'−':''}0.35, 1.3)`,'(4x(x² − 1) + a, 2y)']
+  ][p.mode]
+  model=f;start=`${point}，h = 0.1`
+  method=`先算梯度 ${g}，再用每个坐标减去对应分量的 0.1 倍，同时更新。梯度长度不超过 10⁻⁸ 或走满 ${p.n} 步时停止。`
+ }
+ return `<div class="model2"><b>${j===5&&p.mode!==3?"进阶":"必学"}</b><span><strong>模型</strong>　${e(model)}</span><span><strong>起点</strong>　${e(start)}</span><span><strong>算法</strong>　${e(method)}</span></div>`
+}
+function moreMath(j,p){
+ if(j===0)return directionMath()
+ const extra=['对 (x − 1)² 求导得到 2(x − 1)，对 2(y + 1)² 求导得到 4(y + 1)。两个分量同时为零时，两个平方项也都为零。','第三个坐标的误差每步乘 1 − 6h。三个误差都要缩小，需同时满足 |1 − 2h|、|1 − 4h|、|1 − 6h| 都小于 1，所以 0 < h < 1/3。','(x + y)² 对 x 和 y 的偏导都是 2(x + y)。在 (1, 0) 两个斜率都是 2，第一步到 (0.8, −0.2)。如果先更新 x 再计算纵向斜率，就会得到不同的结果。']
+ return `<p>${e(j===5&&p.mode!==3?extra[p.mode]:lessons[j][4])}</p>`
+}
+function firstTask(){
+ const lock=done(0)?'disabled':''
+ return `<section class="panel gpanel rule2">
+ <h3>必做 · 选好下坡方向，下一步走到哪里？</h3>
+ <p>刚才固定水平距离为 1，只比较方向。现在让脚下的坡度决定步子大小。用 <b>x</b><sub>k</sub> 表示第 k 步的位置，它包含两个坐标。</p>
+ <p><strong>① 选方向。</strong> 高度 f(x, y) = x² + y²，横向和纵向的斜率组成梯度 ∇f = (2x, 2y)。起点 (2, 2) 的梯度是 (4, 4)，指向右上方。梯度非零时，它指向上升最快的方向，所以沿反方向 (−4, −4) 下坡最陡。</p>
+ <p><strong>② 定距离。</strong> 取正的步长系数 h，把负梯度缩放为位移 Δ<b>x</b> = −h∇f(<b>x</b><sub>k</sub>)。这样坡陡时走得远，坡缓时走得近。实际距离是 h‖∇f‖，h 太大可能跨过谷底。</p>
+ <p><strong>③ 加上位移。</strong> 新位置等于旧位置加位移。把第二步的位移代入，就得到</p>
+ <div class="geq"><b>x</b><sub>k+1</sub> = <b>x</b><sub>k</sub> + Δ<b>x</b> = <b>x</b><sub>k</sub> − h∇f(<b>x</b><sub>k</sub>)</div>
+ <p>例如 h = 0.3，位移是 −0.3 × (4, 4) = (−1.2, −1.2)。从 (2, 2) 出发，第一步到 (0.8, 0.8)。</p>
+ <div class="practice2"><strong>自己算一步</strong>　仍从 (2, 2) 出发，把 h 改为 0.2。先选方向，再填新位置的横坐标。
+ <div class="actions2"><label>方向 <select data-text="sign" ${lock}><option value="">请选择</option><option value="plus" ${d.sign==='plus'?'selected':''}>沿梯度</option><option value="minus" ${d.sign==='minus'?'selected':''}>沿负梯度</option></select></label>
+ <label>新横坐标 x₁ <input type="text" inputmode="decimal" data-text="firstX" size="7" value="${e(d.firstX)}" ${lock}></label>
+ </div></div></section>`
+}
+function body(){
+ if(i===7)return summary()
+ const [q,intro,,hint,,files]=lessons[i],p=d.params[i]
+ const [art,msg,data]=update(p)
+ return `<section class="panel gpanel explore2"><h2>${i===5&&p.mode!==3?'换个问题，同一套方法还管用吗？':q}</h2><p>${i===5&&p.mode!==3?'比较第一步和终点，看看每个坐标最后接近哪个数。':intro}</p><div id="basics2">${basics(i,p)}</div><div id="progress2" aria-live="polite">${progress(i)}</div><div class="scene2"><div id="art2">${art}</div><div><div id="controls2">${controls(p)}</div><div class="read2" aria-live="polite">${msg}</div><p class="explain2">${i===5&&p.mode!==3?'每条线代表一个坐标。试着找出各自靠近的数。':hint}</p><button class="text-button" data-lab="reset">↺　恢复初始设置</button></div></div></section>
+ ${i===0?firstTask():""}<section class="panel gpanel deeper2"><div class="note2"><div id="choices2">${choices(i)}</div>
+ ${d.legacy?.[i]?'<details><summary>查看旧版回答（仅供参考）</summary><p>'+e(d.legacy[i])+'</p></details>':''}
+ ${field('note','个人观察（选填，不参与批阅）','可以写下你发现的现象，也可以留空。')}<div id="review2" role="status" aria-live="polite">${reviewSlot(i)}</div><div id="noteActions2">${noteActions()}</div></div><details><summary>${i===0?"选做 · 用方向导数解释下降方向":"挑战 · 为什么会这样？（选做）"}</summary><div id="moreMath2">${moreMath(i,p)}</div></details>
+ <details><summary>查看逐步数据与下载</summary><div id="data2">${data}</div></details>${i?programs(files):''}
+ </section>`
+}
+
+function directionMath(){return `<h3>先算出脚下的梯度</h3>
+ <p>固定 y，沿 x 轴求偏导，得到 ∂f/∂x = 2x。同理，∂f/∂y = 2y。把两个偏导数组成列向量，就得到梯度。</p>
+ <div class="geq">∇f(x, y) = (2x, 2y)ᵀ<br>∇f(P) = (2 × 2, 2 × 2)ᵀ = (4, 4)ᵀ</div>
+ <p>两个 4 分别表示在 P 点沿 x 轴和 y 轴正方向的瞬时变化率。</p>
+ <h3>用一个角度描述行进方向</h3>
+ <p>从 x 轴正方向逆时针转过 θ 角。长度为 1 的方向向量在两个坐标轴上的分量分别是 cos θ 和 sin θ。</p>
+ <div class="geq">u = (cos θ, sin θ)ᵀ<br>‖u‖² = cos² θ + sin² θ = 1</div>
+ <p>沿 u 走距离 s，横坐标增加 s cos θ，纵坐标增加 s sin θ。这样就能在相同步长下比较各个方向。</p>
+ <h3>从高度变化推导方向导数</h3>
+ <p>把新坐标代入目标函数，展开两个平方项。</p>
+ <div class="geq">f(P + su)<br>＝ (2 + s cos θ)² + (2 + s sin θ)²<br>＝ 8 + 4s cos θ + 4s sin θ + s²</div>
+ <p>减去起点高度 8，再除以 s，就得到这段路上每单位距离的平均高度变化。</p>
+ <div class="geq"><span class="frac2"><span>f(P + su) − f(P)</span><span>s</span></span> = 4 cos θ + 4 sin θ + s</div>
+ <p>令 s 趋近于 0，最后一项消失。剩下的瞬时变化率就是方向导数，恰好等于梯度与单位方向向量的点积。</p>
+ <div class="geq">D<sub>u</sub>f(P) = 4 cos θ + 4 sin θ<br>＝ (4, 4) · (cos θ, sin θ)<br>＝ ∇f(P) · u</div>
+ <details><summary>换成其他可微函数，为什么仍然成立？</summary>
+ <p>一阶泰勒展开给出 f(P + su) = f(P) + s∇f(P) · u + o(s)。其中余项 o(s) 除以 s 后趋于 0。因此对任意可微函数，都有</p>
+ <div class="geq">D<sub>u</sub>f(P) = lim<sub>s→0</sub> <span class="frac2"><span>f(P + su) − f(P)</span><span>s</span></span><br>＝ ∇f(P) · u</div></details>
+<p>利用余弦差角公式，把两个三角函数合并。</p>
+ <div class="geq">D<sub>u</sub>f(P) = 4√2 cos(θ − 45°)</div>
+ <p>45° 时上升最快。135° 时方向导数为 0，但沿切线走距离 s，高度仍会增加 s²。225° 时方向导数最小，为 −4√2。</p>
+ <p>此时 u = (−1/√2, −1/√2)ᵀ，恰好与梯度反向。一般地，在梯度非零处，最速下降的单位方向为</p>
+ <div class="geq">u<sub>min</sub> = −∇f(P) / ‖∇f(P)‖</div>
+ `}
+export function lab2(step){
+ i=Math.max(0,ids.indexOf(step))
+ return `<div class="course-page page-enter gr4" id="lab2"><div class="course-heading"><div><a class="back-link" href="#/home">${icon('back',15)}实验总览</a>
+ <button type="button" class="text-button restart2" data-lab="restart" aria-haspopup="dialog">重新开始实验</button>
+ <dialog id="restart2" aria-labelledby="restartTitle2" aria-describedby="restartDesc2">
+  <h2 id="restartTitle2">重新开始实验二？</h2>
+  <p id="restartDesc2">将清空本浏览器中实验二的操作记录、答案、批阅、个人观察、程序草稿和已提交的本地报告，回到第一关。此操作无法撤销，其他实验不受影响。</p>
+  <div class="actions2">${btn('cancel-restart','取消')}${btn('confirm-restart','清空记录并重新开始',true)}</div>
+  <div role="alert"></div>
+ </dialog><div class="course-title-row"><span class="experiment-pill">实验二</span><span class="course-category">向量分析 · MATLAB</span></div><h1>向量分析的应用实例</h1><p>先动手操作，再答题并提交批阅。答对后点「确认完成」。个人观察、编程和详细推导选做。</p></div><div class="course-progress"><div class="progress-text"><span>必做环节</span><strong><b id="num2">${count()}</b><small> / 6 已完成</small></strong></div><div class="progress-track"><span id="bar2" style="width:${count()/6*100}%"></span></div><span class="progress-caption">首步计算计入环节一</span></div></div>
+ <nav class="chapter-nav" aria-label="实验学习步骤">${titles.map((t,j)=>`<a href="${url(j)}" class="chapter ${j===i?'current':''} ${done(j)?'done':''}" ${j===i?'aria-current="step"':''}>${j<6?'<span>'+(done(j)?'✓':'0'+(j+1))+'</span>':''}${t}</a>`).join('')}</nav>
+ <div class="course-content">${body()}</div><div class="stage-navigation">${i===5?`<a class="btn btn-secondary" href="${url(6)}">选做 · AI 训练</a>`:''}${i?`<a class="back-link" href="${url(i===7?5:i-1)}">${icon('back',16)}${titles[i===7?5:i-1]}</a>`:'<span></span>'}<a class="next-step" href="${i===7?'#/home':url(i===5?7:i+1)}"><span><small>下一步</small>${i===5?'查看实验报告':titles[i+1]||'回到实验总览'}</span>${icon('arrow',20)}</a></div></div>`
+}
+export function bind2(toast){
+ const root=document.querySelector('#lab2'),q=s=>root.querySelector(s)
+ const save=(next=d)=>{
+   const updated={...next,saved:Date.now(),last:i}
+   try{localStorage.setItem(key,JSON.stringify(updated))}
+   catch{
+     const msg='本机保存失败，请先下载草稿备份。'
+     if(q('#save2'))q('#save2').textContent=msg
+     toast(msg);return false
+   }
+   d=updated
+   if(q('#save2'))q('#save2').textContent='已保存到本机'
+   return true
+ }
+ const refreshNote=()=>{
+   q('#num2').textContent=count();q('#bar2').style.width=count()/6*100+'%'
+   q('.current').classList.toggle('done',done(i))
+   if(i<6)q('.current span').textContent=done(i)?'✓':'0'+(i+1)
+   const box=q('[data-text="note"]')
+   box.readOnly=done(i)
+   if(i===0)q('.rule2').outerHTML=firstTask()
+   q('#review2').innerHTML=reviewSlot(i)
+   q('#noteActions2').innerHTML=noteActions()
+   q('#choices2').innerHTML=choices(i)
+   if(!done(i))q('input[name="verdict2"]').focus()
+ }
+ const showReport=()=>{
+   const pre=q('#report2')
+   pre.textContent=current()?finalText():heading+' · 草稿\n\n'+report()
+   pre.hidden=false;pre.focus({preventScroll:true});pre.scrollIntoView({block:'nearest'})
+ }
+ const nav=q('.chapter-nav'),active=q('.current')
+ nav.scrollLeft=active.offsetLeft-nav.offsetLeft-(nav.clientWidth-active.clientWidth)/2
+ const stamp=document.querySelector('[data-save-time]');if(stamp)stamp.textContent=d.saved?'实验二 · '+new Date(d.saved).toLocaleString():'实验二 · 本地预览'
+ const redraw=(slider=null)=>{
+   const p=d.params[i],[art,msg,data]=update(p)
+   q('#basics2').innerHTML=basics(i,p)
+   if(i===5){
+    q('#moreMath2').innerHTML=moreMath(i,p)
+    q('.explore2 h2').textContent=p.mode===3?lessons[5][0]:'换个问题，同一套方法还管用吗？'
+    q('.explore2 > p').textContent=p.mode===3?lessons[5][1]:'比较第一步和终点，看看每个坐标最后接近哪个数。'
+   }
+   if(i===5)q('.explain2').textContent=p.mode===3?lessons[5][3]:'每条线代表一个坐标。试着找出各自靠近的数。'
+   q('#art2').innerHTML=art;q('.read2').textContent=msg;q('#data2').innerHTML=data
+   if(slider){
+    slider.nextElementSibling.textContent=slider.value+(i===0?'°':'')
+    q('#controls2').querySelectorAll('[data-lab]').forEach(b=>{
+     const [key,value]=b.dataset.lab.split('=')
+     if(key!==slider.dataset.param)return
+     if(key==='n'&&[1,2,6].includes(i))return
+     b.className='btn btn-'+(+value===p[key]?'primary':'secondary')
+    })
+   }else q('#controls2').innerHTML=controls(p)
+   if(!done(i)){
+    if(slider!==false)track(i,p)
+    q('#progress2').innerHTML=progress(i)
+    q('#noteActions2').innerHTML=noteActions()
+   }
+   save()
+ }
+ root.oninput=({target:t})=>{
+   const {param,text}=t.dataset
+   if(param){d.params[i][param]=+t.value;redraw(t);return}
+   const pick=t.name==='verdict2'
+   if(pick||text==='sign'||text==='firstX'){
+    if(done(i))return
+    if(pick)d.tasks[i].pick=Number(t.value)
+    else d[text]=t.value
+    d.tasks[i].grade=null
+    q('#review2').innerHTML=''
+    q('#noteActions2').innerHTML=noteActions()
+   }else if(text==='note'){
+    if(done(i))return
+    d.notes[i]=t.value
+   }else if(text)d[text]=t.value
+   else return
+   save()
+   if(i===7){q('#final2').innerHTML=finalActions();q('#report2').hidden=true}
+ }
+ root.onchange=({target:t})=>{
+  if(t.dataset.param==='n'&&i!==5){
+   q('#controls2').innerHTML=controls(d.params[i]);q('[data-param=n]').focus({preventScroll:true})
+  }
+ }
+ root.onclick=ev=>{
+  const id=ev.target.closest('[data-lab]')?.dataset.lab
+  if(!id)return
+  if(id==='restart'){
+   const dialog=q('#restart2')
+   dialog.showModal()
+   q('[data-lab="cancel-restart"]').focus()
+   return
+  }
+  if(id==='cancel-restart'){q('#restart2').close();return}
+  if(id==='confirm-restart'&&q('#restart2').open){
+   try{
+    // Remove the legacy copy first so it cannot repopulate the new draft.
+    localStorage.removeItem(oldKey)
+    localStorage.removeItem(key)
+   }catch{
+    q('#restart2 [role="alert"]').textContent='无法清空记录，请检查浏览器的本地存储权限。'
+    return
+   }
+   q('#restart2').close()
+   d=emptyLab2()
+   if(location.hash!==url(0))location.replace(url(0))
+   else{
+    root.outerHTML=lab2('intro')
+    bind2(toast)
+    window.scrollTo(0,0)
+   }
+   toast('实验二已重新开始')
+   return
+  }
+  if(id==='grade'&&!done(i)&&ready(i)){
+   const t=d.tasks[i]
+   if(i===0&&(!d.sign||!d.firstX.trim())){
+    q('#save2').textContent='请先选择方向并填写新横坐标。'
+    q(d.sign?'[data-text="firstX"]':'[data-text="sign"]').focus()
+    return
+   }
+   if(t.pick===null){
+    q('#save2').textContent='请选择一个答案。'
+    q('input[name="verdict2"]').focus()
+    return
+   }
+   const first=i!==0||firstOK()
+   const grade={pick:t.pick,first,sign:d.sign,ok:first&&t.pick===keys2[i].right}
+   const next=d.tasks.slice()
+   next[i]={...t,grade}
+   if(save({...d,tasks:next})){
+    q('#review2').innerHTML=reviewSlot(i)
+    q('#noteActions2').innerHTML=noteActions()
+    q('#review2').scrollIntoView({block:'nearest'})
+   }
+   return
+  }
+  if(id==='finish'&&!done(i)&&passed(i)){
+   const confirmed=d.confirmed.slice()
+   confirmed[i]={checked:true,answer:solution(i),seen:{...d.tasks[i].seen},time:Date.now()}
+   if(save({...d,confirmed})){refreshNote();toast('本环节已完成，已保存在本机')}
+   return
+  }
+  if(id==='edit'&&done(i)){
+   const confirmed=d.confirmed.slice(),next=d.tasks.slice()
+   confirmed[i]=null
+   next[i]={...next[i],grade:null}
+   if(save({...d,confirmed,tasks:next}))refreshNote()
+   return
+  }
+  if(id==='preview'){showReport();return}
+  if(id==='submit'&&count()===6&&!current()){
+   const final={body:report(),time:Date.now()}
+   if(save({...d,final})){
+    q('#final2').innerHTML=finalActions()
+    if(!q('#report2').hidden)q('#report2').textContent=finalText()
+    toast('实验已提交到本机')
+   }
+   return
+  }
+  if(id==='advance'){d.params[i].n=Math.min(i===6?40:i===2?7:10,d.params[i].n+1);redraw();q('[data-lab=advance]')?.focus({preventScroll:true})}
+  if(id.includes('=')){
+   const [k,v]=id.split('=')
+   d.params[i][k]=+v;redraw()
+   q('[data-lab="'+id+'"]')?.focus({preventScroll:true})
+  }
+  if(id==='reset'){d.params[i]=initial(i);redraw(false)}
+  if(id==='csv')dl('lab2_'+ids[i]+'.csv',cols(i,d.params[i])+'\n'+calc(i,d.params[i]).map(r=>r.join(',')).join('\n'),'text/csv')
+  if(id.startsWith('file:'))dl(id.slice(5)+'.m',scripts[id.slice(5)])
+  if(id==='code'||id==='extra')dl(id==='code'?'lab2.m':'lab2_extra.m',d[id])
+  if(id==='report'||id==='previous'){
+   const submitted=id==='previous'||current()
+   dl('实验二-实验报告'+(submitted?'':'-草稿')+'.txt','\uFEFF'+(submitted?finalText():heading+' · 草稿\n\n'+report()))
+  }
+ }
+}

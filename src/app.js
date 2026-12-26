@@ -1,3 +1,4 @@
+import {lab2, bind2, record2, backup2} from './lab2.js';
 import {trackVisits} from './visits.js';
 import {sendVisit} from './integration.js?v=login2';
 let visits, loginFailure = '';
@@ -69,6 +70,7 @@ async function refreshRemoteRecords() {
   finally { remoteLoading = false; if (route === '/records') render(); }
 }
 function connectedPanel() {
+  if (route.startsWith('/experiment/2/')) return '<div class="connection-banner">实验二 · 进度和报告仅保存在此浏览器，可下载报告，不会上传成绩。</div>';
   if (loginFailure && !identity) return `<div class="connection-banner" role="alert" style="background:#fff5df;color:#793e13;border-color:#eed1a3"><div><strong>iLAB 身份验证未完成</strong> <span>${e(loginFailure)}</span></div><span>当前仅在本机保存，无法提交。请从项目页重新开始实验，获取新票据。</span><a class="btn btn-secondary" href="https://www.ilab-x.com/details/page?id=14447" rel="noreferrer">返回 iLAB 项目页</a></div>`;
 
   if (!integrationReady(config)) return '<div class="connection-banner"><span>体验模式 · 仅在本机保存，无法提交成绩</span><a class="btn btn-quiet" href="./teacher/" target="_blank" rel="noopener">教师工作台</a></div>';
@@ -106,7 +108,7 @@ function sidebar() {
     <div class="sidebar-section-label">我的学习空间</div>
     <nav class="primary-nav"><a href="${link('/home')}" class="nav-item ${route === '/home' ? 'active' : ''}" ${route === '/home' ? 'aria-current="page"' : ''}>${icon('grid')}<span>实验总览</span></a><a href="${link('/records')}" class="nav-item ${route === '/records' ? 'active' : ''}" ${route === '/records' ? 'aria-current="page"' : ''}>${icon('clock')}<span>学习记录</span>${savedCount(draft) ? '<span class="tiny-count">1</span>' : ''}</a></nav>
     <div class="sidebar-section-label course-label">课程实验<span>04</span></div>
-    <nav class="course-nav">${[1,2,3,4].map(n=>`${n===4 ? `<span class="course-nav-item" aria-disabled="true"><span class="course-number">04</span><span>实验四<small>暂未开放</small></span>${icon("lock",14)}</span>` : `<a href="${link(`/experiment/${n}/intro`)}" class="course-nav-item ${experiment === n ? 'selected' : ''}" ${experiment === n ? 'aria-current="page"' : ''}><span class="course-number">0${n}</span><span>实验${['','一','二','三','四'][n]}${n === 1 ? '<small>微分方程模型</small>' : ''}</span>${n === 1 ? '<span class="nav-live-dot"></span>' : icon('lock',14)}</a>`}`).join('')}</nav>
+    <nav class="course-nav">${[1,2,3,4].map(n=>`${n===4 ? `<span class="course-nav-item" aria-disabled="true"><span class="course-number">04</span><span>实验四<small>暂未开放</small></span>${icon("lock",14)}</span>` : `<a href="${link(`/experiment/${n}/intro`)}" class="course-nav-item ${experiment === n ? 'selected' : ''}" ${experiment === n ? 'aria-current="page"' : ''}><span class="course-number">0${n}</span><span>实验${['','一','二','三','四'][n]}${n === 1 ? '<small>微分方程模型</small>' : n===2 ? '<small>梯度下降</small>' : ''}</span>${n <= 2 ? '<span class="nav-live-dot"></span>' : icon('lock',14)}</a>`}`).join('')}</nav>
     <div class="sidebar-bottom"><div class="storage-note">${icon('shield',19)}<div><strong data-save-state>草稿保存在此设备</strong><small data-save-time>无需登录，即可开始本地体验</small></div></div><button class="sidebar-guide" data-action="guide">${icon('book',17)}使用指南${icon('external',14)}</button><div class="sidebar-footer"><span class="status-dot"></span> 在探索中，理解数学</div></div>
   </aside>${mobileOpen ? '<button class="nav-scrim" data-action="close-nav" aria-label="收起导航"></button>' : ''}`;
 }
@@ -118,8 +120,8 @@ function homeView() {
   const count = savedCount(draft), hasDraft = draft.updatedAt;
   return `<div class="home page-enter"><div class="page-heading"><div><p class="eyebrow">EXPLORE · MODEL · UNDERSTAND</p><h1>在探索中，遇见数学。</h1><p class="page-description">把课堂里的公式，变成一次亲手完成的发现。</p></div><span class="term-label">数学建模实验系列 ${icon('leaf',17)}</span></div>
     <section class="hero"><div class="hero-copy"><span class="hero-tag"><span></span>从真实数据出发</span><h2>理解变化，<br>从一个模型开始<span>。</span></h2><p>人口为什么增长？增长的速度会改变吗？<br>用微分方程、真实数据与 MATLAB，寻找你的答案。</p><div class="hero-actions"><a class="btn btn-primary" href="${link(hasDraft ? draft.lastRoute : stagePath('intro'))}">${hasDraft ? '继续实验一' : '开始实验一'}${icon('arrow',18)}</a><button class="text-button" data-action="learning-path">了解学习路径 ${icon('chevron',15)}</button></div><div class="hero-meta"><span>${icon('graph',15)} 23 个真实观测点</span><span>${icon('code',15)} 4 个编程任务</span><span>${icon('save',15)} 随写随存</span></div></div><div class="hero-visual">${heroArt()}<span class="hero-visual-caption">一条曲线，连接数据与规律</span></div></section>
-    <div class="section-heading"><div><h2>选择你的实验<span class="heading-dot">.</span></h2><p>循序渐进，建立自己的数学模型。</p></div><span class="section-count">仅实验一开放</span></div>
-    <div class="experiment-grid">${[1,2,3,4].map(n=>`<article class="experiment-card ${n === 1 ? 'available' : 'upcoming'}"><div class="experiment-card-art art-${n}"><span class="art-index">EXPERIMENT 0${n}</span>${experimentArt(n)}${n === 1 ? '<span class="card-status">已开放</span>' : `<span class="placeholder-lock">${icon('lock',15)}</span>`}</div><div class="experiment-card-body"><span class="card-kicker">实验${['','一','二','三','四'][n]}</span><h3>${n === 1 ? '微分方程模型' : n===4 ? '光栅优化' : '新的探索，正在准备'}</h3><p>${n === 1 ? '以人口预测为例，探索连续变化的规律。' : n===4 ? '实验内容审核中，开放时间另行通知。' : '实验内容待添加，敬请期待下一次发现。'}</p><div class="card-details">${n === 1 ? `<span>4 个编程任务</span><span>${count ? `已保存 ${count}/4` : '引导式学习'}</span>` : n===4 ? '' : '<span>内容筹备中</span><span>暂未开放</span>'}</div>${n===4 ? `<span class="soft-badge">${icon("lock",15)} 暂未开放</span>` : `<a class="card-link" href="${link(`/experiment/${n}/intro`)}">${n === 1 ? (hasDraft ? '继续探索' : '进入实验') : '查看实验入口'}${icon(n === 1 ? 'arrow' : 'chevron',17)}</a>`}</div></article>`).join('')}</div>
+    <div class="section-heading"><div><h2>选择你的实验<span class="heading-dot">.</span></h2><p>循序渐进，建立自己的数学模型。</p></div><span class="section-count">实验一、二已开放</span></div>
+    <div class="experiment-grid">${[1,2,3,4].map(n=>`<article class="experiment-card ${n <= 2 ? 'available' : 'upcoming'}"><div class="experiment-card-art art-${n}"><span class="art-index">EXPERIMENT 0${n}</span>${experimentArt(n)}${n <= 2 ? '<span class="card-status">已开放</span>' : `<span class="placeholder-lock">${icon('lock',15)}</span>`}</div><div class="experiment-card-body"><span class="card-kicker">实验${['','一','二','三','四'][n]}</span><h3>${n===2 ? '向量分析的应用实例' : n === 1 ? '微分方程模型' : n===4 ? '光栅优化' : '新的探索，正在准备'}</h3><p>${n===2 ? '从山坡下到谷底，探索梯度下降的方向和步长。' : n === 1 ? '以人口预测为例，探索连续变化的规律。' : n===4 ? '实验内容审核中，开放时间另行通知。' : '实验内容待添加，敬请期待下一次发现。'}</p><div class="card-details">${n===2 ? '<span>6 个环节</span><span>MATLAB</span>' : n === 1 ? `<span>4 个编程任务</span><span>${count ? `已保存 ${count}/4` : '引导式学习'}</span>` : n===4 ? '' : '<span>内容筹备中</span><span>暂未开放</span>'}</div>${n===4 ? `<span class="soft-badge">${icon("lock",15)} 暂未开放</span>` : `<a class="card-link" href="${link(`/experiment/${n}/intro`)}">${n===2 ? '进入实验' : n === 1 ? (hasDraft ? '继续探索' : '进入实验') : '查看实验入口'}${icon(n <= 2 ? 'arrow' : 'chevron',17)}</a>`}</div></article>`).join('')}</div>
     <section class="learning-path"><div class="learning-path-title"><span>${icon('spark',20)}</span><div><h2>每一次探索，都有迹可循。</h2><p>先理解，再动手。让思考发生在每一步。</p></div></div><div class="path-steps">${[['01','观察数据','从真实问题开始'],['02','理解模型','让公式有迹可循'],['03','编程与自查','在尝试中形成理解'],['04','记录与提交','留下自己的发现']].map(([num,title,sub])=>`<div><span class="path-number">${num}</span><strong>${title}</strong><small>${sub}</small></div>`).join('')}</div></section>
     ${hasDraft ? `<div class="resume-note">${icon('save',18)}<span>你的实验进度已保存在此设备。${count ? `目前已保存 ${count} 个编程任务的答案。` : '随时可以回到上次的学习位置。'}</span><a href="${link(draft.lastRoute)}">继续学习 ${icon('arrow',15)}</a></div>` : ''}
   </div>`;
@@ -174,8 +176,8 @@ function recordsView() {
 }
 function render() {
   const match = route.match(/^\/experiment\/([1-4])\/(intro|data|a|b|c|d|summary|extension)$/);
-  const content = route === '/records' ? recordsView() : match ? Number(match[1]) === 1 ? courseView(match[2]) : placeholderView(Number(match[1])) : homeView();
-  root.innerHTML = shell(content); updateSaveState();
+  const content = route === '/records' ? record2()+recordsView() : match ? Number(match[1]) === 1 ? courseView(match[2]) : match[1]==='2' ? lab2(match[2]) : placeholderView(Number(match[1])) : homeView();
+  root.innerHTML = shell(content); updateSaveState(); if(match?.[1]==='2')bind2(toast);
   document.title = `${match ? `实验${['','一','二','三','四'][Number(match[1])]} · ` : ''}模境实验室`;
   bindHintEvents();
 }
@@ -239,10 +241,11 @@ document.addEventListener('click', async event => {
     else if (action === 'skip-main') { event.preventDefault(); document.querySelector('#main-content').focus(); }
     else if (action === 'toggle-nav' || action === 'close-nav') { mobileOpen = action === 'toggle-nav' ? !mobileOpen : false; render(); }
     else if (action === 'close-modal' || action === 'modal-backdrop') closeModal();
-    else if (action === 'backup') openBackup();
+    else if (action === 'backup') route.startsWith('/experiment/2/') ? backup2() : openBackup();
     else if (action === 'export-draft') { try { await persistNow(); } catch {} downloadFile(`人口预测实验-草稿-${new Date().toISOString().slice(0,10)}.json`, JSON.stringify(draft,null,2),'application/json;charset=utf-8'); toast('草稿备份已导出'); }
     else if (action === 'import-draft') document.querySelector('#draft-import').click();
     else if (action === 'confirm-import') { draft = window.pendingImportedDraft; delete window.pendingImportedDraft; draft.updatedAt = Date.now(); let saved = false; try { saved = await persistNow(); } catch {} closeModal(); render(); toast(saved ? '草稿已恢复到当前设备' : '草稿已载入页面，本地保存不可用，请及时下载备份'); }
+    else if (action === 'guide' && route.startsWith('/experiment/2/')) location.hash='/experiment/2/intro';
     else if (action === 'guide' || action === 'learning-path') {
       openModal(action === 'guide' ? '在这里，按自己的节奏探索。' : '一次实验，四步完成。', `<div class="guide-list">${[['book','理解公式','先读模型假设，点击符号、展开推导，理解每一步的意义。'],['graph','观察与自查','教学参考图展示整体趋势。渐进提示帮助你思考，不直接提供完整代码答案。'],['code','编写 MATLAB','在编辑器中填写代码。可导入 .m，或把代码副本送到外部在线环境尝试运行。'],['save','保存与提交','草稿自动保存在此设备。保存本题答案后，在结果汇总中导出报告或提交到教学平台。']].map(([ico,title,text])=>`<div><span class="mini-icon">${icon(ico,20)}</span><div><h3>${title}</h3><p>${text}</p></div></div>`).join('')}</div>`,button('开始探索','start-course','','primary','arrow'));
     }
