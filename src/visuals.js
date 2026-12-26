@@ -52,8 +52,38 @@ export function heroArt() {
 
 export function experimentArt(index) {
   if (index === 1) return `<svg viewBox="0 0 260 110" fill="none" aria-hidden="true"><path d="M26 84h210M42 95V18" stroke="#c7d8bc"/><path d="M43 82C91 81 117 72 142 58s51-19 73-47" stroke="#5e8961" stroke-width="2"/>${[[55,81],[79,78],[103,73],[128,65],[153,53],[178,42],[203,26]].map(([x,y])=>`<circle cx="${x}" cy="${y}" r="3" fill="#396947"/>`).join('')}<text x="170" y="91" font-family="Georgia,serif" font-size="19" font-style="italic" fill="#668764">x(t)</text></svg>`;
+  if (index === 2) {
+    // A valley in relief. The shrinking steps alternate across its centre line.
+    const rings = Array.from({length: 13}, (_, k) => {
+      const r = 13 + 12*k;
+      return `<ellipse cx="186" cy="${88-k*k*.23}" rx="${r}" ry="${r*.255}" />`;
+    }).join('');
+    const route = [[55,43],[101,83],[132,68],[153,86],[167,82],[177,88],[186,88]];
+    const pines = [[7,102,20],[17,98,28],[27,100,17],[39,105,22],[49,107,12],[65,112,16],[75,114,10],[263,104,12],[274,99,20],[283,102,16],[296,93,27],[308,93,18],[319,88,30]];
+    return `<svg aria-hidden="true" class="valley-cover" viewBox="0 0 320 130" preserveAspectRatio="none" style="position:absolute;inset:0;width:100%;height:100%;margin:0;transform:none">
+      <defs>
+        <linearGradient id="vSky" x2="0" y2="1"><stop stop-color="#e3f1e8"/><stop offset=".45" stop-color="#fff6d9"/></linearGradient>
+        <radialGradient id="vLand" cx=".58" cy=".68" r=".64"><stop stop-color="#ffebaf"/><stop offset=".34" stop-color="#c7d99c"/><stop offset=".73" stop-color="#6da788"/><stop offset="1" stop-color="#377b69"/></radialGradient>
+        <clipPath id="vFloor"><path d="M0 37Q49 31 98 52T193 60Q231 60 270 42T320 32V130H0Z"/></clipPath>
+      </defs>
+      <path fill="url(#vSky)" d="M0 0H320V130H0Z"/>
+      <circle cx="205" cy="34" r="21" fill="#fff9d9" opacity=".65"/><circle cx="205" cy="34" r="15" fill="#ffce78"/>
+      <path fill="#c1d9c8" d="M0 44L54 33L77 39L115 23L126 26L137 22L183 45L217 34L226 36L245 25L282 41L320 26V92H0Z"/>
+      <path fill="#91bdac" d="M0 48L43 31L58 35L73 30L128 52L156 38L181 46L192 43L221 50L271 28L320 47V92H0Z"/>
+      <path fill="#589784" d="M0 30Q37 23 93 49T190 56Q240 57 278 35L320 22V97H0Z"/>
+      <path d="M156 21q4 -1 6 3q2 -4 6 -4M171 15q3 -1 5 2q1 -3 4 -3" fill="none" stroke="#49766a" stroke-width="1.2" stroke-linecap="round"/>
+      <g clip-path="url(#vFloor)">
+        <path fill="url(#vLand)" d="M0 0H320V130H0Z"/>
+        <g fill="none" stroke="#fff9da" stroke-opacity=".64" stroke-width=".85">${rings}</g>
+      </g>
+      <g fill="#226253">${pines.map(([x,y,h])=>`<path transform="translate(${x} ${y}) scale(${h/20})" d="M-1 1V-4H-6L-3-10H-5L-2-15H-3L0-22L3-15H2L5-10H3L6-4H1V1Z"/>`).join('')}</g>
+      <path fill="#236454" d="M0 87Q45 112 120 117T255 105Q295 97 320 79V130H0Z"/>
+      <path fill="#164b44" d="M0 99Q67 114 104 125T243 119Q297 98 320 99V130H0Z"/>
+      <g stroke-linejoin="round" fill="none">${['#fffbe4','#e56925'].map((c,k)=>`<polyline points="${route.map(p=>p.join(',')).join(' ')}" stroke="${c}" stroke-width="${k?2.7:5}"/>`).join('')}</g>
+      ${route.map(([x,y],k)=>`<circle cx="${x}" cy="${y}" r="${k===6?5:k===0?5.5:4-k*.24}" fill="${k===6?'#145949':'#e56620'}" stroke="#fffbea" stroke-width="1.8"/>`).join('')}
+    </svg>`;
+  }
   const art = {
-    2: '<rect x="93" y="28" width="60" height="60" rx="12" transform="rotate(-18 123 58)"/><path d="M65 73h127M124 20v75" stroke-dasharray="3 5"/>',
     3: '<circle cx="128" cy="57" r="31"/><ellipse cx="128" cy="57" rx="64" ry="23" transform="rotate(-23 128 57)"/><circle cx="178" cy="32" r="4" fill="currentColor"/>',
     4: '<path d="m128 20 43 25v30l-43 25-43-25V45Zm0 0v51m-43-26 43 26 43-26m-43 26v29"/>'
   };
