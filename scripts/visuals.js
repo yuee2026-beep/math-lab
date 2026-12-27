@@ -50,6 +50,80 @@ export function heroArt() {
   </svg>`;
 }
 
+function scienceCover(n, title, drawing) {
+  return `<style>
+    .art-${n}{container-type:size;isolation:isolate}
+    .art-${n} .art-index,.art-${n} .card-status{color:#345f59;background:#fffffff0;border-radius:4px;padding:4px 7px;z-index:1}
+    .art-${n} .art-index{left:10px;top:10px}
+    .art-${n}>svg.science-cover{position:absolute;inset:0;margin:0;width:100%;height:100%;transform:none}
+    @media(max-width:600px){
+      .art-${n}>svg.science-cover{inset:50% auto auto 50%;width:100cqh;height:100cqw;transform:translate(-50%,-50%) rotate(90deg)}
+      .art-${n} .art-index{display:none}
+    }
+  </style><svg class="science-cover" role="img" aria-label="${title}" viewBox="0 0 320 130" preserveAspectRatio="none" xmlns="http://www.w3.org/2000/svg">${drawing}</svg>`;
+}
+
+function potentialCover(){
+  // Harmonic field on a 2:1 rectangle with a raised, sinusoidal top boundary.
+  const h = Math.PI/2, sh = Math.sinh(h);
+  const bands = ['#1d727c','#26858b','#349992','#55ac95','#82be98','#b2d398','#dce49d','#f7e391','#ffce71','#ffac55','#ed8146','#db5938'];
+  const contours = bands.slice(1).map((color,k)=>{
+    const v=(k+1)/bands.length, edge=Math.asin(v), points=[];
+    for(let j=0;j<=64;j++){
+      const a=edge+(Math.PI-2*edge)*j/64;
+      points.push((200*a/Math.PI).toFixed(2)+','+(100-100*Math.asinh(v*sh/Math.sin(a))/h).toFixed(2));
+    }
+    return `<path d="M${points.join(' L')}Z" fill="${color}" stroke="#fffde0" stroke-opacity=".74" stroke-width=".65"/>`;
+  }).join('');
+  const dots=Array.from({length:105},(_,i)=>`<circle cx="${12.5*(1+i%15)}" cy="${12.5*(1+Math.floor(i/15))}" r="1" fill="#174f57" opacity=".53"/>`).join('');
+  return scienceCover(3,'矩形区域的电势分布、等势线与五点差分模板',`
+  <defs>
+    <linearGradient id="fieldSky" x2=".3" y2="1"><stop stop-color="#eff6e7"/><stop offset="1" stop-color="#b6dfd4"/></linearGradient>
+    <pattern id="fieldMesh" width="12.5" height="12.5" patternUnits="userSpaceOnUse"><path d="M0 12.5V0H12.5" stroke="#133e48" stroke-opacity=".52" stroke-width=".85" fill="none"/></pattern>
+    <pattern id="fieldPaper" width="12" height="12" patternUnits="userSpaceOnUse"><circle cx="2" cy="2" r=".72" fill="#539e90" opacity=".38"/></pattern>
+  </defs>
+  <rect width="320" height="130" fill="url(#fieldSky)"/><rect width="320" height="130" fill="url(#fieldPaper)"/>
+  <g transform="matrix(1.06 .082 -.56 .85 82 12)">
+    <rect y="12" width="200" height="100" rx="3" fill="#216360" opacity=".15"/>
+    <path d="M0 100H200V107H0Z" fill="#13535d"/><path d="M200 0V100H0V107H200V7Z" fill="#164d54"/>
+    <rect width="200" height="100" fill="${bands[0]}"/>${contours}
+    <rect width="200" height="100" fill="url(#fieldMesh)" stroke="#f5ffec" stroke-width="1.25"/>${dots}
+    <path d="M87.5 50h25M100 37.5v25" fill="none" stroke="#153e46" stroke-width="3.4"/>
+    <path d="M87.5 50h25M100 37.5v25" fill="none" stroke="#fffcee" stroke-width="1.65"/>
+    ${[[87.5,50],[112.5,50],[100,37.5],[100,62.5],[100,50]].map(([x,y],k)=>`<circle cx="${x}" cy="${y}" r="${k===4?5:3.2}" fill="${k===4?'#f06831':'#16494e'}" stroke="#fffbe8" stroke-width="1.6"/>`).join('')}
+  </g>`);
+}
+
+function gratingCover(){
+  const rays=['#ff7850','#ffb342','#ffea79','#69efbe','#4cdcee','#78a5ff','#be95ff'].map((color,j)=>{
+    const y=21+15*j;
+    return `<path d="M162 70L337 ${y-5}V${y+5}Z" fill="${color}" opacity=".34"/><path d="M162 70L337 ${y}" stroke="${color}" stroke-width="3" filter="url(#beamGlow)"/><path d="M162 70L337 ${y}" stroke="${color}" stroke-width="1.5"/>`;
+  }).join('');
+  const fins=Array.from({length:11},(_,j)=>`<g transform="translate(${3.9*j} ${-2.7*j})">
+    <path d="M0 0l7 3v76l-7-3Z" fill="url(#finFace)" stroke="#d6fff5" stroke-width=".55"/>
+    <path d="M7 3l3-2v76l-3 2Z" fill="#206477"/>
+    <path d="M0 0l3-2 7 3-3 2Z" fill="#cefff4"/>
+  </g>`).reverse().join('');
+  return scienceCover(4,'复色入射光经周期光栅分成不同方向的光束，颜色与角度为示意',`
+    <defs>
+      <linearGradient id="opticNight" x2="1" y2=".4"><stop stop-color="#123e47"/><stop offset=".56" stop-color="#15515c"/><stop offset="1" stop-color="#0b293e"/></linearGradient>
+      <linearGradient id="finFace" x2="0" y2="1"><stop stop-color="#bcfff1"/><stop offset=".28" stop-color="#4eb5ba"/><stop offset=".71" stop-color="#2996a9"/><stop offset="1" stop-color="#6fdbd8"/></linearGradient>
+      <radialGradient id="lightFocus"><stop stop-color="white"/><stop offset=".18" stop-color="#fffcc8" stop-opacity=".94"/><stop offset="1" stop-color="#64fafa" stop-opacity="0"/></radialGradient>
+      <filter id="beamGlow" x="-50%" y="-500%" width="200%" height="1100%"><feGaussianBlur stdDeviation="2.4"/></filter>
+      <pattern id="opticGrid" width="25" height="25" patternTransform="skewY(-15)" patternUnits="userSpaceOnUse"><path d="M0 25V0H25" fill="none" stroke="#9ae8df" stroke-opacity=".18"/></pattern>
+    </defs>
+    <rect width="320" height="130" fill="url(#opticNight)"/><rect width="320" height="130" fill="url(#opticGrid)"/>
+    <g fill="none" stroke="#9ffae7" opacity=".25">${[36,63,90,117,144].map(r=>`<circle cx="162" cy="70" r="${r}" stroke-dasharray="2 4"/>`).join('')}</g>
+    <path d="M135 46l48-33 10 5v81l-48 33-10-5Z" fill="#6dcfd0" fill-opacity=".47" stroke="#9fe6db" stroke-width=".8"/>
+    <path d="M145 51l48-33v81l-48 33Z" fill="#0e5c75" opacity=".82"/>
+    <g transform="translate(137 44)">${fins}</g>
+    <path d="M0 49L162 70" stroke="#ffdf90" opacity=".62" stroke-width="9" filter="url(#beamGlow)"/>
+    <path d="M0 49L162 70" stroke="#ffed99" stroke-width="4"/><path d="M0 49L162 70" stroke="#fffdf1" stroke-width="2"/>
+    ${rays}<circle cx="162" cy="70" r="28" fill="url(#lightFocus)"/>
+    <path d="M138 70h48M162 53v34" stroke="white" opacity=".8"/>
+  `);
+}
+
 export function experimentArt(index) {
   if (index === 1) return `<svg viewBox="0 0 260 110" fill="none" aria-hidden="true"><path d="M26 84h210M42 95V18" stroke="#c7d8bc"/><path d="M43 82C91 81 117 72 142 58s51-19 73-47" stroke="#5e8961" stroke-width="2"/>${[[55,81],[79,78],[103,73],[128,65],[153,53],[178,42],[203,26]].map(([x,y])=>`<circle cx="${x}" cy="${y}" r="3" fill="#396947"/>`).join('')}<text x="170" y="91" font-family="Georgia,serif" font-size="19" font-style="italic" fill="#668764">x(t)</text></svg>`;
   if (index === 2) {
@@ -83,10 +157,10 @@ export function experimentArt(index) {
       ${route.map(([x,y],k)=>`<circle cx="${x}" cy="${y}" r="${k===6?5:k===0?5.5:4-k*.24}" fill="${k===6?'#145949':'#e56620'}" stroke="#fffbea" stroke-width="1.8"/>`).join('')}
     </svg>`;
   }
+  if(index===3)return potentialCover();
+  if(index===4)return gratingCover();
   const art = {
     5: '<g stroke="#347d69" stroke-width="2"><path d="M32 86H232M48 14V86M48 28H80V46H104V51H140V70H178V76H224"/><path stroke="#be733c" d="M48 28H62V34H80V63H115V70H135V79H224"/></g>',
-    3: '<circle cx="128" cy="57" r="31"/><ellipse cx="128" cy="57" rx="64" ry="23" transform="rotate(-23 128 57)"/><circle cx="178" cy="32" r="4" fill="currentColor"/>',
-    4: '<path d="m128 20 43 25v30l-43 25-43-25V45Zm0 0v51m-43-26 43 26 43-26m-43 26v29"/>'
   };
   return `<svg viewBox="0 0 260 110" fill="none" stroke="currentColor" stroke-width="1.2" aria-hidden="true">${art[index]}</svg>`;
 }
