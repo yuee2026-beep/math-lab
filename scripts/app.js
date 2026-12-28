@@ -158,8 +158,59 @@ function stageNavigation(step) {
   const previous = NAV_STEPS[index-1], next = NAV_STEPS[index+1];
   return `<div class="stage-navigation">${previous ? `<a class="back-link" href="${link(stagePath(previous[0]))}">${icon('back',16)}${previous[1]}</a>` : '<span></span>'}${next ? `<a class="next-step" href="${link(stagePath(next[0]))}"><span><small>下一步</small>${next[1]}</span>${icon('arrow',20)}</a>` : `<a class="next-step" href="${link('/home')}">回到实验总览 ${icon('arrow',20)}</a>`}</div>`;
 }
+function populationGuide() {
+  const steps = [
+    ['提出假设','增长受什么影响？','<path d="M9 18h6m-5 3h4M9 15c0-3-4-3-4-8a7 7 0 0 1 14 0c0 5-4 5-4 8z" transform="translate(1 1) scale(.92)"/>'],
+    ['建立模型','怎样写成方程？','<path d="M4 9h16M4 15h16"/><circle cx="8" cy="9" r="2" fill="white"/><circle cx="16" cy="15" r="2" fill="white"/>'],
+    ['数值求解','算出预测值','<rect x="5" y="2" width="14" height="20" rx="3"/><path d="M8 6h8M9 11h.2m5.6 0h.2M9 15h.2m5.6 0h.2M9 18h.2m5.6 0h.2"/>'],
+    ['数据检验','对照实际人口','<path d="M3 3v17h18M6 16Q15 15 20 4"/><circle cx="8" cy="12" r="1"/><circle cx="15" cy="7" r="1"/>'],
+    ['模型改进','修正原假设','<path d="M4 11a8 8 0 0 1 14-4l2 2m0-5v5h-5M20 13a8 8 0 0 1-14 4l-2-2m0 5v-5h5"/>']
+  ];
+  return `<section class="population-guide" aria-labelledby="population-heading">
+  <style>
+    .population-guide{container-type:inline-size}
+    .population-guide .rate-box{display:flex;align-items:center;gap:20px;background:linear-gradient(110deg,#e6f4eb,#f4f8ed);border:1px solid #cee4d3;border-radius:13px;padding:18px 20px;margin:16px 0;color:#195945}
+    .population-guide .rate-box math{font-size:30px;flex:none;padding:0 22px 0 6px;border-right:1px solid #b6d6c3}
+    .population-guide .rate-box b{display:block;font-size:15px;font-weight:600}
+    .population-guide .rate-box p{font-size:12px;line-height:1.8;margin:4px 0 0;color:#476658}
+    .population-guide .guide-question{color:#185c48;line-height:1.7;margin:17px 0 6px;font-size:16px}
+    .population-guide figcaption{font-size:14px;font-weight:600;color:#285e4c;margin:18px 0 12px}
+    .population-guide figure{margin:0}
+    .population-guide ol{display:grid;grid-template-columns:repeat(5,1fr);padding:0;list-style:none;margin:0}
+    .population-guide li{position:relative;display:grid;justify-items:center;gap:5px;color:#285c49;font-size:13px}
+    .population-guide li>svg{background:#e9f4eb;color:#287358;padding:10px;width:42px;height:42px;border-radius:50%;margin-bottom:3px}
+    .population-guide li:last-child>svg{background:#fff0d7;color:#a86422}
+    .population-guide li:not(:last-child):before,.population-guide li:not(:last-child):after{content:"";position:absolute;top:21px;left:calc(50% + 26px);right:calc(-50% + 26px);border-top:1.5px solid #83ad99}
+    .population-guide li:not(:last-child):after{left:auto;width:6px;height:6px;top:18.5px;transform:rotate(45deg);border-right:1.5px solid #83ad99}
+    .population-guide li small{color:#5b7466;font-size:11px}
+    @container (max-width:470px){
+      .population-guide .rate-box{gap:12px;padding:14px 12px}
+      .population-guide .rate-box math{font-size:26px;padding:0 12px 0 0}
+      .population-guide ol{grid-template-columns:1fr;gap:14px}
+      .population-guide li{display:flex;gap:12px;align-items:center}
+      .population-guide li>svg{width:34px;height:34px;padding:7px;margin:0}
+      .population-guide li small{font-size:12px}
+      .population-guide li:not(:last-child):before{left:17px;top:35px;right:auto;height:11px;border-left:1.5px solid #83ad99}
+      .population-guide li:not(:last-child):after{left:14.5px;top:39px;right:auto;transform:rotate(135deg)}
+    }
+  </style>
+  <h3 id="population-heading">用微分方程，描述连续的变化</h3>
+  <p>人口增长、火箭升空、物体冷却，看似不同，却都可以从同一个问题入手。此刻的状态，怎样影响下一刻的变化？</p>
+  <p>以人口增长为例。人口普查记录的是某一时刻的人口数量。为了预测两次普查之间的变化，我们把人口数量近似看作随时间连续变化的函数 <i>x</i>(<i>t</i>)。</p>
+  <div class="rate-box">
+    <math display="block" aria-label="人口数量 x 对时间 t 的导数"><mfrac><mrow><mi mathvariant="normal">d</mi><mi>x</mi></mrow><mrow><mi mathvariant="normal">d</mi><mi>t</mi></mrow></mfrac></math>
+    <div><b>人口的瞬时变化率</b><p>它表示人口在时刻 <i>t</i> 增加或减少得有多快。本实验中，人口以百万人为单位，时间以 10 年为单位，因此变化率的单位是百万人／10 年。</p></div>
+  </div>
+  <p>如果能用当前人口数量和时间来描述人口变化率，就能把关于人口增长的假设写成一个<strong>微分方程</strong>。</p>
+  <h4 class="guide-question">知道过去的人口数据，我们能否预测未来的人口数量？</h4>
+  <p>你将用美国人口普查数据检验自己的预测。如果预测曲线逐渐偏离实际数据，回到最初的假设，想一想哪一条需要修改。</p>
+  <figure><figcaption>人口预测的五个建模步骤</figcaption>
+    <ol>${steps.map(([label,detail,path])=>`<li><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round">${path}</svg><strong>${label}</strong><small>${detail}</small></li>`).join('')}</ol>
+  </figure></section>`;
+}
+
 function introView() {
-  return `<div class="intro-grid"><section class="panel intro-article"><div class="section-kicker">01 / 实验导览</div><h2>如果知道过去，<br>我们能预见未来吗？</h2><p class="intro-lead">1790 年，美国人口约为 3.9 百万。到 2010 年，这个数字变成了 308.7 百万。两百多年的变化背后，能否找到一个数学规律？</p><div class="timeline-facts"><div><small>1790 年</small><strong>3.9<span>百万</span></strong></div><span class="fact-connector"></span><div><small>1900 年</small><strong>76<span>百万</span></strong></div><span class="fact-connector"></span><div><small>2010 年</small><strong>308.7<span>百万</span></strong></div></div><h3>用微分方程，描述连续的变化</h3><p>当研究对象随时间连续变化时，我们可以用包含函数及其变化率的微分方程建立模型。人口数量、火箭高度、温度变化，都是这样的例子。</p><p>本实验从人口预测出发。你将先做出一个简单假设，再将模型与真实数据比较，最后利用增长率的变化改进模型。每一次假设，都需要接受数据的检验。</p><div class="thought-box">${icon('bulb',21)}<div><strong>带着这个问题开始</strong><p>“人口一直在增加”与“人口增长率一直在增加”，是同一件事吗？</p></div></div><a class="btn btn-primary" href="${link(stagePath('data'))}">开始观察数据 ${icon('arrow',18)}</a> <a class="btn btn-secondary" href="./lectures/lab1.pdf" target="_blank" rel="noopener">实验讲义（PDF）</a></section><aside class="intro-aside"><div class="panel objective-card"><span class="mini-icon">${icon('graph',21)}</span><h3>实验目标</h3><ol><li><span>01</span><div><strong>从数据理解问题</strong><p>认识人口变化与时间单位。</p></div></li><li><span>02</span><div><strong>建立微分方程模型</strong><p>理解常数增长率与时变增长率。</p></div></li><li><span>03</span><div><strong>编程验证模型</strong><p>编写 MATLAB，比较不同模型。</p></div></li></ol></div><div class="before-start"><span class="section-kicker">开始之前</span><h3>数据与编程任务</h3><p>每一阶段都有公式解释、编程任务、提示与参考图。代码草稿自动保存在本机。</p><div>${icon('code',17)} 基础 MATLAB 数组与绘图</div><div>${icon('save',17)} 支持草稿导出与继续学习</div></div></aside></div>`;
+  return `<div class="intro-grid"><section class="panel intro-article"><div class="section-kicker">01 / 实验导览</div><h2>如果知道过去，<br>我们能预见未来吗？</h2><p class="intro-lead">1790 年，美国人口约为 3.9 百万。到 2010 年，这个数字变成了 308.7 百万。两百多年的变化背后，能否找到一个数学规律？</p><div class="timeline-facts"><div><small>1790 年</small><strong>3.9<span>百万</span></strong></div><span class="fact-connector"></span><div><small>1900 年</small><strong>76<span>百万</span></strong></div><span class="fact-connector"></span><div><small>2010 年</small><strong>308.7<span>百万</span></strong></div></div>${populationGuide()}<div class="thought-box">${icon('bulb',21)}<div><strong>带着这个问题开始</strong><p>“人口一直在增加”与“人口增长率一直在增加”，是同一件事吗？</p></div></div><a class="btn btn-primary" href="${link(stagePath('data'))}">开始观察数据 ${icon('arrow',18)}</a> <a class="btn btn-secondary" href="./lectures/lab1.pdf" target="_blank" rel="noopener">实验讲义（PDF）</a></section><aside class="intro-aside"><div class="panel objective-card"><span class="mini-icon">${icon('graph',21)}</span><h3>实验目标</h3><ol><li><span>01</span><div><strong>从数据理解问题</strong><p>认识人口变化与时间单位。</p></div></li><li><span>02</span><div><strong>建立微分方程模型</strong><p>理解常数增长率与时变增长率。</p></div></li><li><span>03</span><div><strong>编程验证模型</strong><p>编写 MATLAB，比较不同模型。</p></div></li></ol></div><div class="before-start"><span class="section-kicker">开始之前</span><h3>数据与编程任务</h3><p>每一阶段都有公式解释、编程任务、提示与参考图。代码草稿自动保存在本机。</p><div>${icon('code',17)} 基础 MATLAB 数组与绘图</div><div>${icon('save',17)} 支持草稿导出与继续学习</div></div></aside></div>`;
 }
 function dataView() {
   const delta = POPULATION[rangeTo] - POPULATION[rangeFrom];
@@ -481,4 +532,3 @@ async function initialise() {
   navigate(); globalThis.courseAPI?.attach(config,identity); visits?.flush(); if (notice) toast(notice);
 }
 initialise();
-
