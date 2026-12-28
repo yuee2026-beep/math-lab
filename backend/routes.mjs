@@ -43,6 +43,10 @@ export function createRouter(service, config, metrics) {
     }
     if (path === '/api/session' && method === 'GET') return send(200, { ok: true, student: user.role === 'student' ? { id: user.id, displayName: user.display_name, username: user.username } : null, teacher: user.role === 'teacher' ? { id: user.id, displayName: user.display_name } : null, environment: config.mode });
     if (path === '/api/logout' && method === 'POST') { service.logout(token); return send(200, { ok: true }); }
+    if (path === '/api/student/access' && method === 'POST') {
+      const {action,age}=await jsonBody(req,512);
+      return send(200,{ok:true,...service.studentAccess(user,action,age)});
+    }
     if (path === '/api/activity' && method === 'POST') {
       if (user.role !== 'student') throw new ApiError(403, '需要学生身份。');
       const body = await jsonBody(req); service.activity(user, body.attemptId, body.kind, body.stepId, body.actions); return send(200, { ok: true, progress: service.progress(user, body.attemptId) });

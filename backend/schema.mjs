@@ -1,8 +1,12 @@
 export const schema = `CREATE TABLE IF NOT EXISTS users(id TEXT PRIMARY KEY, username TEXT NOT NULL, display_name TEXT NOT NULL, role TEXT NOT NULL CHECK(role IN ('student','teacher')), password_hash TEXT, created_at INTEGER NOT NULL);
+    CREATE TABLE IF NOT EXISTS student_access(ticket INTEGER PRIMARY KEY, user_id TEXT NOT NULL UNIQUE REFERENCES users(id), active INTEGER NOT NULL, expires_at INTEGER NOT NULL);
+    CREATE INDEX IF NOT EXISTS access_expiry ON student_access(expires_at);
+    CREATE INDEX IF NOT EXISTS access_order ON student_access(active,ticket);
     CREATE TABLE IF NOT EXISTS sessions(hash TEXT PRIMARY KEY, user_id TEXT NOT NULL REFERENCES users(id), expires_at INTEGER NOT NULL);
     CREATE TABLE IF NOT EXISTS platform_tokens(user_id TEXT PRIMARY KEY REFERENCES users(id), sealed TEXT NOT NULL);
     CREATE TABLE IF NOT EXISTS logins(id INTEGER PRIMARY KEY, user_id TEXT REFERENCES users(id), at INTEGER NOT NULL, method TEXT NOT NULL);
     CREATE TABLE IF NOT EXISTS attempts(id TEXT NOT NULL, user_id TEXT NOT NULL REFERENCES users(id), started_at INTEGER NOT NULL, active_step TEXT, last_tick INTEGER, PRIMARY KEY(id,user_id));
+    CREATE INDEX IF NOT EXISTS running_attempts ON attempts(user_id) WHERE active_step IS NOT NULL;
     CREATE TABLE IF NOT EXISTS learning_steps(attempt_id TEXT NOT NULL, user_id TEXT NOT NULL, step_id TEXT NOT NULL, started_at INTEGER NOT NULL, ended_at INTEGER NOT NULL, elapsed_ms INTEGER NOT NULL DEFAULT 0, visits INTEGER NOT NULL DEFAULT 1, PRIMARY KEY(attempt_id,user_id,step_id));
     CREATE TABLE IF NOT EXISTS activity(id INTEGER PRIMARY KEY, user_id TEXT NOT NULL REFERENCES users(id), attempt_id TEXT NOT NULL, kind TEXT NOT NULL, step_id TEXT, at INTEGER NOT NULL);
     CREATE TABLE IF NOT EXISTS submissions(id TEXT PRIMARY KEY, user_id TEXT NOT NULL REFERENCES users(id), attempt_id TEXT NOT NULL, snapshot TEXT NOT NULL, submitted_at INTEGER NOT NULL, UNIQUE(user_id,attempt_id));

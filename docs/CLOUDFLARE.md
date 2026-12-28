@@ -21,3 +21,9 @@
 单次请求上限为 3 MB。超过 32 KiB 的报告压缩后拆分写入 submission_parts，评阅列表仅读取摘要。预计写入后超过 950 MB 时，服务会拒绝新报告，已有成绩和报告保留。接近阈值时请提前安排归档并核实备份。
 
 免费计划的单个 SQLite 对象上限为 1 GB。Worker 请求和 Durable Object 请求各有每日额度，还需监测执行时长和数据库读写。以 [Workers 限制](https://developers.cloudflare.com/workers/platform/limits/)、[Durable Objects 计量](https://developers.cloudflare.com/durable-objects/platform/pricing/)和[单对象限制](https://developers.cloudflare.com/durable-objects/platform/limits/)为准。
+
+## 学生并发控制
+
+共用的 SQLite 表 student_access 按学生标识去重，通过事务限制五项实验最多同时接纳 50 名学生。按入队顺序预留空位，前五位每 15 秒检查一次，其他位置每 30 秒检查一次。停止轮询 90 秒后，等候记录失效。已入场学生的操作续期与计时心跳分开，连续 10 分钟无操作即失效。提交入库和席位释放在同一事务内完成。过期记录在后续申请时清理。
+
+排队检查和操作续期消耗现有请求额度。限制并发人数无法保证每天的总请求量，请结合控制台的实际使用量安排班次。

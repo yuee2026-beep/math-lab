@@ -273,7 +273,7 @@ document.addEventListener('click', async event => {
     else if (action === 'retry-sync') { el.disabled = true; await retrySync(config, el.dataset.id); await refreshRemoteRecords(); }
     else if (action === 'view-submission') { const s = await getSubmission(config, el.dataset.id); openModal(s.snapshot.title, (s.snapshot.report?'<pre class="modal-code">'+e(s.snapshot.report)+'</pre>':'')+submissionFigures(s.snapshot)+s.snapshot.answers.map(a=>`<h3>${e(a.title)}</h3><pre class="modal-code">${e(a.code)}</pre><p>${e(a.observation)}</p>`).join(''), '', true); }
     else if (action === 'new-attempt') openModal('新建实验记录？', '<p>当前本地草稿将重新开始。已经提交的代码和教师评阅仍保留在学习记录中。建议先下载当前草稿。</p>', button('取消','close-modal') + button('确认新建','confirm-new-attempt','','primary'));
-    else if (action === 'confirm-new-attempt') { queueProgress('stop'); await progressWrites; resetAttemptState(); draft = createDraft(); draft.scope = identity ? 'student:' + identity.id : 'guest'; await persistNow(); closeModal(); location.assign(link(stagePath('intro'))); }
+    else if (action === 'confirm-new-attempt') { await globalThis.courseAPI?.access?.enter(); queueProgress('stop'); await progressWrites; resetAttemptState(); draft = createDraft(); draft.scope = identity ? 'student:' + identity.id : 'guest'; await persistNow(); closeModal(); location.assign(link(stagePath('intro'))); }
     else if (action === 'add-ai-model') { if (draft.aiUsage.ai_models_used.length >= 12) throw new Error('最多记录 12 个模型。'); draft.aiUsage.ai_models_used.push({ model:'', version:'', deployment:'公有云服务', provider:'' }); draft.aiUsage.confirmed = false; scheduleSave(); render(); }
     else if (action === 'skip-main') { event.preventDefault(); document.querySelector('#main-content').focus(); }
     else if (action === 'toggle-nav' || action === 'close-nav') { mobileOpen = action === 'toggle-nav' ? !mobileOpen : false; render(); }
@@ -441,6 +441,7 @@ document.addEventListener('visibilitychange', () => {
   } else if (activeLearningStep) queueProgress('start', activeLearningStep);
 });
 setInterval(() => { if (identity && activeLearningStep && document.visibilityState === 'visible') queueProgress('heartbeat'); }, 90000);
+window.addEventListener('lab-resume',()=>{if(activeLearningStep)queueProgress('start',activeLearningStep)});
 window.addEventListener('hashchange', navigate);
 
 async function loadIdentityDraft() {

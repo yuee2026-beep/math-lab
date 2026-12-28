@@ -4,7 +4,7 @@
 
 1. 核对 GitHub 远端、发布身份、主分支基线及待发布差异。执行 [质量检查](QA.md)。
 2. 通过 Wrangler 核对目标 Worker、当前版本和机密名称，保留可回退的版本编号。检查教师工作台资源统计及 Cloudflare 控制台余量。
-3. 确认 LAB 绑定及 SQLite 对象标识保持不变。五实验版本按需新增 submission_parts 表，旧报告仍按原格式读取。
+3. 确认 LAB 绑定及 SQLite 对象标识保持不变。五实验版本按需新增 submission_parts 表，旧报告仍按原格式读取。并发控制版本新增 student_access 表及索引，不变更原有提交、成绩和身份数据。
 
 ## 发布顺序
 

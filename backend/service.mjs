@@ -1,9 +1,11 @@
+import {studentAccess} from './student-access.mjs';
 import {persistSnapshot,restoreSnapshot} from './snapshots.mjs';
 import {experimentFor} from './course-model.mjs';
 import { randomId, digest, passwordHash, passwordMatches, tokenVault } from './security.mjs';
 import { ApiError, identifier, text, STEP_TITLES, validateSnapshot, validateGrade, toIlabPayload, reportText } from './model.mjs';
 const stable = value => JSON.stringify(value, function (_key, item) { return item && typeof item === 'object' && !Array.isArray(item) ? Object.fromEntries(Object.keys(item).sort().map(k => [k, item[k]])) : item; });
 export function createService({ db, config, adapter, now = Date.now, verifyTeacher = passwordMatches, hashTeacher = passwordHash, verifySetup }) {
+  const access = studentAccess(db,now);
   const vault = tokenVault(config.key);
   const busyUsers = new Set(); // One Node process per database; serializes each student's platform token.
   const audit = (user, action, subject) => db.run('INSERT INTO audit(actor_id,action,subject_id,at) VALUES(?,?,?,?)', user.id, action, subject, now());
@@ -73,7 +75,12 @@ export function createService({ db, config, adapter, now = Date.now, verifyTeach
       if (role && user.role !== role) throw new ApiError(403, '当前身份没有此操作权限。');
       return user;
     },
-    logout(token) { db.run('DELETE FROM sessions WHERE hash=?', digest(token)); },
+    studentAccess: access.request,
+    logout(token) {
+      const user=this.authenticateSession(token);
+      db.run('DELETE FROM sessions WHERE hash=?',digest(token));
+      if(user.role==='student' && !db.get('SELECT 1 FROM sessions WHERE user_id=? AND expires_at>? LIMIT 1',user.id,now()))access.release(user.id);
+    },
     async loginTicket(ticket) {
       text(ticket, '平台票据', 16000);
       const result = await adapter.authenticate(ticket);
@@ -86,7 +93,8 @@ export function createService({ db, config, adapter, now = Date.now, verifyTeach
         storeToken(id, { original: result.current, current: result.current, expiresAt: result.expiresAt, refreshes: 0, calls: 0 });
         db.run("UPDATE outbox SET state='queued',last_error=NULL,updated_at=? WHERE state='needs-login' AND submission_id IN (SELECT id FROM submissions WHERE user_id=?)", now(), id);
       });
-      return issueSession(db.get('SELECT * FROM users WHERE id=?', id), 'ilab-ticket');
+      const student=db.get('SELECT * FROM users WHERE id=?', id);
+      return {...issueSession(student,'ilab-ticket'), access:access.request(student)};
     },
     async loginTeacher(username, password) {
       text(username, '教师账号', 80); text(password, '教师密码', 512);
@@ -100,6 +108,7 @@ export function createService({ db, config, adapter, now = Date.now, verifyTeach
       identifier(attemptId);
       if (!['start', 'heartbeat', 'stop', 'save', 'hint','batch'].includes(kind) || (kind === 'start' && !Object.hasOwn(STEP_TITLES,stepId))) throw new ApiError(400, '学习事件无效。');
       if (db.get('SELECT id FROM submissions WHERE user_id=? AND attempt_id=?', user.id, attemptId)) return;
+      if(kind!=='stop')access.requireActive(user,kind);
       db.transaction(() => {
         if(kind==='start'){
           const first=db.get('SELECT step_id FROM learning_steps WHERE attempt_id=? AND user_id=? LIMIT 1',attemptId,user.id);
@@ -123,6 +132,7 @@ export function createService({ db, config, adapter, now = Date.now, verifyTeach
         if (stored.experimentId !== input.experimentId || stored.snapshotId !== input.snapshotId) throw new ApiError(409, '本次实验已有最终提交，请在学习记录中新建实验记录后再提交。');
         return { ...publicSubmission(existing), receiptId: existing.id, receivedAt: existing.submitted_at };
       }
+      access.requireActive(user);
       const row = db.transaction(() => {
         tick(user, input.attemptId);
         const attempt = db.get('SELECT * FROM attempts WHERE user_id=? AND id=?', user.id, input.attemptId);
@@ -130,6 +140,7 @@ export function createService({ db, config, adapter, now = Date.now, verifyTeach
         const snapshot = validateSnapshot(input, user, attempt, steps, now());
         const id = `ML_${randomId()}`.replaceAll('-', '_');
         persistSnapshot(db,id,user.id,snapshot,now());
+        access.release(user.id);
         audit(user, 'submission-received', id);
         return db.get('SELECT * FROM submissions WHERE id=?', id);
       });

@@ -9,3 +9,6 @@ body:has(#lab5)>.course-link{margin-left:calc(var(--sidebar) + 20px);margin-righ
 @media print{.course-link{display:none!important}}
 
 .course-link>button{padding:7px 13px;border:1px solid #b0c8b0;border-radius:8px;background:#fff;color:#265538;cursor:pointer}.course-link>button:disabled{opacity:.7;cursor:default}.course-link>span{font-variant-numeric:tabular-nums}
+
+.student-access{position:fixed;inset:0;margin:auto;width:min(420px,90vw);padding:28px;border:1px solid #d6e1d7;border-radius:18px;background:white;color:#194635;box-shadow:0 18px 56px #153c3030;font:15px/1.8 system-ui,sans-serif;text-align:left;box-sizing:border-box}
+.student-access::backdrop{background:#102e27a6}.student-access h2{font-size:21px;margin:0}.student-access p{margin:14px 0 22px;line-height:1.8;color:#395b50}.student-access button{font:inherit;border:0;border-radius:8px;padding:8px 14px;background:#225b47;color:white;cursor:pointer}.student-access button+button{background:#edf4ee;color:#194635}.student-access button[hidden]{display:none}

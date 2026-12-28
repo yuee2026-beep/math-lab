@@ -1,3 +1,4 @@
+import {studentAccess} from './student-access.js'
 import {loadConfig,readPortalCallback,authenticateTicket,clearSession,restoreSession,integrationReady,sendActivity,submitSnapshot} from './integration.js'
 import {courses,stepName,snapshot} from './course.js'
 
@@ -14,6 +15,10 @@ export async function prepare(){
   const scope=student?'course:'+config.environment+':'+student.id+':':''
   const api={student,config,notice,fromPortal:Boolean(callback.ticket),readers:{},scope,route(){},attach,reset,compute,confirmStep(n){if(active===n)event("save")},lockOptics}
   globalThis.courseAPI=api
+  if(student && location.hash!=='#/records'){
+    api.access=studentAccess(config)
+    await api.access.enter()
+  }
   const storage=window.localStorage
   api.store={
     getItem:k=>storage.getItem(scope+k),
@@ -61,6 +66,7 @@ export async function prepare(){
     api.single=n
     api.route=route
     if(n)window.addEventListener('hashchange',route)
+    window.addEventListener('lab-resume',()=>event('start'))
     window.addEventListener('pageshow',e=>{if(e.persisted)location.reload()})
     document.addEventListener('visibilitychange',()=>event(document.hidden?'stop':'start'))
     function recordInteraction(e){

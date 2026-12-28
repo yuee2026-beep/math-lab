@@ -15,6 +15,7 @@
 
 - POST /api/ilab/auth：请求 ticket；返回核验后的 student、本站 sessionToken 与有效期，不返回平台 token。
 - GET /api/session、POST /api/logout：恢复及撤销本站会话。
+- POST /api/student/access 仅供已认证学生使用。join 申请席位或查询排队位置，touch 根据实际操作续期，cancel 撤销等候。返回 active、waiting、inactive 或 cancelled。等待状态包含 position、limit 和 retryMs。
 - POST /api/activity：attemptId、kind（start/heartbeat/stop/save/hint）、stepId。用服务端时钟计算；单次心跳空档最多计入 120 秒。
 - POST /api/ilab/submissions：请求 snapshot；成功回执的 destination 为 review-database，不能视作 iLAB 接收。
 - GET /api/submissions、GET /api/submissions/:id：仅能读取当前学生自己的记录。

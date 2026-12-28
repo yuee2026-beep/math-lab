@@ -34,6 +34,7 @@ export async function callBackend(config, path, body, signal) {
   const token = sessionToken();
   const response = await fetch(`${config.ilab.backendBaseUrl.replace(/\/$/, '')}${path}`, { method: body === undefined ? 'GET' : 'POST', credentials: 'omit', keepalive:path==='/api/activity', headers: { ...(body === undefined ? {} : { 'Content-Type': 'application/json' }), ...(token ? { Authorization: `Bearer ${token}` } : {}) }, body: body === undefined ? undefined : JSON.stringify(body), signal });
   const result = await response.json();
+  if(response.status===429 && (path==='/api/activity'||path===config.ilab.submitPath))globalThis.courseAPI?.access?.pause();
   if (response.status === 401) clearSession();
   if (!response.ok || result.ok !== true) { const error = new Error(result.message || '服务未确认接收，请保留草稿后重试。'); error.status = response.status; throw error; }
   return result;
@@ -59,13 +60,21 @@ export async function restoreSession(config) {
   catch (error) { if (error.status === 401) return null; throw error; }
 }
 export async function logout(config) { try { await callBackend(config, '/api/logout', {}); } finally { clearSession(); } }
-export const sendActivity = (config, attemptId, kind, stepId, actions=[]) => callBackend(config, '/api/activity', { attemptId, kind, stepId, actions });
+export async function sendActivity(config,attemptId,kind,stepId,actions=[]){
+  const access=globalThis.courseAPI?.access;
+  if(access && access.state!=='active' && kind!=='stop'){
+    if(kind==='start' && access.state==='released')await access.enter();
+    else throw new Error('请先恢复实验席位。');
+  }
+  return callBackend(config,'/api/activity',{attemptId,kind,stepId,actions});
+}
 export const listSubmissions = async config => (await callBackend(config, '/api/submissions')).submissions;
 export const getSubmission = async (config, id) => (await callBackend(config, `/api/submissions/${id}`)).submission;
 export const retrySync = (config, id) => callBackend(config, `/api/submissions/${id}/sync`, {});
 export async function submitSnapshot(config, snapshot) {
   const result = await callBackend(config, config.ilab.submitPath, { snapshot }, AbortSignal.timeout(30000));
   if (result.accepted !== true || typeof result.receiptId !== 'string' || !result.receiptId) throw new Error('平台暂未提供有效接收回执，请核对提交记录。');
+  globalThis.courseAPI?.access?.stop();
   return { receiptId: result.receiptId, receivedAt: result.receivedAt || Date.now(), destination: result.destination, status: result.status };
 }
 
