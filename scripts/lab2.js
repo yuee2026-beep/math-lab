@@ -8,7 +8,7 @@ import {scripts} from './lab2Files.js';
 const ids=['intro','data','a','b','c','d','extension','summary']
 const titles=['下降方向','迭代计算','下降轨迹','停止准则','步长分析','初值敏感性','拓展 · AI 训练','实验报告']
 const lessons=[
- ['动手试一试，往哪个方向走下降最多？','从正上方看这个山谷，把高度相同的点连起来，就得到下图中的一圈圈<strong>等高线</strong>。每次都从 P 出发，在图上沿直线走 <strong>1 个单位</strong>（水平距离）。只改变方向，比较走完一步后的高度。','从 P 出发走同样远，朝哪个方向高度降得最多？','同一圈上的点一样高，越靠近谷底，地势越低。橙色箭头表示走一步。',[]],
+ ['动手试一试','从起点 P 出发，沿不同方向各走 <strong>1 个单位</strong>（水平距离），观察高度的变化。','从 P 出发走同样远，朝哪个方向高度降得最多？','想一想，往哪个方向走，高度下降得最多？',[]],
  ['初值为 3 时，迭代十次后的误差是多少？','点「走一步」，留意橙点每次移动的距离。','越靠近谷底，步子有什么变化？','谷底在 0。这里的 h 控制每次走多远，并不表示每次固定走 0.3 个单位。','把同类项合并，x − 0.3 × 2x = 0.4x。第二步得到 3 × 0.4²，重复 k 次得到 xₖ = 3 × 0.4ᵏ。第十步离谷底约 0.000315，高度还要把这个距离平方。',['scalar_check']],
  ['目标函数的等高线如何影响下降轨迹？','切换两种地形，比较前两步的路线。','在哪种地形里，橙点会越过横轴？','两张地图的起点相同。椭圆谷在纵向更陡，同样的步长系数会让你跨过横轴。','把两条更新式分别合并，得到新横坐标 = 0.4x，新纵坐标 = (1 − 0.6a)y。圆形谷中两个坐标都乘 0.4，方向不变。椭圆谷中 y 每次乘 −0.2，所以会在横轴两侧交替。',['paths']],
  ['如何设定迭代停止准则？','对圆形等高线对应的目标函数执行迭代，比较不同停止阈值下的迭代次数。','为什么记录的点比走过的步数多一个？','程序先记下起点。每走一步，就比较前后两次高度。变化小于指定值时停止。','两个坐标都变为原来的 0.4 倍，高度就变为原来的 0.16 倍。因此走完第 k 步时，前后高度差为 8 × 0.84 × 0.16⁽ᵏ⁻¹⁾。用标准阈值核对第 9 步和第 10 步，哪一步首次满足要求？',['Gmethod','demo_gradient']],
@@ -273,13 +273,35 @@ function moreMath(j,p){
 function firstTask(){
  const lock=done(0)?'disabled':''
  return `<section class="panel gpanel rule2">
- <h3>必做 · 选好下坡方向，下一步走到哪里？</h3>
- <p>刚才固定水平距离为 1，只比较方向。现在让脚下的坡度决定步子大小。用 <b>x</b><sub>k</sub> 表示第 k 步的位置，它包含两个坐标。</p>
- <p><strong>① 选方向。</strong> 高度 f(x, y) = x² + y²，横向和纵向的斜率组成梯度 ∇f = (2x, 2y)。起点 (2, 2) 的梯度是 (4, 4)，指向右上方。梯度非零时，它指向上升最快的方向，所以沿反方向 (−4, −4) 下坡最陡。</p>
- <p><strong>② 定距离。</strong> 取正的步长系数 h，把负梯度缩放为位移 Δ<b>x</b> = −h∇f(<b>x</b><sub>k</sub>)。这样坡陡时走得远，坡缓时走得近。实际距离是 h‖∇f‖，h 太大可能跨过谷底。</p>
- <p><strong>③ 加上位移。</strong> 新位置等于旧位置加位移。把第二步的位移代入，就得到</p>
- <div class="geq"><b>x</b><sub>k+1</sub> = <b>x</b><sub>k</sub> + Δ<b>x</b> = <b>x</b><sub>k</sub> − h∇f(<b>x</b><sub>k</sub>)</div>
- <p>例如 h = 0.3，位移是 −0.3 × (4, 4) = (−1.2, −1.2)。从 (2, 2) 出发，第一步到 (0.8, 0.8)。</p>
+ <h3>必做 · 怎样一步步走向谷底？</h3>
+ <p>刚才每次都走 1 个单位，只比较方向。现在选好了下坡方向，<strong>沿着这个方向走多远？</strong></p>
+ <h4>① 确定方向</h4>
+ <p>山坡的高度是 f(x, y) = x² + y²。分别对 x 和 y 求偏导，把两个方向的斜率写在一起，就得到梯度。</p>
+ <div class="geq">∇f(x, y) = (2x, 2y)<br>∇f(2, 2) = (4, 4)</div>
+ <p>在起点 P，梯度 (4, 4) 指向上升最快的方向。要沿最陡的方向下山，就取它的反方向 <strong>(−4, −4)</strong>。</p>
+ <h4>② 确定走多远</h4>
+ <p>用一个正数 h 来缩放负梯度，得到这一步的位移。这个数叫<strong>步长系数</strong>，在机器学习中也叫<strong>学习率</strong>。先取 h = 0.1。</p>
+ <div class="geq">位移 = −0.1 × (4, 4) = (−0.4, −0.4)</div>
+ <p>也就是说，横坐标和纵坐标各减少 0.4。实际走的直线距离是 h‖∇f‖，约为 0.57 个单位。</p>
+ <h4>③ 计算新的位置</h4>
+ <p>新位置等于原来的位置加上位移。</p>
+ <div class="geq">(2, 2) + (−0.4, −0.4) = (1.6, 1.6)<br>f(1.6, 1.6) = 1.6² + 1.6² = 5.12</div>
+ <figure style="margin:1em auto;max-width:500px">
+ <svg viewBox="0 0 420 184" role="img" aria-label="水平位置局部放大图。从起点 (2, 2) 向左下方直走到 (1.6, 1.6)，两个坐标各减少 0.4。" style="display:block;width:100%;height:auto">
+ <rect width="420" height="184" rx="14" fill="#f3f8f5"/>
+ <g fill="none" stroke="#c6ded4" stroke-width="1.4"><circle cx="-260" cy="565" r="594"/><circle cx="-260" cy="565" r="742.46"/></g>
+ <path d="M265 40H160V145" fill="none" stroke="#638a81" stroke-dasharray="5 4" stroke-width="1.5"/>
+ <path d="M265 40L171 134" stroke="#bf501e" stroke-width="3.5"/><path d="M165 140L173 120L185 132Z" fill="#bf501e"/>
+ <circle cx="265" cy="40" r="6" fill="#195748"/><circle cx="160" cy="145" r="6" fill="#bf501e"/>
+ <g font-size="15" fill="#27594c"><text x="212" y="28" text-anchor="middle">向左 0.4</text><text x="150" y="95" text-anchor="end">向下 0.4</text>
+ <text x="279" y="37" font-weight="600">起点 (2, 2)</text><text x="279" y="59">高度 8</text>
+ <text x="177" y="144" fill="#a64016" font-weight="600">新位置 (1.6, 1.6)</text><text x="177" y="166" fill="#a64016">高度 5.12</text></g></svg>
+ <figcaption style="text-align:center">只走了一步，高度就从 <strong>8</strong> 降到了 <strong>5.12</strong>。</figcaption></figure>
+ <h4>④ 总结一般规律</h4>
+ <p>到了新位置，重新计算梯度，再走一步。每次都用同一条规则，当前位置加上位移，就是下一步的位置。</p>
+ <p>用 <b>x</b><sub>k</sub> 表示第 k 步的位置，∇f(<b>x</b><sub>k</sub>) 表示这里的梯度。把位移代入，就得到<strong>梯度下降法的迭代公式</strong>。</p>
+ <div class="geq">Δ<b>x</b> = −h∇f(<b>x</b><sub>k</sub>)<br><b>x</b><sub>k+1</sub> = <b>x</b><sub>k</sub> + Δ<b>x</b> = <b>x</b><sub>k</sub> − h∇f(<b>x</b><sub>k</sub>)</div>
+ <p>当 h 固定时，坡陡就走得远，坡缓就走得近。h 太大时，一步就可能跨过谷底。</p>
  <div class="practice2"><strong>自己算一步</strong>　仍从 (2, 2) 出发，把 h 改为 0.2。先选方向，再填新位置的横坐标。
  <div class="actions2"><label>方向 <select data-text="sign" ${lock}><option value="">请选择</option><option value="plus" ${d.sign==='plus'?'selected':''}>沿梯度</option><option value="minus" ${d.sign==='minus'?'selected':''}>沿负梯度</option></select></label>
  <label>新横坐标 x₁ <input type="text" inputmode="decimal" data-text="firstX" size="7" value="${e(d.firstX)}" ${lock}></label>
@@ -331,7 +353,7 @@ function body(){
  if(i===7)return summary()
  const [q,intro,,hint,,files]=lessons[i],p=d.params[i]
  const [art,msg,data]=update(p)
- return `${i===0?valleyIntro():""}<section class="panel gpanel explore2"><h2>${i===5&&p.mode!==3?'梯度下降法对不同目标函数是否适用？':q}</h2><p>${i===5&&p.mode!==3?'比较第一步和终点，看看每个坐标最后接近哪个数。':intro}</p><div id="basics2">${basics(i,p)}</div><div id="progress2" aria-live="polite">${progress(i)}</div><div class="scene2"><div id="art2">${art}</div><div><div id="controls2">${controls(p)}</div><div class="read2" aria-live="polite">${msg}</div><p class="explain2">${i===5&&p.mode!==3?'每条线代表一个坐标。试着找出各自靠近的数。':hint}</p><button class="text-button" data-lab="reset">↺　恢复初始设置</button></div></div></section>
+ return `${i===0?valleyIntro():""}<section class="panel gpanel explore2"><h2>${i===5&&p.mode!==3?'梯度下降法对不同目标函数是否适用？':q}</h2><p>${i===5&&p.mode!==3?'比较第一步和终点，看看每个坐标最后接近哪个数。':intro}</p><div id="basics2">${basics(i,p)}</div><div id="progress2" aria-live="polite">${progress(i)}</div><div class="scene2"><div><div id="art2">${art}</div>${i===0?'<p class="explain2" style="text-align:center">同一条等高线上的各点高度相同。</p>':''}</div><div><div id="controls2">${controls(p)}</div><div class="read2" aria-live="polite">${msg}</div><p class="explain2">${i===5&&p.mode!==3?'每条线代表一个坐标。试着找出各自靠近的数。':hint}</p><button class="text-button" data-lab="reset">↺　恢复初始设置</button></div></div></section>
  ${i===0?firstTask():""}<section class="panel gpanel deeper2"><div class="note2"><div id="choices2">${choices(i)}</div>
  ${d.legacy?.[i]?'<details><summary>查看旧版回答（仅供参考）</summary><p>'+e(d.legacy[i])+'</p></details>':''}
  ${field('note','个人观察（选填）','记录实验现象（选填）。')}<div id="review2" role="status" aria-live="polite">${reviewSlot(i)}</div><div id="noteActions2">${noteActions()}</div></div><details><summary>${i===0?"选做 · 用方向导数解释下降方向":"挑战 · 为什么会这样？（选做）"}</summary><div id="moreMath2">${moreMath(i,p)}</div></details>
