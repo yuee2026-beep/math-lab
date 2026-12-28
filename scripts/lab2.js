@@ -11,8 +11,8 @@ const lessons=[
  ['动手试一试','从起点 P 出发，沿不同方向各走 <strong>1 个单位</strong>（水平距离），观察高度的变化。','从 P 出发走同样远，朝哪个方向高度降得最多？','想一想，往哪个方向走，高度下降得最多？',[]],
  ['动手试一试','从 x₀ = 3 出发，取步长系数 h = 0.3。点击「走一步」，观察位置和高度怎样变化。','越靠近谷底，步子有什么变化？','留意橙点每次移动的距离。走完十步后，你能看出它和谷底还有多远吗？','',['scalar_check']],
  ['动手试一试','从 P = (2, 2) 出发，取 h = 0.3。分别点击「圆形谷」和「椭圆谷」，比较前两步，再点「走一步」观察后续轨迹。','在哪种地形里，橙点会越过横轴？','为什么一条路线是直线，另一条却在 x 轴两侧来回摆动？','',['paths']],
- ['如何设定迭代停止准则？','对圆形等高线对应的目标函数执行迭代，比较不同停止阈值下的迭代次数。','为什么记录的点比走过的步数多一个？','程序先记下起点。每走一步，就比较前后两次高度。变化小于指定值时停止。','两个坐标都变为原来的 0.4 倍，高度就变为原来的 0.16 倍。因此走完第 k 步时，前后高度差为 8 × 0.84 × 0.16⁽ᵏ⁻¹⁾。用标准阈值核对第 9 步和第 10 步，哪一步首次满足要求？',['Gmethod','demo_gradient']],
- ['增大步长能否加快收敛？','以 3 为初值，分别取步长 0.5 和 1，比较十次迭代中自变量和函数值的变化。','函数值保持不变是否足以判定收敛至极小值点？','位置的正负表示在谷底哪一侧。高度相同的两个点可能分处谷底两侧。','将更新式写成 新位置 = (1 − 2h)x。每次到谷底的距离都乘 |1 − 2h|。要让距离缩小，需要 −1 < 1 − 2h < 1，解得 0 < h < 1。h = 1 时位置在 ±3 之间跳动，高度始终为 9，斜率大小仍为 6。',['compare_steps','stop_test']],
+ ['什么时候可以停止下山？','上一环节，两条路线都在靠近谷底。计算机怎样判断已经足够接近了？试着比较每一步前后的高度，看它还在明显下降吗？','为什么记录的点比走过的步数多一个？','依次选择三种容差，比较橙点到达虚线下方的步数。为什么要求越严格，计算的步数就越多？','还可以看位置的变化量，判断这一步走了多远。也可以看梯度的长度，判断脚下的坡有多陡。步长很小时，即使坡很陡，一步也可能很短。实际计算中常结合几种条件判断。',['Gmethod','demo_gradient']],
+ ['步子迈得越大，下山就越快吗？','前面用的步长系数是 0.3。把它调大，能更快到达谷底吗？回到第二环节的抛物线，只改变步长系数，观察十步内位置和高度怎样变化。','函数值保持不变是否足以判定收敛至极小值点？','先比较 h = 0.5 和 1，再试 0.1、0.8 和 1.2。橙点每次跳到下一步的位置。两条曲线共用步数轴，纵轴各自缩放。','对本例 f(x) = x²，每一步到谷底的距离都是上一步的 |1 − 2h| 倍。要使距离缩小，需满足 |1 − 2h| < 1，即 −1 < 1 − 2h < 1，解得 0 < h < 1。换一个函数，能收敛的步长范围也可能改变。',['compare_steps','stop_test']],
  ['不同初值能否收敛到同一极小值点？','在左右两侧分别出发。再把山谷调成对称，比较两边的高度。','从双谷图中指定的左右两个起点出发，会到同一个谷底吗？','图上画的是 y = 0 时的山谷剖面，橙点标出当前的横向位置。实际高度由 x 和 y 一起决定。','双谷中，对 (x² − 1)² 用链式法则求导，得到 2(x² − 1) × 2x。加上倾斜项的导数 a，就是横向斜率。起点在不同侧，下降路线可能通向不同的局部极小点。比较两边的最终高度，才能判断哪个更低。',['gradientND','verifyND','wells']],
  ['怎样让直线更贴近这五个点？','点「训练一次」。看橙线如何转动和平移，留意预测误差。','为什么训练很多次后，误差仍不为零？','把预测误差想成山谷的高度。每次调整直线的斜率和截距，让误差更小。这就是一次训练。','先手算三个点 (0,1)、(1,3)、(2,5)。从零开始，残差为 −1、−3、−5。均方误差的梯度为 (−26/3,−6)，学习率 0.1，首步得到 (13/15,3/5)。图中换成五个点，横坐标为 −2 到 2，纵坐标依次为 −3、−1、1、2、6。以 0.2 为学习率，沿均方误差的负梯度更新。最小二乘解为 (2.1,1)，最低均方误差为 0.38。神经网络也通过降低损失来调整参数。',['regression']]
 ]
@@ -77,6 +77,88 @@ export function calc(j,p){
  }
  return rows
 }
+// The frame index is only for playback. Never replace the recorded iteration limit.
+const limits2=[[.001,'宽松','10⁻³'],[1e-6,'标准','10⁻⁶'],[1e-9,'严格','10⁻⁹']]
+const tint2=['#99631c','#176550','#655593']
+const outcome2=h=>h===.5?'一步到达谷底':h===1?'在两侧等幅振荡':h>1?'越走越远，发生发散':h>.5?'在两侧交替靠近，振荡收敛':h===.1?'从同一侧缓慢收敛':'从同一侧靠近谷底'
+function stopChart(rows,k){
+ const X=n=>48+26*n,Y=v=>46-20*Math.log10(v)
+ const delta=n=>Math.abs(rows[n][3]-rows[n-1][3])
+ const pts=rows.slice(1,k+1).map(([n])=>[X(n),Y(delta(n))])
+ const threshold=limits2.findIndex(([v])=>v===d.params[3].eps)
+ return `<svg viewBox="0 0 510 305" style="width:100%;display:block" role="img" aria-label="相邻两步的高度变化与三种容差的比较，纵轴为对数刻度">
+ <rect width="510" height="305" rx="14" fill="#f4f8f5"/>
+ <g font-size="15" fill="#254f45"><text x="22" y="21">高度变化量（对数刻度）</text>
+ <path d="M48 30V263H428" fill="none" stroke="#80978d"/>
+ <text x="27" y="51">1</text>
+ ${limits2.map(([v,name,tag],j)=>`<g fill="${tint2[j]}"><path d="M48 ${Y(v)}H428" stroke="${tint2[j]}" stroke-dasharray="6 5" stroke-width="${threshold===j?2.5:1.3}"/><text x="43" y="${Y(v)+5}" text-anchor="end">${tag}</text><text x="436" y="${Y(v)+5}">${name}</text></g>`).join('')}
+ ${[1,2,4,6,8,10,12,14].map(n=>`<text x="${X(n)}" y="285" text-anchor="middle">${n}</text>`).join('')}<text x="436" y="285">步数</text></g>
+ <polyline points="${pts.join(' ')}" fill="none" stroke="#15584b" stroke-width="2.6"/>
+ ${pts.map(([x,y],j)=>`<circle cx="${x}" cy="${y}" r="${j===k-1?6:3.5}" fill="${j===k-1?'#c34d16':'#15584b'}" stroke="white"/>`).join('')}</svg>
+ <p class="explain2">每个点代表一步。橙点首次低于所选虚线时停止。</p>`
+}
+function stepChart(rows,k){
+ const span=Math.max(3,...rows.map(r=>Math.abs(r[1])))
+ const X=x=>240+183*x/span,Y=x=>185-145*(x/span)**2
+ const series=(idx,top,label,color)=>{
+  const y=v=>idx===1?top+36-32*v/span:top+70-66*v/(span*span)
+  const pts=rows.slice(0,k+1).map(r=>[92+r[0]*35,y(r[idx])])
+  return `<text x="8" y="${top+45}" fill="${color}">${label}</text>
+  <path d="M92 ${top}v70 M92 ${y(0)}H450" stroke="#9baea6" fill="none"/>
+  <text x="83" y="${top+7}" text-anchor="end">${+((idx===1?span:span*span).toPrecision(3))}</text>
+  <text x="83" y="${y(0)+4}" text-anchor="end">0</text>
+  <polyline points="${pts.join(' ')}" fill="none" stroke="${color}" stroke-width="2.5"/>
+  ${pts.map(([x,t])=>`<circle cx="${x}" cy="${t}" r="3.8" fill="${color}"/>`).join('')}`
+ }
+ const x=rows[k][1]
+ return `<svg viewBox="0 0 480 436" style="width:100%;display:block" role="img" aria-label="第 ${k} 步，位置 ${fmt(x)}，高度 ${fmt(x*x)}。下方两图分别记录位置和高度">
+ <rect width="480" height="436" rx="14" fill="#f4f8f5"/>
+ <g font-size="15" fill="#27584b"><text x="18" y="24">f(x) = x²</text><text x="462" y="24" text-anchor="end">第 ${k} 步</text>
+ <path d="M32 185H448 M240 26V185" stroke="#94a9a0" fill="none"/>
+ <path d="M57 40Q240 330 423 40" stroke="#267364" stroke-width="3" fill="none"/>
+ <g text-anchor="middle"><text x="57" y="206">−${fmt(span)}</text><text x="240" y="206">0</text><text x="423" y="206">${fmt(span)}</text></g>
+ ${rows.slice(0,k).map(r=>`<circle cx="${X(r[1])}" cy="${Y(r[1])}" r="4" fill="#83a79a"/>`).join('')}
+ <path d="M${X(x)} 185V${Y(x)}H240" stroke="#bb541d" stroke-dasharray="4 4" fill="none"/>
+ <circle cx="${X(x)}" cy="${Y(x)}" r="7" fill="#c34d16" stroke="white" stroke-width="2"/>
+ ${series(1,226,'位置 x','#196657')}${series(2,321,'高度 f','#b44915')}
+ ${[0,2,4,6,8,10].map(n=>`<text x="${92+35*n}" y="417" text-anchor="middle">${n}</text>`).join('')}<text x="14" y="417">步数</text></g></svg>`
+}
+function viewed2(j,p){
+ return tasks[j].some((_,n)=>matches(j,n,p)&&d.tasks[j].seen[n])||(j===4&&!!d.tasks[4].tried?.[p.h])
+}
+function demo2(j,p,rows,k){
+ const r=rows[k],last=k===rows.length-1
+ if(j===3){
+  const diff=n=>fmt(Math.abs(rows[n-1][3]-rows[n][3]))
+  return [stopChart(rows,k),!k?'选择一种容差，观察高度变化。':last?`第 ${k-1} 步变化量为 ${diff(k-1)}，第 ${k} 步为 ${diff(k)}，首次小于容差。共记录 ${k+1} 个点（含起点）。`:`第 ${k} 步　高度变化量 ${diff(k)}，继续计算。`]
+ }
+ return [stepChart(rows,k),`第 ${k} 步　位置 ${fmt(r[1])}　高度 ${fmt(r[2])}`+(last?'。'+outcome2(p.h)+'。':'')]
+}
+function demoButtons(){
+ return '<div class="gbar" style="margin-top:12px">'+btn('movie','播放动画',true)+btn('frame','走一步')+btn('endFrame','看结果')+btn('rewind','回到起点')+'</div>'
+}
+function demoRule(j){
+ if(j===3)return `<section class="panel gpanel rule2"><h3>必做 · 怎样判断可以停下来？</h3>
+ <p>把相邻两步的高度相减，取绝对值。允许的变化量用一个很小的正数 ε 表示，叫作<strong>容差</strong>。当高度变化量小于容差时，程序就停下来。</p>
+ <div class="geq">|f(<b>x</b>ₖ₊₁) − f(<b>x</b>ₖ)| &lt; ε</div>
+ <p>容差越小，要求就越严格。为了避免程序一直运行，本例还规定最多计算 1000 步。</p>
+ <div class="scroll2"><table><thead><tr><th>停止要求</th><th>容差 ε</th><th>迭代次数</th><th>记录点数</th></tr></thead><tbody>${limits2.map(([eps,name,tag],m)=>{
+ const count=d.tasks[3].seen[m]?calc(3,{...d.params[3],eps}).length-1:0
+ return `<tr><td>${name}</td><td>${tag}</td><td>${count||'待尝试'}</td><td>${count?count+1:'—'}</td></tr>`
+ }).join('')}</tbody></table></div>
+ <p><strong>想一想</strong>　如果高度没有变化，就一定到达谷底了吗？下一环节我们换个步长试一试。</p></section>`
+ return `<section class="panel gpanel rule2"><h3>必做 · 为什么步长会改变下山路线？</h3>
+ <p>回到第二环节的抛物线。当前位置是 xₖ，斜率是 2xₖ。用当前位置减去步长系数乘以斜率，得到</p>
+ <div class="geq">xₖ₊₁ = xₖ − h × 2xₖ = <strong>(1 − 2h)xₖ</strong></div>
+ <div class="scroll2"><table><thead><tr><th>步长系数 h</th><th>第一步的位置</th><th>观察结果</th></tr></thead><tbody>${[.1,.5,.8,1,1.2].map(h=>{
+ const tried=viewed2(4,{h})
+ return `<tr><td>${h}</td><td>${tried?fmt(3-6*h):'—'}</td><td>${tried?outcome2(h):'待尝试'}</td></tr>`
+ }).join('')}</tbody></table></div>
+ <p>取 h = 0.5，括号里的数为 0，一步就能到谷底。再试 h = 1，括号里的数变为 −1，每走一步，位置只改变正负号。</p>
+ <div class="geq">位置　3 → −3 → 3 → −3 → …<br>高度　9 → 9 → 9 → 9 → …</div>
+ <p><strong>回看上一环节。</strong>相邻两步的高度变化为 0，满足停止条件，可每次还离谷底 3 个单位。只看高度变化，可能把振荡误判为收敛。</p>
+ <h3>训练神经网络时，步子也有大小</h3><p>在神经网络训练中，步长系数通常叫作学习率。学习率太小，训练可能很慢。学习率太大，损失可能反复波动，甚至越来越大。</p></section>`
+}
 function controls(p){
  const group=(k,choices)=>`<div class="gbar">${choices.map(([v,t])=>btn(k+'='+v,t,p[k]===v)).join('')}</div>`
  const range=(k,label,max,step=1,min=0)=>`<label class="slide2">${label}<input type="range" data-param="${k}" min="${min}" max="${max}" step="${step}" value="${p[k]}"><output>${p[k]}${k==='angle'?'°':''}</output></label>`
@@ -85,8 +167,8 @@ function controls(p){
  case 0:return group('angle',[[45,'↗ 右上'],[135,'↖ 左上'],[225,'↙ 左下']])+range('angle','转动箭头',360)
  case 1:return steps(10)
  case 2:return group('a',[[1,'圆形谷'],[2,'椭圆谷']])+steps(7)
- case 3:return group('eps',[[.001,'宽松'],[1e-6,'标准'],[1e-9,'严格']])
- case 4:return group('height',[[0,'看位置'],[1,'看高度']])+range('h','步长',1.2,.1,.1)+group('h',[.3,.5,.8,1,1.2].map(v=>[v,v]))
+ case 3:return group('eps',limits2.map(([v,name,tag])=>[v,name+' '+tag]))+demoButtons()
+ case 4:return range('h','步长系数 h',1.2,.1,.1)+group('h',[.1,.5,.8,1,1.2].map(v=>[v,v]))+demoButtons()
  case 5:return (p.mode===3?group('side',[[-1,'左侧出发'],[1,'右侧出发']])+group('tilt',[[0,'对称'],[.2,'倾斜']]):'')+range('n','最多走',200)+group('n',[[1,'看第一步'],[200,'看终点']])+`<details><summary>进阶 · 切换算例</summary>${group('mode',[[0,'两个坐标'],[1,'三个坐标'],[2,'相互影响'],[3,'两个谷底']])}</details>`
  case 6:return steps(40,'训练一次')
  }
@@ -108,7 +190,8 @@ function update(p){
  if(i===3)extra='距谷底 '+fmt(Math.hypot(x,y))+'，梯度大小 '+fmt(2*Math.hypot(x,y))+'。'
  if(i===4)extra='首次距零小于 0.001 的步数为 '+(calc(i,{...p,n:100}).find(r=>Math.abs(r[1])<.001)?.[0]??'100 步内未达到')+'。'
  if(i===6)extra='参数与最小二乘解的距离为 '+fmt(Math.hypot(x-2.1,y-1))+'。'
- return [plot(i,p,rows,lessons[i][0]),info(i,p,rows),`<p>${e(extra)}</p>${btn('csv','下载数据 CSV')}<div class="scroll2"><table><thead><tr>${cols(i,p).split(',').map(c=>'<th>'+c+'</th>').join('')}</tr></thead><tbody>${rows.map(r=>'<tr>'+r.map(v=>'<td>'+fmt(v)+'</td>').join('')+'</tr>').join('')}</tbody></table></div>`]
+ const view=i===3||i===4?demo2(i,p,rows,viewed2(i,p)?rows.length-1:0):[plot(i,p,rows,lessons[i][0]),info(i,p,rows)]
+ return [...view,`<p>${e(extra)}</p>${btn('csv','下载数据 CSV')}<div class="scroll2"><table><thead><tr>${cols(i,p).split(',').map(c=>'<th>'+c+'</th>').join('')}</tr></thead><tbody>${rows.map(r=>'<tr>'+r.map(v=>'<td>'+fmt(v)+'</td>').join('')+'</tr>').join('')}</tbody></table></div>`]
 }
 export function fieldIssue(k,value,j){
  const limit=k==='note'?50000:k==='code'||k==='extra'?200000:0
@@ -167,6 +250,7 @@ const ready=j=>tasks[j].every((_,k)=>matches(j,k,d.tasks[j].seen[k]))
 const passed=j=>ready(j)&&d.tasks[j].grade?.ok===true&&d.tasks[j].pick===keys2[j].right&&(j!==0||firstOK())
 function track(j,p){
  if(done(j))return
+ if(j===4){d.tasks[j].tried??={};d.tasks[j].tried[p.h]=true}
  tasks[j].forEach((_,k)=>{
   if(matches(j,k,p)&&!d.tasks[j].seen[k])d.tasks[j].seen[k]={...p}
  })
@@ -237,16 +321,16 @@ function summary(){
 function basics(j,p){
  if(j===0||j===1||j===2||j===6)return ''
  const h=p.h
- const eps={0.001:'10⁻³',0.000001:'10⁻⁶',0.000000001:'10⁻⁹'}
+
  let model,start,method
  if(j===1||j===4){
   model='f(x) = x²，谷底在 x = 0'
   start=`x₀ = 3，初始高度为 9，步长系数 h = ${h}`
-  method=`每步用 x − h × 2x 算新位置，再把新位置平方得到高度。当前第一步从 3 到 ${fmt(3-6*h)}。固定走 10 步，只改变 h。`
+  method='用当前位置减去 h 乘以当前斜率。选择步长观察动画，也可以点击「走一步」。'
  }else if(j===3){
   model='f(x, y) = x² + y²，沿用圆形谷'
   start='(2, 2)，初始高度为 8，h = 0.3'
-  method=`每步把两个坐标同时乘 0.4，再算新高度。当 |新高度 − 旧高度| < ${eps[p.eps]??p.eps} 时停止，最多走 1000 步。这里比较的是高度变化量。`
+  method='两个坐标每次都乘 0.4。比较相邻两步的高度变化，低于选定的容差就停止。'
  }else{
   const [f,point,g]=[
    ['F = (x − 1)² + 2(y + 1)²','(0, 0)','(2(x − 1), 4(y + 1))'],
@@ -421,9 +505,9 @@ function body(){
  const [q,intro,,hint,,files]=lessons[i],p=d.params[i]
  const [art,msg,data]=update(p)
  return `${i===0?valleyIntro():i===1?sliceIntro():i===2?terrainIntro():""}<section class="panel gpanel explore2"><h2>${i===5&&p.mode!==3?'梯度下降法对不同目标函数是否适用？':q}</h2><p>${i===5&&p.mode!==3?'比较第一步和终点，看看每个坐标最后接近哪个数。':intro}</p><div id="basics2">${basics(i,p)}</div><div id="progress2" aria-live="polite">${progress(i)}</div><div class="scene2"><div><div id="art2">${art}</div>${i===0?'<p class="explain2" style="text-align:center">同一条等高线上的各点高度相同。</p>':''}</div><div><div id="controls2">${controls(p)}</div><div class="read2" aria-live="polite">${msg}</div><p class="explain2">${i===5&&p.mode!==3?'每条线代表一个坐标。试着找出各自靠近的数。':hint}</p><button class="text-button" data-lab="reset">↺　恢复初始设置</button></div></div></section>
- ${i===0?firstTask():i===1?scalarRule():i===2?terrainRule():""}<section class="panel gpanel deeper2"><div class="note2"><div id="choices2">${choices(i)}</div>
+ ${i===0?firstTask():i===1?scalarRule():i===2?terrainRule():i===3||i===4?demoRule(i):""}<section class="panel gpanel deeper2"><div class="note2"><div id="choices2">${choices(i)}</div>
  ${d.legacy?.[i]?'<details><summary>查看旧版回答（仅供参考）</summary><p>'+e(d.legacy[i])+'</p></details>':''}
- ${field('note','个人观察（选填）','记录实验现象（选填）。')}<div id="review2" role="status" aria-live="polite">${reviewSlot(i)}</div><div id="noteActions2">${noteActions()}</div></div><details><summary>${i===0?"选做 · 用方向导数解释下降方向" :i===1?"选做 · 能否直接算出第十步的位置？":i===2?"选做 · 为什么下降轨迹会来回摆动？":"挑战 · 为什么会这样？（选做）"}</summary><div id="moreMath2">${moreMath(i,p)}</div></details>
+ ${field('note','个人观察（选填）','记录实验现象（选填）。')}<div id="review2" role="status" aria-live="polite">${reviewSlot(i)}</div><div id="noteActions2">${noteActions()}</div></div><details><summary>${i===0?"选做 · 用方向导数解释下降方向" :i===1?"选做 · 能否直接算出第十步的位置？":i===2?"选做 · 为什么下降轨迹会来回摆动？":i===3?"选做 · 还有哪些停止准则？":i===4?"选做 · 怎样确定步长的取值范围？":"挑战 · 为什么会这样？（选做）"}</summary><div id="moreMath2">${moreMath(i,p)}</div></details>
  <details><summary>查看逐步数据与下载</summary><div id="data2">${data}</div></details>${i?programs(files):''}
  ${i===2?'<p class="geq"><strong>想一想</strong>　两条路线都越来越接近谷底。计算机怎样判断已经足够接近，可以停止计算了呢？</p>':''}
  </section>`
@@ -505,7 +589,35 @@ export function bind2(toast){
    if(stamp)stamp.textContent=d.saved?'实验二 · '+new Date(d.saved).toLocaleString():'实验二 · 尚未保存'
  }
  updateStamp()
+ const section=i
+ let frame=0,timer=0
+ const demo=section===3||section===4
+ const frameRows=()=>calc(section,d.params[section])
+ if(demo&&viewed2(section,d.params[section]))frame=frameRows().length-1
+ function pauseDemo(){
+  clearInterval(timer);timer=0
+  const b=q('[data-lab="movie"]')
+  if(b)b.textContent=frame&&frame<frameRows().length-1?'继续播放':'播放动画'
+ }
+ function paintDemo(n){
+  const rows=frameRows()
+  frame=Math.min(n,rows.length-1)
+  const [graph,text]=demo2(section,d.params[section],rows,frame)
+  q('#art2').innerHTML=graph
+  q('.read2').textContent=text
+  if(frame===rows.length-1||!timer)pauseDemo()
+ }
+ function playDemo(){
+  if(timer){pauseDemo();return}
+  if(frame>=frameRows().length-1)paintDemo(0)
+  q('[data-lab="movie"]').textContent='暂停'
+  timer=setInterval(()=>{
+   if(!root.isConnected||section!==i){clearInterval(timer);timer=0;return}
+   paintDemo(frame+1)
+  },section===3?430:670)
+ }
  const redraw=(slider=null)=>{
+   if(demo)pauseDemo()
    const p=d.params[i],[art,msg,data]=update(p)
    q('#basics2').innerHTML=basics(i,p)
    if(i===5){
@@ -528,6 +640,10 @@ export function bind2(toast){
     if(slider!==false)track(i,p)
     q('#progress2').innerHTML=progress(i)
     q('#noteActions2').innerHTML=noteActions()
+   }
+   if(demo){
+    q('.rule2').outerHTML=demoRule(i)
+    paintDemo(slider===false?0:frameRows().length-1)
    }
    save()
  }
@@ -565,6 +681,20 @@ export function bind2(toast){
   const id=ev.target.closest('[data-lab]')?.dataset.lab
   if(!id)return
   if(root.hasAttribute?.('data-submitted')&&['edit','grade','finish'].includes(id))return
+  if(demo&&['movie','frame','endFrame','rewind'].includes(id)){
+   if(!viewed2(i,d.params[i])&&!done(i)&&!root.hasAttribute?.('data-submitted')&&id!=='rewind'){
+    track(i,d.params[i]);save()
+    q('#progress2').innerHTML=progress(i);q('#noteActions2').innerHTML=noteActions()
+    q('.rule2').outerHTML=demoRule(i)
+   }
+   if(id==='movie')playDemo()
+   else{
+    pauseDemo()
+    const end=frameRows().length-1
+    paintDemo(id==='rewind'?0:id==='endFrame'?end:frame>=end?1:frame+1)
+   }
+   return
+  }
   if(id==='restart'){
    const dialog=q('#restart2')
    dialog.showModal()
@@ -646,6 +776,7 @@ export function bind2(toast){
   if(id.includes('=')){
    const [k,v]=id.split('=')
    d.params[i][k]=+v;redraw()
+   if(demo&&!window.matchMedia('(prefers-reduced-motion: reduce)').matches)playDemo()
    q('[data-lab="'+id+'"]')?.focus({preventScroll:true})
   }
   if(id==='reset'){d.params[i]=initial(i);redraw(false)}
