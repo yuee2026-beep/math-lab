@@ -12,7 +12,7 @@ export async function prepare(){
     catch(e){notice=e.message}
   }
   const scope=student?'course:'+config.environment+':'+student.id+':':''
-  const api={student,config,notice,readers:{},scope,route(){},attach,reset,compute,confirmStep(n){if(active===n)event("save")},lockOptics}
+  const api={student,config,notice,fromPortal:Boolean(callback.ticket),readers:{},scope,route(){},attach,reset,compute,confirmStep(n){if(active===n)event("save")},lockOptics}
   globalThis.courseAPI=api
   const storage=window.localStorage
   api.store={
@@ -38,10 +38,22 @@ export async function prepare(){
   }
   function save(n,r){api.store.setItem('attempt:'+n,JSON.stringify(r))}
   function message(v){if(status)status.textContent=v}
+  let phase, workButton, counter, lastCount=0;
+  function beginWork(){
+    if(!active || !phase || !/^lab[2-5]-[1-7]$/.test(phase) || !student || record?.receipt)return;
+    phase+='-work';
+    if(workButton){workButton.textContent='实践计时中';workButton.disabled=true}
+    event('start');
+  }
   function event(kind){
     if(!active||!record||record.receipt||!student)return queue
-    const step=stepName(active,api.readers[active](false).i),id=record.id
+    const step=phase,id=record.id
     queue=queue.catch(()=>{}).then(()=>sendActivity(config,id,kind,step))
+    queue.then(result=>{
+      if(record?.id===id && Number.isInteger(result.progress))lastCount=result.progress;
+      if(counter && record?.id===id && Number.isInteger(result.progress))
+        counter.textContent='已计时 '+result.progress+' 步 · 提交至少需要 10 步';
+    },()=>{});
     queue.catch(e=>{if(record?.id===id)message('过程记录未同步 · '+e.message)})
     return queue
   }
@@ -51,8 +63,15 @@ export async function prepare(){
     if(n)window.addEventListener('hashchange',route)
     window.addEventListener('pageshow',e=>{if(e.persisted)location.reload()})
     document.addEventListener('visibilitychange',()=>event(document.hidden?'stop':'start'))
-    window.addEventListener('pagehide',()=>event('stop'))
-    setInterval(()=>{if(!document.hidden)event('heartbeat')},60000)
+    function recordInteraction(e){
+      if(document.hidden || !active || !e.target.closest || e.target.closest('.course-link,nav,header,a'))return;
+      const root=document.querySelector(({2:'#lab2',3:'#main',4:'#lab4',5:'#lab5'})[active]);
+      if(!root?.contains(e.target))return;
+      if(e.type==='input'||e.type==='change'||e.target.closest('button,canvas'))beginWork();
+    }
+    for(const type of ['click','input','change'])document.addEventListener(type,recordInteraction,true);
+    window.addEventListener('pagehide',()=>{if(!document.hidden)event('stop')})
+    setInterval(()=>{if(!document.hidden)event('heartbeat')},90000)
     document.addEventListener('click',e=>{
       const b=e.target.closest('button')
       if(active!==5&&b&&/确认完成|记录本节|检查并确认|更新本节/.test(b.textContent))event('save')
@@ -67,9 +86,11 @@ export async function prepare(){
     const key=n+':'+index
     if(last===key&&host?.isConnected)return
     if(active&&active!==n)event('stop')
-    host?.remove();active=null;status=null
+    const changed=last!==key;
+    host?.remove();active=null;status=null;counter=null;workButton=null
     if(!reader||!el){last=null;return}
     active=n
+    if(changed)phase=stepName(n,index)
     const summary=index===courses[n].length-1+(n===2?1:0)
     host=document.createElement('section')
     host.className='course-link'
@@ -81,7 +102,19 @@ export async function prepare(){
     if(!student){message(notice||'练习仅保存在本机。请先从实验总览登录，再开始需要提交的实验。');return}
     record=JSON.parse(api.store.getItem('attempt:'+n)||'null')||{id:crypto.randomUUID()}
     save(n,record)
-    if(last!==key&&!document.hidden)event('start')
+    if(!record.receipt){
+      counter=document.createElement('span');counter.textContent='请完成至少 10 个有用时的学习步骤';
+      host.append(counter);
+      if(index<courses[n].length-1){
+        workButton=document.createElement('button');workButton.type='button';
+        workButton.textContent=phase.endsWith('-work')?'实践计时中':'开始实践';
+        workButton.disabled=phase.endsWith('-work');
+        workButton.onclick=beginWork;
+        host.append('　',workButton);
+      }
+      if(changed&&!document.hidden)event('start')
+      else if(!changed)counter.textContent='已计时 '+lastCount+' 步 · 提交至少需要 10 步'
+    }
     last=key
     if(n===2||n===3||n===4||n===5)el.toggleAttribute?.('data-submitted',!!record.receipt)
     if(record.receipt){
@@ -101,7 +134,7 @@ export async function prepare(){
       }}
       host.append(again);return
     }
-    if(!summary){message('正在记录学习过程。完成后请到实验报告页提交给教师。');return}
+    if(!summary){message('阅读与实践分别计时。读完本节后点击“开始实践”或直接操作实验。完成后请到报告页提交。');return}
     const form=document.createElement('form')
     for(const type of ['change','click','input'])form.addEventListener(type,e=>e.stopPropagation())
     form.innerHTML='<label>AI 使用次数 <input name="calls" type="number" min="0" max="1000000" required></label> <label>模型 <input name="model" maxlength="100"></label> <label>版本 <input name="version" maxlength="100" placeholder="不详可填未知"></label> <select name="deployment" aria-label="部署方式"><option>公有云服务</option><option>私有化部署</option><option>混合服务</option><option>本地运行</option></select> <label>使用场景 <input name="scenario" maxlength="200"></label><label><input type="checkbox" required> 我已核对报告及 AI 使用声明</label> <button>提交报告给教师</button>'
@@ -127,7 +160,7 @@ export async function prepare(){
         if(state.issue){box.textContent=state.issue;return}
         if(!state.ready){box.textContent='请先完成并确认各必做环节，再提交报告。';return}
         const packet=snapshot(n,state,r.id,crypto.randomUUID(),ai)
-        if((n===2||n===3) && new TextEncoder().encode(JSON.stringify({snapshot:packet})).length>3000000){
+        if(new TextEncoder().encode(JSON.stringify({snapshot:packet})).length>3000000){
           box.textContent='报告、插图和程序合计超过 3 MB，请缩短后再提交。';return
         }
         const signature=JSON.stringify({...packet,snapshotId:''})
@@ -136,7 +169,8 @@ export async function prepare(){
         Object.assign(r,{hash,snapshotId:packet.snapshotId});save(n,r)
         box.textContent='正在核对学习记录和回执…'
         await queue.catch(()=>{})
-        await sendActivity(config,r.id,'heartbeat')
+        const progress=await sendActivity(config,r.id,'heartbeat')
+        if(progress.progress<10)throw Error('仅记录到 '+progress.progress+' 个有效步骤，请回到实验各节阅读并实际操作，至少完成 10 步。')
         const receipt=await submitSnapshot(config,packet)
         r.receipt=receipt.receiptId
         if(JSON.parse(api.store.getItem('attempt:'+n)||'null')?.id===r.id)save(n,r)

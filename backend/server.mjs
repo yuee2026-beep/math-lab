@@ -11,7 +11,7 @@ import { createService } from './service.mjs';
 import { createIlabClient, createMockIlab } from './ilab.mjs';
 import { ApiError } from './model.mjs';
 const root = fileURLToPath(new URL('../', import.meta.url));
-const mime = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.css': 'text/css; charset=utf-8', '.json': 'application/json; charset=utf-8', '.svg': 'image/svg+xml' };
+const mime = { '.pdf':'application/pdf', '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.css': 'text/css; charset=utf-8', '.json': 'application/json; charset=utf-8', '.svg': 'image/svg+xml' };
 export async function createApplication(config, overrides = {}) {
   if (!config.key) {
     if (config.mode !== 'mock') throw new Error('缺少令牌加密密钥。');
@@ -37,7 +37,7 @@ export async function createApplication(config, overrides = {}) {
     res.setHeader('Cache-Control', 'no-store');
     res.setHeader('X-Content-Type-Options', 'nosniff');
     res.setHeader('Referrer-Policy', 'no-referrer');
-    res.setHeader('Content-Security-Policy', "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; connect-src 'self' https:; form-action 'self' https://www.jdoodle.com; frame-ancestors 'none'; base-uri 'self'");
+    res.setHeader('Content-Security-Policy', "default-src 'self'; script-src 'self'; worker-src 'self' blob:; style-src 'self' 'unsafe-inline'; img-src 'self' data:; connect-src 'self' https:; form-action 'self' https://www.jdoodle.com; frame-ancestors 'none'; base-uri 'self'");
     try {
       const url = new URL(req.url, config.publicOrigin), path = url.pathname, origin = req.headers.origin;
       if (path.startsWith('/api/')) {

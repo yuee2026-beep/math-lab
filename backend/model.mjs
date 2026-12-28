@@ -1,13 +1,9 @@
 import { STAGE_IDS, STAGES, LEARNING_STEPS } from '../src/content.js';
-export class ApiError extends Error { constructor(status, message) { super(message); this.status = status; } }
-const fail = message => { throw new ApiError(400, message); };
-export function text(value, label, max, empty = false) {
-  if (typeof value !== 'string' || value.length > max || (!empty && !value.trim()) || value.includes('\0')) fail(`${label}格式不正确。`);
-  return value;
-}
-export function identifier(value) { if (typeof value !== 'string' || !/^[A-Za-z0-9_-]{1,100}$/.test(value)) fail('记录标识格式不正确。'); return value; }
-export function integer(value, label, min = 0, max = 100) { if (!Number.isSafeInteger(value) || value < min || value > max) fail(`${label}超出允许范围。`); return value; }
-export const STEP_TITLES = Object.fromEntries(LEARNING_STEPS);
+import {ApiError,text,identifier,integer} from './validation.mjs';
+import {courseSteps,courseSubmission,experimentFor} from './course-model.mjs';
+export {ApiError,text,identifier,integer};
+const fail=message=>{throw new ApiError(400,message)};
+export const STEP_TITLES = Object.fromEntries([...LEARNING_STEPS,...courseSteps]);
 export function validateAi(input) {
   if (!input || input.confirmed !== true) fail('请确认本次实验的 AI 使用声明。');
   const count = integer(input.ai_call_count, 'AI 使用次数', 0, 1000000);
@@ -26,21 +22,23 @@ export function validateAi(input) {
   return data;
 }
 export function validateSnapshot(input, user, attempt, steps, now) {
-  if (!input || input.schemaVersion !== 1 || input.experimentId !== 1) fail('实验快照格式无效。');
+  if (!input || input.schemaVersion !== 1 || ![1,2,3,4,5].includes(input.experimentId)) fail('实验快照格式无效。');
   identifier(input.attemptId); identifier(input.snapshotId);
-  if (!Array.isArray(input.answers) || input.answers.length !== 4 || new Set(input.answers.map(a => a.taskId)).size !== 4) fail('须提交四个不同任务的最终代码。');
-  const answers = STAGE_IDS.map(id => {
-    const a = input.answers.find(answer => answer.taskId === id);
+  if (steps.some(s=>!Object.hasOwn(STEP_TITLES,s.step_id)||experimentFor(s.step_id)!==input.experimentId)) fail('学习记录与实验编号不符，请新建记录。');
+  const n=input.experimentId;
+  if(n===1 && (!Array.isArray(input.answers) || input.answers.length !== 4 || new Set(input.answers.map(a => a?.taskId)).size !== 4)) fail('须提交四个不同任务的最终代码。');
+  const work = n!==1 ? courseSubmission(input,steps) : {title:"人口预测：微分方程模型",answers: STAGE_IDS.map(id => {
+    const a = input.answers.find(answer => answer?.taskId === id);
     if (!a) fail('编程任务不完整。');
     const code = text(a.code, '代码', 200000);
     if (code.trim() === STAGES[id].template.trim()) fail('请完成代码后提交。');
     return { taskId: id, title: STAGES[id].title, code, observation: text(a.observation || '', '观察', 10000, true) };
-  });
+  })};
   if (!attempt || steps.filter(s => s.elapsed_ms > 0).length < 10) fail('正式提交至少需要十个已记录用时的真实学习步骤，请完成导览中的理解、编程和汇总环节。');
   return {
-    schemaVersion: 1, experimentId: 1, attemptId: input.attemptId, snapshotId: input.snapshotId,
-    title: '人口预测：微分方程模型', student: { id: user.id, username: user.username, displayName: user.display_name },
-    answers, startTime: attempt.started_at, endTime: now,
+    schemaVersion: 1, experimentId: n, attemptId: input.attemptId, snapshotId: input.snapshotId,
+    ...work, student: { id: user.id, username: user.username, displayName: user.display_name },
+    startTime: attempt.started_at, endTime: now,
     learningSteps: steps.filter(s => s.elapsed_ms > 0).map(s => ({ id: s.step_id, title: STEP_TITLES[s.step_id], startTime: s.started_at, endTime: s.ended_at, timeUsed: Math.max(1, Math.ceil(s.elapsed_ms / 1000)), visits: s.visits })),
     aiUsage: validateAi(input.aiUsage), aiProvenance: 'student-declared'
   };
@@ -66,12 +64,12 @@ export function toIlabPayload(config, submission, grade) {
     timeUsed: Math.max(1, Math.ceil((snapshot.endTime - snapshot.startTime) / 1000)),
     steps: snapshot.learningSteps.map((step, i) => {
       const marked = grade.steps.find(s => s.id === step.id);
-      return { seq: i + 1, title: step.title, startTime: step.startTime, endTime: step.endTime, timeUsed: Math.max(1, Math.floor((step.endTime - step.startTime) / 1000)), expectTime: step.id.endsWith('-code') ? 600 : 120, maxScore: 100, score: marked.score, repeatCount: step.visits, evaluation: marked.evaluation, scoringModel: marked.scoringModel, remarks: `服务器记录起止时间跨度；有效活动用时 ${step.timeUsed} 秒。`, ext_data: { activeTimeUsed: step.timeUsed } };
+      return { seq: i + 1, title: step.title, startTime: step.startTime, endTime: step.endTime, timeUsed: Math.max(1, Math.floor((step.endTime - step.startTime) / 1000)), expectTime: /-(code|work)$/.test(step.id) ? 600 : 120, maxScore: 100, score: marked.score, repeatCount: step.visits, evaluation: marked.evaluation, scoringModel: marked.scoringModel, remarks: `服务器记录起止时间跨度；有效活动用时 ${step.timeUsed} 秒。`, ext_data: { activeTimeUsed: step.timeUsed } };
     }),
     ai_data: snapshot.aiUsage
   };
 }
 export function reportText(submission, grade) {
   const s = submission.snapshot;
-  return `实验报告：${s.title}\n学生：${s.student.displayName}（${s.student.username}）\n记录：${submission.id}\n成绩：${grade.score}/100\n教师反馈：${grade.feedback}\nAI 使用声明（学生自报）：${JSON.stringify(s.aiUsage, null, 2)}\n\n` + s.answers.map(a => `${a.taskId.toUpperCase()} ${a.title}\n观察：${a.observation}\nMATLAB 源码：\n${a.code}`).join('\n\n') + '\n\n学习过程：\n' + s.learningSteps.map(step => `${step.title}，用时 ${step.timeUsed} 秒，访问 ${step.visits} 次`).join('\n');
+  return `实验报告：${s.title}\n学生：${s.student.displayName}（${s.student.username}）\n记录：${submission.id}\n成绩：${grade.score}/100\n教师反馈：${grade.feedback}\nAI 使用声明（学生自报）：${JSON.stringify(s.aiUsage, null, 2)}\n\n` + (s.report ? '学生报告：\n'+s.report+'\n\n' : '') + s.answers.map(a => `${a.taskId.toUpperCase()} ${a.title}\n观察：${a.observation}${a.code ? '\nMATLAB 源码：\n'+a.code : ''}`).join('\n\n') + (s.results?'\n\n计算结果：\n'+JSON.stringify(s.results):'') + (s.figures?.length?'\n插图 '+s.figures.length+' 张，见教师工作台图文报告。':'') + '\n\n学习过程：\n' + s.learningSteps.map(step => `${step.title}，用时 ${step.timeUsed} 秒，访问 ${step.visits} 次`).join('\n');
 }

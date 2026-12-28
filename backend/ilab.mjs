@@ -55,8 +55,8 @@ export function createIlabClient(config, fetchImpl = fetch) {
       if (!data.id || !['string', 'number'].includes(typeof data.id)) throw new IlabError('iLAB 结果接口未返回有效回执。', 'unknown');
       return String(data.id);
     },
-    async attach(token, originId, report) {
-      const data = await request('/open/api/v2/attachment_upload', { access_token: token, appid: config.appid, originId, filename: `${originId}.txt`, title: '人口预测实验报告与教师评阅', remarks: '包含最终源码、观察与教师评阅' }, { method: 'POST', headers: { 'Content-Type': 'text/plain; charset=utf-8' }, body: report });
+    async attach(token, originId, report, title='人口预测') {
+      const data = await request('/open/api/v2/attachment_upload', { access_token: token, appid: config.appid, originId, filename: `${originId}.txt`, title: title+'实验报告与教师评阅', remarks: '包含最终源码、观察与教师评阅' }, { method: 'POST', headers: { 'Content-Type': 'text/plain; charset=utf-8' }, body: report });
       if (!data.id || !['string', 'number'].includes(typeof data.id)) throw new IlabError('iLAB 报告接口未返回有效回执。', 'unknown');
       return String(data.id);
     }

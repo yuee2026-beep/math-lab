@@ -457,7 +457,7 @@ async function initialise() {
   if (cleanUrl !== location.pathname + location.search + location.hash) history.replaceState(null,'',cleanUrl);
   let notice;
   if(globalThis.courseAPI){
-    config=globalThis.courseAPI.config; identity=globalThis.courseAPI.student; notice=globalThis.courseAPI.notice;
+    config=globalThis.courseAPI.config; identity=globalThis.courseAPI.student; notice=globalThis.courseAPI.notice; if(!identity && globalThis.courseAPI.fromPortal)loginFailure=notice;
     if(identity) storageKey='student:'+identity.id+':experiment-1';
   }else{
   try { config = document.body?.dataset?.offline ? { ...DEFAULT_CONFIG, onlineRunner: {enabled:false} } : await loadConfig(); } catch(error) { config = DEFAULT_CONFIG; notice = error.message; }
@@ -475,7 +475,7 @@ async function initialise() {
   catch(error) { storageState = 'unavailable'; notice = error.message; }
   draft.scope = identity ? `student:${identity.id}` : 'guest';
   if(integrationReady(config)) {
-    try {visits=trackVisits(body=>sendVisit(config,body),Boolean(ticket));} catch {}
+    try {visits=trackVisits(body=>sendVisit(config,body),Boolean(ticket || globalThis.courseAPI?.fromPortal));} catch {}
   }
   navigate(); globalThis.courseAPI?.attach(config,identity); visits?.flush(); if (notice) toast(notice);
 }
