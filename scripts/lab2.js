@@ -13,7 +13,7 @@ const lessons=[
  ['动手试一试','从 P = (2, 2) 出发，取 h = 0.3。分别点击「圆形谷」和「椭圆谷」，比较前两步，再点「走一步」观察后续轨迹。','在哪种地形里，橙点会越过横轴？','为什么一条路线是直线，另一条却在 x 轴两侧来回摆动？','',['paths']],
  ['什么时候可以停止下山？','上一环节，两条路线都在靠近谷底。计算机怎样判断已经足够接近了？试着比较每一步前后的高度，看它还在明显下降吗？','为什么记录的点比走过的步数多一个？','依次选择三种容差，比较橙点到达虚线下方的步数。为什么要求越严格，计算的步数就越多？','还可以看位置的变化量，判断这一步走了多远。也可以看梯度的长度，判断脚下的坡有多陡。步长很小时，即使坡很陡，一步也可能很短。实际计算中常结合几种条件判断。',['Gmethod','demo_gradient']],
  ['步子迈得越大，下山就越快吗？','前面用的步长系数是 0.3。把它调大，能更快到达谷底吗？回到第二环节的抛物线，只改变步长系数，观察十步内位置和高度怎样变化。','函数值保持不变是否足以判定收敛至极小值点？','先比较 h = 0.5 和 1，再试 0.1、0.8 和 1.2。橙点每次跳到下一步的位置。两条曲线共用步数轴，纵轴各自缩放。','对本例 f(x) = x²，每一步到谷底的距离都是上一步的 |1 − 2h| 倍。要使距离缩小，需满足 |1 − 2h| < 1，即 −1 < 1 − 2h < 1，解得 0 < h < 1。换一个函数，能收敛的步长范围也可能改变。',['compare_steps','stop_test']],
- ['不同初值能否收敛到同一极小值点？','在左右两侧分别出发。再把山谷调成对称，比较两边的高度。','从双谷图中指定的左右两个起点出发，会到同一个谷底吗？','图上画的是 y = 0 时的山谷剖面，橙点标出当前的横向位置。实际高度由 x 和 y 一起决定。','双谷中，对 (x² − 1)² 用链式法则求导，得到 2(x² − 1) × 2x。加上倾斜项的导数 a，就是横向斜率。起点在不同侧，下降路线可能通向不同的局部极小点。比较两边的最终高度，才能判断哪个更低。',['gradientND','verifyND','wells']],
+ ['动手试一试','先选非对称双谷，分别从左、右两侧出发。再换成对称双谷，重复实验。每次播放到结束或点「看终点」，表格会记录这次结果。','从双谷图中指定的左右两个起点出发，会到同一个谷底吗？','俯视图中，空心点表示起点，橙点表示当前位置。比较终点时，既要看坐标，也要看高度。','对 x 求偏导时，把 y 当作常数。先对外层平方求导，再乘以内层 x² − 1 的导数，得到 2(x² − 1) × 2x。加上 ax 的导数 a，就得到 4x(x² − 1) + a。对 y 求偏导时，只有 y² 会变化，所以结果是 2y。',['gradientND','verifyND','wells']],
  ['怎样让直线更贴近这五个点？','点「训练一次」。看橙线如何转动和平移，留意预测误差。','为什么训练很多次后，误差仍不为零？','把预测误差想成山谷的高度。每次调整直线的斜率和截距，让误差更小。这就是一次训练。','先手算三个点 (0,1)、(1,3)、(2,5)。从零开始，残差为 −1、−3、−5。均方误差的梯度为 (−26/3,−6)，学习率 0.1，首步得到 (13/15,3/5)。图中换成五个点，横坐标为 −2 到 2，纵坐标依次为 −3、−1、1、2、6。以 0.2 为学习率，沿均方误差的负梯度更新。最小二乘解为 (2.1,1)，最低均方误差为 0.38。神经网络也通过降低损失来调整参数。',['regression']]
 ]
 const initial=j=>({angle:180,h:.3,n:[1,0,2,1000,10,20,0][j],a:1,eps:1e-6,mode:j===5?3:0,tilt:.2,side:1,height:0})
@@ -44,10 +44,10 @@ const fmt=x=>Number(x.toPrecision(5)).toString()
 const btn=(id,t,active=false)=>`<button type="button" class="btn btn-${active?'primary':'secondary'}" data-lab="${id}">${t}</button>`
 export const backup2=()=>dl('实验二-草稿.json',JSON.stringify(d,null,2),'application/json')
 export const record2=()=>d.saved?`<article class="panel gpanel"><div class="section-kicker">实验二 · 梯度下降法</div><p>已完成 ${count()} / 6 个环节${current()?" · 报告已保存到本机":""}</p><a class="btn btn-primary" href="${url(d.last)}">继续学习</a></article>`:''
-export function calc(j,p){
+export function calc(j,p,startX){
  const {angle,a,h,n,mode,tilt,side}=p,rows=[]
  let x=j===1||j===4?3:2,y=2,z=0
- if(j===5){[x,y]=mode===3?[side*.35,1.3]:[+(mode===2),0]}
+ if(j===5){[x,y]=mode===3?[startX??side*.35,1.3]:[+(mode===2),0]}
  if(j===6)x=y=0
  for(let k=0;k<=n;k++){
   if(!j){
@@ -159,6 +159,97 @@ function demoRule(j){
  <p><strong>回看上一环节。</strong>相邻两步的高度变化为 0，满足停止条件，可每次还离谷底 3 个单位。只看高度变化，可能把振荡误判为收敛。</p>
  <h3>训练神经网络时，步子也有大小</h3><p>在神经网络训练中，步长系数通常叫作学习率。学习率太小，训练可能很慢。学习率太大，损失可能反复波动，甚至越来越大。</p></section>`
 }
+const wellZ=(x,a)=>(x*x-1)**2+a*x
+const wellSeq=(n,fn)=>Array.from({length:n},(_,k)=>fn(k)).join('')
+const wellNum=x=>Math.abs(x)<1e-7?'0':String(+x.toFixed(4)).replace('-','−')
+function wellSurface(a){
+ const pt=(x,y)=>[(170+84*x+22*y).toFixed(1),(150+21*y-32*(wellZ(x,a)+y*y)).toFixed(1)].join(',')
+ const cut=(y,rev=false)=>wellSeq(65,k=>pt((rev?32-k:k-32)*1.53/32,y)+' ')
+ const layers=wellSeq(16,k=>{
+  const y=(8-k)*.15
+  return '<polygon points="'+cut(y)+cut(y-.15,true)+'" fill="hsl(163 33% '+(76+k*.95)+'%)" stroke="#5a9587" stroke-width=".7"/>'
+ })
+ const name=a?'非对称双谷':'对称双谷'
+ return `<figure style="margin:0;background:#f3f8f5;text-align:center;border-radius:14px;padding:14px 8px">
+ <figcaption><strong>${name}</strong>　a = ${a}</figcaption>
+ <svg viewBox="0 0 340 185" role="img" aria-label="${name}三维图，橙色截线经过两个谷底" style="width:100%;display:block">${layers}
+ <g fill="none" stroke="#488b7b" stroke-width=".7">${wellSeq(17,k=>'<polyline points="'+wellSeq(17,j=>pt((k-8)*1.53/8,(j-8)*.15)+' ')+'"/>')}</g>
+ <polyline points="${cut(0)}" fill="none" stroke="#be501c" stroke-width="2.7"/>
+ ${[-1,1].map(side=>{const x=calc(5,{mode:3,side,tilt:a,n:200}).at(-1)[1];const [cx,cy]=pt(x,0).split(',');return `<circle cx="${cx}" cy="${cy}" r="4" fill="#a84014" stroke="white"/>`}).join('')}</svg>
+ ${a?'左侧更低，右侧较高。':'左右两个谷底一样高。'}</figure>`
+}
+function wellsIntro(){
+ return `<section class="panel gpanel"><h2>从不同的位置出发，都能到达最低点吗？</h2>
+ <p>前面几个山谷都只有一个谷底。现在想象你在浓雾里下山，只能看清脚下的坡度。如果山脊另一边还有一个更深的谷底，你能找到它吗？</p>
+ <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,270px),1fr));gap:16px">${wellSurface(0)}${wellSurface(.2)}</div>
+ <p>看橙色截线。我们用同一个函数描述这两种地形，只改变控制倾斜程度的参数 a。</p>
+ <div class="geq">f(x, y) = (x² − 1)² + y² + ax</div>
+ <p>a = 0 时，两个谷底等高。取 a = 0.2，左侧的高度降低，右侧的高度升高。</p></section>`
+}
+function wellTable(){
+ const seen=done(5)?d.confirmed[5].seen:d.tasks[5].seen
+ return `<div class="scroll2"><table><thead><tr><th>山谷</th><th>起点</th><th>最终位置（约）</th><th>最终高度（约）</th></tr></thead><tbody>${[2,3,0,1].map(m=>{
+ const p=tasks[5][m][1],r=seen[m]?calc(5,seen[m]).at(-1):null
+ return `<tr><td>${p.tilt?'非对称':'对称'}</td><td>(${p.side<0?'−':''}0.35, 1.3)</td><td>${r?'('+wellNum(r[1])+', '+wellNum(r[2])+')':'待观察'}</td><td>${r?wellNum(r[3]):'—'}</td></tr>`
+ }).join('')}</tbody></table></div>`
+}
+function wellSection(){
+ const X=x=>260+145*x,Y=z=>142-72*z
+ return `<svg viewBox="0 0 520 240" style="width:100%;max-width:640px;display:block;margin:12px auto;background:#f4f8f5;border-radius:14px" role="img" aria-label="非对称双谷在 y 等于零时的剖面。左侧谷底是全局最低点，右侧谷底是局部最低点">
+ <g fill="#255647" font-size="15"><text x="16" y="23">非对称双谷的剖面　y = 0，a = 0.2</text>
+ <path d="M22 142H490" stroke="#92aca2" stroke-dasharray="4 4"/><text x="492" y="147">x</text>
+ <polyline fill="none" stroke="#236857" stroke-width="3" points="${wellSeq(201,k=>{const x=(k-100)*.0146;return X(x).toFixed(2)+','+Y(wellZ(x,.2)).toFixed(2)+' '})}"/>
+ ${[-1,1].map(side=>{const [,x,,z]=calc(5,{mode:3,tilt:.2,n:200,side}).at(-1)
+ return `<g text-anchor="middle"><path d="M${X(x)} ${Y(z)}V180" stroke="#be501c" stroke-dasharray="3 3"/><circle cx="${X(x)}" cy="${Y(z)}" r="5" fill="#be501c"/><text x="${X(x)}" y="199" font-weight="bold">${side<0?'全局最低点':'局部最低点'}</text><text x="${X(x)}" y="221">高度 ≈ ${wellNum(z)}</text></g>`}).join('')}</g></svg>`
+}
+function wellLesson(){
+ return `<section class="panel gpanel"><h3>比较四次下山的结果</h3><div id="wellResults">${wellTable()}</div>
+ <h3>必做 · 局部最低点和全局最低点有什么区别？</h3>
+ <p>沿着两个谷底切开非对称双谷。从右侧谷底出发，往附近任何方向走都要上坡。但越过中间的山脊，左侧还有一个更低的谷底。</p>${wellSection()}
+ <p><strong>局部最小值</strong>是附近一小片区域内的最低高度。<strong>全局最小值</strong>是整座山谷的最低高度。对称双谷的两个谷底都达到全局最小值，尽管它们的位置不同。</p>
+ <div class="geq"><strong>梯度下降法即使已经收敛，也不一定找到了全局最优解。</strong></div>
+ <h3>必做 · 怎样算出下一步？</h3>
+ <p>和第三环节一样，在同一个位置计算两个方向的斜率，再同时更新坐标。这里的梯度是</p>
+ <div class="geq">∇f(x, y) = (4x(x² − 1) + a, 2y)</div>
+ <p>取 h = 0.1，把两个分量分别代入梯度下降公式。</p>
+ <div class="geq">xₖ₊₁ = xₖ − 0.1[4xₖ(xₖ² − 1) + a]<br>yₖ₊₁ = yₖ − 0.1 × 2yₖ</div>
+ <p>例如 a = 0.2 时，从右侧 (0.35, 1.3) 出发，第一步走到 (0.45285, 1.04)。点击「看第一步」核对结果。</p>
+ <h3>选做 · 多试几个起点，会发生什么？</h3>
+ <p>在非对称双谷中，让六个点同时出发，特别留意中间两个起点。它们的横坐标只有 0.02 和 0.08，最终会走向同一边吗？</p>
+ <div id="multiWell" style="max-width:560px;margin:auto">${multiView(0)}</div>
+ <div class="gbar">${btn('multiRun','多起点实验',true)}${btn('multiEnd','比较终点')}${btn('multiReset','回到六个起点')}</div>
+ <p>多初值优化会比较各次计算的最终函数值，选出其中最小的一个。多试几个起点能增加找到更优解的机会，但不能保证找到全局最优解。</p>
+ <h3>为什么训练同一个神经网络，结果可能不同？</h3><p>训练时，模型的初始参数就像下山的起点。即使网络结构和数据相同，不同的初始参数也可能带来不同的优化路线。下一节，我们把山谷的高度换成预测误差，试着训练一个简单的线性模型。</p></section>`
+}
+function wellMap(a,paths,k){
+ const X=x=>240+133*x,Y=y=>245-133*y
+ const lines=[-.1,.08,.28,.48,.75,1,1.25,1.65,2.15,2.7,3.3].map(level=>{
+  let path='',pen=false
+  for(let j=0;j<=180;j++){
+   const x=(j-90)*.018,r=level-wellZ(x,a)
+   if(r<0){pen=false;continue}
+   path+=(pen?'L':'M')+X(x).toFixed(1)+' '+Y(Math.sqrt(r)).toFixed(1);pen=true
+  }
+  return '<path d="'+path+'"/>'
+ }).join('')
+ return `<svg viewBox="0 0 480 302" style="width:100%;display:block;overflow:hidden;background:#f3f8f5;border-radius:14px" role="img" aria-label="${a?'非对称':'对称'}双谷的俯视图，${paths.length} 条下降轨迹，第 ${k} 步">
+ <g stroke="#a2c6b9" stroke-width="1" fill="none">${lines}<g transform="translate(0 490) scale(1 -1)">${lines}</g></g>
+ <path d="M18 245H455M240 16V282" stroke="#63877e" stroke-dasharray="4 4"/>
+ <g fill="#235847" font-size="14"><text x="458" y="250">x</text><text x="249" y="18">y</text><text x="14" y="21">俯视图 · 第 ${k} 步</text><text x="99" y="273">−1</text><text x="247" y="263">0</text><text x="369" y="273">1</text></g>
+ ${paths.map((rows,j)=>{
+ const color=paths.length===1?'#c04e18':['#267667','#6453a1','#b24a15','#1961a2','#b42b68','#835c0a'][j]
+ const r=rows[Math.min(k,rows.length-1)]
+ return `<polyline points="${rows.slice(0,k+1).map(t=>X(t[1]).toFixed(2)+','+Y(t[2]).toFixed(2)).join(' ')}" fill="none" stroke="${color}" stroke-width="2.6"/>
+ <circle cx="${X(rows[0][1])}" cy="${Y(rows[0][2])}" r="4" fill="white" stroke="${color}" stroke-width="2"/>
+ <circle cx="${X(r[1])}" cy="${Y(r[2])}" r="${paths.length===1?7:4.5}" fill="${color}" stroke="white" stroke-width="1.5"/>`
+ }).join('')}</svg>`
+}
+const wellStarts=[-1.35,-.35,.02,.08,.35,1.35]
+function multiView(k){
+ const paths=wellStarts.map(x=>calc(5,{mode:3,n:200,side:1,tilt:.2},x))
+ const end=Math.max(...paths.map(r=>r.length-1))
+ return wellMap(.2,paths,Math.min(end,k))+(k>=end?'<p><strong>比较终点</strong>　从 x = 0.02 出发到左谷，x = 0.08 到右谷。左谷高度约 −0.2024，右谷约 0.1974。</p>':'<p>六个起点的 y 都是 1.3。空心点表示起点，实心点表示当前位置。</p>')
+}
 function controls(p){
  const group=(k,choices)=>`<div class="gbar">${choices.map(([v,t])=>btn(k+'='+v,t,p[k]===v)).join('')}</div>`
  const range=(k,label,max,step=1,min=0)=>`<label class="slide2">${label}<input type="range" data-param="${k}" min="${min}" max="${max}" step="${step}" value="${p[k]}"><output>${p[k]}${k==='angle'?'°':''}</output></label>`
@@ -169,11 +260,16 @@ function controls(p){
  case 2:return group('a',[[1,'圆形谷'],[2,'椭圆谷']])+steps(7)
  case 3:return group('eps',limits2.map(([v,name,tag])=>[v,name+' '+tag]))+demoButtons()
  case 4:return range('h','步长系数 h',1.2,.1,.1)+group('h',[.1,.5,.8,1,1.2].map(v=>[v,v]))+demoButtons()
- case 5:return (p.mode===3?group('side',[[-1,'左侧出发'],[1,'右侧出发']])+group('tilt',[[0,'对称'],[.2,'倾斜']]):'')+range('n','最多走',200)+group('n',[[1,'看第一步'],[200,'看终点']])+`<details><summary>进阶 · 切换算例</summary>${group('mode',[[0,'两个坐标'],[1,'三个坐标'],[2,'相互影响'],[3,'两个谷底']])}</details>`
+ case 5:return (p.mode===3?group('tilt',[[.2,'非对称双谷'],[0,'对称双谷']])+group('side',[[-1,'左侧出发'],[1,'右侧出发']])+btn('wellRun','播放下降动画',true):'')+range('n','最多走',200)+group('n',[[1,'看第一步'],[200,'看终点']])+`<details><summary>进阶 · 切换算例</summary>${group('mode',[[0,'两个坐标'],[1,'三个坐标'],[2,'相互影响'],[3,'两个谷底']])}</details>`
  case 6:return steps(40,'训练一次')
  }
 }
 function info(j,p,rows){
+ if(j===5&&p.mode===3){
+  const [k,x,y,z]=rows.at(-1)
+  if(k===1)return '第 1 步　位置 ('+fmt(x)+', '+fmt(y)+')　高度 ≈ '+wellNum(z)
+  return '第 '+k+' 步　位置 ≈ ('+wellNum(x)+', '+wellNum(y)+')　高度 ≈ '+wellNum(z)
+ }
  const r=rows.at(-1),[k,x,y]=r,f=r.at(-1)
  if(!j)return `高度 8 → ${f.toFixed(2)}　${Math.abs(f-8)<1e-9?'保持不变':(f<8?'下降 ':'上升 ')+Math.abs(f-8).toFixed(2)}`
  if(j===1)return `第 ${k} 步　位置 x = ${fmt(x)}　高度 = ${fmt(f)}`
@@ -190,7 +286,7 @@ function update(p){
  if(i===3)extra='距谷底 '+fmt(Math.hypot(x,y))+'，梯度大小 '+fmt(2*Math.hypot(x,y))+'。'
  if(i===4)extra='首次距零小于 0.001 的步数为 '+(calc(i,{...p,n:100}).find(r=>Math.abs(r[1])<.001)?.[0]??'100 步内未达到')+'。'
  if(i===6)extra='参数与最小二乘解的距离为 '+fmt(Math.hypot(x-2.1,y-1))+'。'
- const view=i===3||i===4?demo2(i,p,rows,viewed2(i,p)?rows.length-1:0):[plot(i,p,rows,lessons[i][0]),info(i,p,rows)]
+ const view=i===5&&p.mode===3?[wellMap(p.tilt,[rows],rows.length-1),info(i,p,rows)]:i===3||i===4?demo2(i,p,rows,viewed2(i,p)?rows.length-1:0):[plot(i,p,rows,lessons[i][0]),info(i,p,rows)]
  return [...view,`<p>${e(extra)}</p>${btn('csv','下载数据 CSV')}<div class="scroll2"><table><thead><tr>${cols(i,p).split(',').map(c=>'<th>'+c+'</th>').join('')}</tr></thead><tbody>${rows.map(r=>'<tr>'+r.map(v=>'<td>'+fmt(v)+'</td>').join('')+'</tr>').join('')}</tbody></table></div>`]
 }
 export function fieldIssue(k,value,j){
@@ -241,7 +337,7 @@ const tasks=[
  [['对称 · 左',{tilt:0,side:-1}],['对称 · 右',{tilt:0,side:1}],['倾斜 · 左',{tilt:.2,side:-1}],['倾斜 · 右',{tilt:.2,side:1}]],
  [['训练一次',{}]]
 ]
-const prompts=['分别点三个方向，比较高度。','从起点走到第 10 步，可以一键走完。','在两种地形中各看至少两步，点地形按钮记录。','依次点三种停止要求，比较记录点数。','分别试 0.5 和 1，比较位置和高度。','在双谷中点「看终点」，再分别切换对称、倾斜和左右起点。','点「训练一次」观察误差。']
+const prompts=['分别点三个方向，比较高度。','从起点走到第 10 步，可以一键走完。','在两种地形中各看至少两步，点地形按钮记录。','依次点三种停止要求，比较记录点数。','分别试 0.5 和 1，比较位置和高度。','比较两种地形的左右起点，共四组。','点「训练一次」观察误差。']
 function matches(j,k,p){
  return !!p && Object.entries(tasks[j][k][1]).every(([key,v])=>p[key]===v)
   && (j!==2||p.n>=2) && (j!==5||p.mode===3&&p.n===200) && (j!==6||p.n>0)
@@ -332,6 +428,7 @@ function basics(j,p){
   start='(2, 2)，初始高度为 8，h = 0.3'
   method='两个坐标每次都乘 0.4。比较相邻两步的高度变化，低于选定的容差就停止。'
  }else{
+  if(p.mode===3)return '<div class="model2"><b>必学</b><span>左侧起点 (−0.35, 1.3)　右侧起点 (0.35, 1.3)</span><span>步长系数 h = 0.1。每次沿负梯度方向更新两个坐标。</span><span>看终点时，梯度长度不超过 10⁻⁸ 或走满 200 步就停止。</span></div>'
   const [f,point,g]=[
    ['F = (x − 1)² + 2(y + 1)²','(0, 0)','(2(x − 1), 4(y + 1))'],
    ['G = (x − 1)² + 2(y + 1)² + 3(z − 2)²','(0, 0, 0)','(2(x − 1), 4(y + 1), 6(z − 2))'],
@@ -504,10 +601,10 @@ function body(){
  if(i===7)return summary()
  const [q,intro,,hint,,files]=lessons[i],p=d.params[i]
  const [art,msg,data]=update(p)
- return `${i===0?valleyIntro():i===1?sliceIntro():i===2?terrainIntro():""}<section class="panel gpanel explore2"><h2>${i===5&&p.mode!==3?'梯度下降法对不同目标函数是否适用？':q}</h2><p>${i===5&&p.mode!==3?'比较第一步和终点，看看每个坐标最后接近哪个数。':intro}</p><div id="basics2">${basics(i,p)}</div><div id="progress2" aria-live="polite">${progress(i)}</div><div class="scene2"><div><div id="art2">${art}</div>${i===0?'<p class="explain2" style="text-align:center">同一条等高线上的各点高度相同。</p>':''}</div><div><div id="controls2">${controls(p)}</div><div class="read2" aria-live="polite">${msg}</div><p class="explain2">${i===5&&p.mode!==3?'每条线代表一个坐标。试着找出各自靠近的数。':hint}</p><button class="text-button" data-lab="reset">↺　恢复初始设置</button></div></div></section>
- ${i===0?firstTask():i===1?scalarRule():i===2?terrainRule():i===3||i===4?demoRule(i):""}<section class="panel gpanel deeper2"><div class="note2"><div id="choices2">${choices(i)}</div>
+ return `${i===0?valleyIntro():i===1?sliceIntro():i===2?terrainIntro():i===5?wellsIntro():""}<section class="panel gpanel explore2"><h2>${i===5&&p.mode!==3?'梯度下降法对不同目标函数是否适用？':q}</h2><p>${i===5&&p.mode!==3?'比较第一步和终点，看看每个坐标最后接近哪个数。':intro}</p><div id="basics2">${basics(i,p)}</div><div id="progress2" aria-live="polite">${progress(i)}</div><div class="scene2"><div><div id="art2">${art}</div>${i===0?'<p class="explain2" style="text-align:center">同一条等高线上的各点高度相同。</p>':''}</div><div><div id="controls2">${controls(p)}</div><div class="read2" aria-live="polite">${msg}</div><p class="explain2">${i===5&&p.mode!==3?'每条线代表一个坐标。试着找出各自靠近的数。':hint}</p><button class="text-button" data-lab="reset">↺　恢复初始设置</button></div></div></section>
+ ${i===0?firstTask():i===1?scalarRule():i===2?terrainRule():i===3||i===4?demoRule(i):i===5?wellLesson():""}<section class="panel gpanel deeper2"><div class="note2"><div id="choices2">${choices(i)}</div>
  ${d.legacy?.[i]?'<details><summary>查看旧版回答（仅供参考）</summary><p>'+e(d.legacy[i])+'</p></details>':''}
- ${field('note','个人观察（选填）','记录实验现象（选填）。')}<div id="review2" role="status" aria-live="polite">${reviewSlot(i)}</div><div id="noteActions2">${noteActions()}</div></div><details><summary>${i===0?"选做 · 用方向导数解释下降方向" :i===1?"选做 · 能否直接算出第十步的位置？":i===2?"选做 · 为什么下降轨迹会来回摆动？":i===3?"选做 · 还有哪些停止准则？":i===4?"选做 · 怎样确定步长的取值范围？":"挑战 · 为什么会这样？（选做）"}</summary><div id="moreMath2">${moreMath(i,p)}</div></details>
+ ${field('note','个人观察（选填）','记录实验现象（选填）。')}<div id="review2" role="status" aria-live="polite">${reviewSlot(i)}</div><div id="noteActions2">${noteActions()}</div></div><details><summary>${i===0?"选做 · 用方向导数解释下降方向" :i===1?"选做 · 能否直接算出第十步的位置？":i===2?"选做 · 为什么下降轨迹会来回摆动？":i===3?"选做 · 还有哪些停止准则？":i===4?"选做 · 怎样确定步长的取值范围？":i===5?"选做 · 怎样求出这两个偏导数？":"挑战 · 为什么会这样？（选做）"}</summary><div id="moreMath2">${moreMath(i,p)}</div></details>
  <details><summary>查看逐步数据与下载</summary><div id="data2">${data}</div></details>${i?programs(files):''}
  ${i===2?'<p class="geq"><strong>想一想</strong>　两条路线都越来越接近谷底。计算机怎样判断已经足够接近，可以停止计算了呢？</p>':''}
  </section>`
@@ -589,6 +686,41 @@ export function bind2(toast){
    if(stamp)stamp.textContent=d.saved?'实验二 · '+new Date(d.saved).toLocaleString():'实验二 · 尚未保存'
  }
  updateStamp()
+ let wellClock=0,wellStep=0,wellMulti=false
+ const stopWell=()=>{
+  if(wellClock&&!wellMulti&&root.isConnected&&i===5){
+   const p=d.params[5],rows=calc(5,p)
+   if(p.mode===3){q('#art2').innerHTML=wellMap(p.tilt,[rows],rows.length-1);q('.read2').textContent=info(5,p,rows)}
+  }
+  clearInterval(wellClock);wellClock=0
+  const b=q('[data-lab="wellRun"]'),m=q('[data-lab="multiRun"]')
+  if(b)b.textContent='播放下降动画'
+  if(m)m.textContent='多起点实验'
+ }
+ function runWell(multi){
+  const repeat=wellClock&&multi===wellMulti
+  stopWell()
+  if(repeat)return
+  wellMulti=multi
+  const p={...d.params[5],n:200},rows=calc(5,p)
+  const end=multi?Math.max(...wellStarts.map(x=>calc(5,{...p,mode:3,tilt:.2},x).length-1)):rows.length-1
+  const button=q(multi?'[data-lab="multiRun"]':'[data-lab="wellRun"]')
+  button.textContent='停止动画'
+  wellStep=0
+  function tick(){
+   if(!root.isConnected||i!==5){clearInterval(wellClock);return}
+   if(multi)q('#multiWell').innerHTML=multiView(wellStep)
+   else{
+    q('#art2').innerHTML=wellMap(p.tilt,[rows],wellStep)
+    q('.read2').textContent=info(5,p,[rows[wellStep]])
+   }
+   if(wellStep===end){
+    stopWell()
+    if(!multi){d.params[5].n=200;redraw()}
+   }else wellStep=Math.min(end,wellStep+(wellStep<12?1:wellStep<25?3:10))
+  }
+  wellClock=setInterval(tick,300);tick()
+ }
  const section=i
  let frame=0,timer=0
  const demo=section===3||section===4
@@ -617,6 +749,7 @@ export function bind2(toast){
   },section===3?430:670)
  }
  const redraw=(slider=null)=>{
+   if(i===5)stopWell()
    if(demo)pauseDemo()
    const p=d.params[i],[art,msg,data]=update(p)
    q('#basics2').innerHTML=basics(i,p)
@@ -641,6 +774,7 @@ export function bind2(toast){
     q('#progress2').innerHTML=progress(i)
     q('#noteActions2').innerHTML=noteActions()
    }
+   if(i===5)q('#wellResults').innerHTML=wellTable()
    if(demo){
     q('.rule2').outerHTML=demoRule(i)
     paintDemo(slider===false?0:frameRows().length-1)
@@ -694,6 +828,11 @@ export function bind2(toast){
     paintDemo(id==='rewind'?0:id==='endFrame'?end:frame>=end?1:frame+1)
    }
    return
+  }
+  if(i===5){
+   if(id==='wellRun'||id==='multiRun'){runWell(id==='multiRun');return}
+   if(id==='multiEnd'||id==='multiReset'){stopWell();q('#multiWell').innerHTML=multiView(id==='multiEnd'?200:0);return}
+   if(id==='restart')stopWell()
   }
   if(id==='restart'){
    const dialog=q('#restart2')
