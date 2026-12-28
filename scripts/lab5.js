@@ -135,6 +135,19 @@ function score(){
  let [a,b,c]=d.w.map(v=>v/sum),r=d.base?.at(-1)
  return `<h3>J = a(1 − η最低) + b(1 − η平均) + c Δ最大</h3><p>最低值取遍所有工况和两种偏振。Δ最大取同一工况 TE、TM 效率绝对差的最大值。</p>归一化权重　${[a,b,c].map(fmt).join(' / ')}<br>${r?'初始结构 J（M = 9，50 片，与搜索精度不同） = '+(a*(1-Math.min(r[1],r[2]))+b*(1-r[3])+c*r[4]).toFixed(6):'先完成 RCWA 求解，即可查看初始损失。'}`
 }
+function aiStudy5(step){
+ const tips=[
+  "试着把三个层高写成总高度，让 AI 检查你推导的顶宽公式里角度和弧度有没有混用。改变一次底角，看看预测和截面图是否一致。",
+  "把相邻两档截断阶数的结果交给 AI，请它把能量守恒误差和正一级效率的变化分开列。哪一列能直接回答你关心的精度问题？",
+  "请 AI 构造两个候选方案，一个平均效率更高，另一个最低效率更高。把自己的权重代入目标函数，算一算你更倾向于哪个方案。",
+  "先让 AI 列出公平比较三种算法需要固定的条件。对照本轮的计算预算和初始设置，判断哪些结论只能用于这一次比较。",
+  "如果 AI 说“所有采样点都达标，所以整个区间都达标”，你能反驳吗？请它画一个采样点之间出现窄谷的例子，再找出你最想加密检查的区域。",
+  "把各项尺寸扰动引起的效率变化列给 AI，让它建议优先控制哪个加工误差。核对扰动幅度和单位，再判断排序是否合理。",
+  "把报告里最有把握的一句结论交给 AI 质疑。用收敛记录、独立验证或公差数据回应，并写清还没有验证的工况。"
+]
+ const notice=step===tips.length-1?'<div class="ai-use-notice" style="border-top:1px solid #cbded3;margin-top:10px;padding-top:10px"><strong>本次实验的 AI 使用声明</strong><br>善用 AI 辅助学习、分析问题和完成任务，是一项必备技能。请在使用 AI 的过程中保持独立思考，主动验证其给出的结果。<br>请如实记录使用的工具、用途和核验过程。未使用 AI 时，使用次数填 0。</div>':''
+ return `<div class="ai-study noprint" style="margin:14px 0 18px;padding:12px 16px;border-left:3px solid #659980;border-radius:0 10px 10px 0;background:#f0f6f2;color:#344e46;font-size:15px;line-height:1.8"><span>${tips[step]}</span>${notice}</div>`
+}
 function render(){
  i=Math.max(0,titles.findIndex((_,j)=>location.hash==='#'+(j+1)))
  const q=questions[i]
@@ -142,7 +155,7 @@ function render(){
  $('#lab5').innerHTML=`<div class="course-heading"><div><div class="course-title-row"><span class="experiment-pill">实验五</span><span class="course-category">光通信 · 光栅优化强化版</span></div><h1>人工智能辅助的光栅逆向设计与工程优化</h1><p>从实验四的三层光栅出发，构建目标函数，比较算法，再验证设计能否经受加工偏差。</p></div>
  <div class="course-progress"><div class="progress-text">实验进度<strong>${count()} / 6</strong></div><div class="progress-track"><span style="width:${count()*100/6}%"></span></div></div></div>
  <nav class="chapter-nav">${titles.map((t,j)=>`<a class="chapter ${i===j?'current':''} ${d.done[j]?'done':''}" href="#${j+1}">${j===6?'':`<span>${d.done[j]?'✓':'0'+(j+1)}</span>`}${t}</a>`).join('')}</nav>
- <section class="panel">${location.protocol==='file:'?'<div class="gn">当前为离线阅读模式。请双击同目录的「启动实验五.cmd」进入计算版。两种模式的记录分开保存。</div>':''}<h2>${heads[i]}</h2>
+ <section class="panel">${location.protocol==='file:'?'<div class="gn">当前为离线阅读模式。请双击同目录的「启动实验五.cmd」进入计算版。两种模式的记录分开保存。</div>':''}<h2>${heads[i]}</h2>${aiStudy5(i)}
  <div class="gn">网页版 · RCWA 预计算回放　支持三种算法和三档预算。可拖动滑块探索几何及评分，回放前请恢复默认尺寸和权重。自定义求解需使用本机计算版。<br>${btn('defaults','恢复默认尺寸和权重',true)}</div><div id="storageError" role="alert" class="bad">${storageError}</div><div id="status" role="status" class="${busy?'gn':'bad'}">${esc(msg)}</div>${body()}
  ${q?`<div class="quiz"><h3>随堂检查 · ${q[0]}</h3>${[0,1].map(j=>`<label><input type="radio" name="answer" value="${j}" ${d.ans[i]===j?'checked':''}>${q[j+1]}</label>`).join('')}${btn('check',d.done[i]?'已确认 · 再次检查':'检查并确认完成')}<p id="feedback" role="status">${d.done[i]?q[4]:''}</p></div>`:''}</section>
  <div class="stage-navigation">${i?`<a href="#${i}">← ${titles[i-1]}</a>`:'<span></span>'}<a class="next-step" href="#${i===6?1:i+2}">${titles[i+1]||'回到结构建模'} →</a></div>`

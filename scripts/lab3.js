@@ -257,11 +257,25 @@ function controls(){
  }
 }
 const filesMap=[[],[],['jacobi'],['jacobi'],['field'],['grid'],['series','curved']]
+function aiStudy3(step){
+ const tips=[
+  "先画出你预想的等势线。若不确定绝缘和接地有何区别，可以请 AI 分别解释侧壁上的约束，再切换边界，看中心电势怎样变化。",
+  "横向步长加倍后，四个邻点还应平分权重吗？让 AI 从二阶差分式推到权重这一步，再只改一个邻点的电势，核对中心值的变化。",
+  "把你列的三个方程给 AI 看，请它只检查边界项的符号。把算出的电势代回中间那个方程，左右两边相等吗？",
+  "手算一轮后若和动画不同，请 AI 帮你标出算式里每个数属于哪一轮。检查有没有提前用到刚算出的新值。",
+  "挑一个内部网格点，请 AI 用一句话解释电场公式中的负号。比较箭头两端的电势，判断这个解释能否说通。",
+  "把三组步长和最大误差列给 AI，请它说明如何用误差比估计收敛阶。自己用前两组预测第三组，再和实测值比较。",
+  "先让 AI 根据电极间距猜测哪里电场较强。拖动一个控制点，对照等势线的疏密和电场读数，看看这个猜测在哪些位置成立。",
+  "请 AI 读一遍你的误差分析，指出哪些句子混淆了迭代误差和网格误差。回到迭代记录和网格对照表，各找一条证据。"
+]
+ const notice=step===tips.length-1?'<div class="ai-use-notice" style="border-top:1px solid #cbded3;margin-top:10px;padding-top:10px"><strong>本次实验的 AI 使用声明</strong><br>善用 AI 辅助学习、分析问题和完成任务，是一项必备技能。请在使用 AI 的过程中保持独立思考，主动验证其给出的结果。<br>请如实记录使用的工具、用途和核验过程。未使用 AI 时，使用次数填 0。</div>':''
+ return `<div class="ai-study noprint" style="margin:14px 0 18px;padding:12px 16px;border-left:3px solid #659980;border-radius:0 10px 10px 0;background:#f0f6f2;color:#344e46;font-size:15px;line-height:1.8"><span>${tips[step]}</span>${notice}</div>`
+}
 function render(){
  clearTimeout(timer);playing=false;seq++;busy=false;f=null;pick=null;nav();$('err').textContent=''
  if(i===7)return report()
  const [q,s,h,n,ai]=lessons[i],t=task()
- $('main').innerHTML=`<div class="grid3"><section class="panel"><div class="kicker">实验三　/　0${i+1}　${titles[i]}</div><h2>${q}</h2><p class="sub">${s}</p><div class="plot"><canvas id="cv" aria-label="${q}"></canvas></div><figcaption id="cap"></figcaption><div id="plots"></div><div id="records"></div></section>
+ $('main').innerHTML=`<div class="grid3"><section class="panel"><div class="kicker">实验三　/　0${i+1}　${titles[i]}</div><h2>${q}</h2><p class="sub">${s}</p>${aiStudy3(i)}<div class="plot"><canvas id="cv" aria-label="${q}"></canvas></div><figcaption id="cap"></figcaption><div id="plots"></div><div id="records"></div></section>
  <aside class="panel"><h3>${['改变边界条件','调节邻点','方程组与手算值','控制迭代','观察方式','选择误差图','上电极形状'][i]}</h3><div id="controls">${controls()}</div><div id="stat" class="stat">正在计算…</div><div id="extra"></div><details><summary>原理与提示</summary><div class="formula">${guide[i]}</div><p>${h}</p></details></aside></div>
  <section class="panel lower"><div class="pair"><div><div class="kicker">随堂检验</div><h3>${quiz[i][0]}</h3><div id="answers">${buttons(quiz[i][1].map((x,j)=>['ans'+j,x]),'ans'+t.ans)}</div><div class="actions">${btn('grade','提交批阅')}${btn('done',t.done?'更新本节记录':'确认完成')}</div><div class="feedback" id="feedback" role="status">${t.done?'已完成，报告中已保存本节记录。':t.pass?'回答正确，请确认完成。':''}</div></div>
  <div><label for="note">实验记录 · ${n}</label><textarea id="note" data-text="note" placeholder="写下推导、观察与解释，自动汇入实验报告。">${esc(t.note)}</textarea></div></div>
@@ -388,7 +402,7 @@ function capture(separateFrames=false){
  return c
 }
 function report(){
- $('main').innerHTML='<article class="panel"><div class="bar"><h2>我的实验报告</h2><div class="actions noprint">'+btn('export','导出网页报告')+btn('print','打印 / 存为 PDF')+'</div></div><p class="noprint">已确认的数值与图像按确认时的状态保存。调整参数后请点「更新本节记录」。草稿可随时导出。'+(globalThis.courseAPI?.student?'填写结论后，通过页面上方的教学平台提交图文报告。':'本地练习仅保存在当前浏览器。')+'</p><div class="pair noprint"><label>姓名 / 学号（选填）<input data-meta="name" value="'+esc(d.name)+'"></label><label>结论 · 回答最初的预测<textarea data-meta="summary">'+esc(d.summary)+'</textarea></label></div><div id="body" class="report"></div></article>'
+ $('main').innerHTML='<article class="panel"><div class="bar"><h2>我的实验报告</h2><div class="actions noprint">'+btn('export','导出网页报告')+btn('print','打印 / 存为 PDF')+'</div></div>'+aiStudy3(i)+'<p class="noprint">已确认的数值与图像按确认时的状态保存。调整参数后请点「更新本节记录」。草稿可随时导出。'+(globalThis.courseAPI?.student?'填写结论后，通过页面上方的教学平台提交图文报告。':'本地练习仅保存在当前浏览器。')+'</p><div class="pair noprint"><label>姓名 / 学号（选填）<input data-meta="name" value="'+esc(d.name)+'"></label><label>结论 · 回答最初的预测<textarea data-meta="summary">'+esc(d.summary)+'</textarea></label></div><div id="body" class="report"></div></article>'
  updateReport()
 }
 function updateReport(){

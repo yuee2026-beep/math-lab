@@ -406,7 +406,7 @@ function finalActions(){
  <div class="actions2">${btn('preview','查看实验报告')}<button type="button" data-lab="submit" class="btn btn-primary" ${!ready||submitted?'disabled':''}>${submitted?'本机已保存':'保存报告到本机'}</button>${btn('report',submitted?'下载实验报告':'下载草稿')}${!submitted&&d.final?btn('previous','下载上次保存版'):''}</div>`
 }
 function summary(){
- return `<section class="panel gpanel"><h2>我的实验报告</h2><p>六个必做环节确认完成后，可在本机保存或下载报告。${globalThis.courseAPI?.student ? '正式提交请在上方核对 AI 使用声明，再点「提交报告给教师」。个人观察和选做程序会随报告提交。' : '当前为本地练习，报告仅保存在此浏览器。'}</p>
+ return `<section class="panel gpanel"><h2>我的实验报告</h2>${aiStudy2(i)}<p>六个必做环节确认完成后，可在本机保存或下载报告。${globalThis.courseAPI?.student ? '正式提交请在上方核对 AI 使用声明，再点「提交报告给教师」。个人观察和选做程序会随报告提交。' : '当前为本地练习，报告仅保存在此浏览器。'}</p>
  ${lessons.map((l,j)=>`<div class="row2"><div><b>${j+1}．${titles[j]}</b>　<small class="${done(j)?'ok2':''}">${status(j)}</small>
  ${done(j)?`<p>我的答案　${solution(j)}</p>${j===0?'<p>'+firstRecord()+'</p>':''}<details><summary>操作记录与解析</summary>${evidence(j).map(line=>'<p>'+e(line)+'</p>').join('')}${reviewSlot(j)}</details>`:''}
  ${d.notes[j].trim()?'<p>个人观察　'+e(d.notes[j])+'</p>':''}</div><a class="btn btn-secondary" href="${url(j)}">${done(j)?'查看':j===6?'去体验':'继续'}</a></div>`).join('')} 
@@ -597,11 +597,25 @@ function valleyIntro(){
  <g font-size="16" font-weight="600" fill="#22533f"><text x="210" y="222" text-anchor="middle">谷底 O</text><text x="357" y="119">起点 P</text></g>
  </svg><figcaption style="font-size:14px;color:#52685c">三个方向都从同一个起点出发。</figcaption></figure></div></section>`
 }
+function aiStudy2(step){
+ const tips=[
+  "先猜一个方向，再让 AI 帮你把这个方向写成长度为 1 的向量。把它加到起点坐标上，算出的高度和图中读数一致吗？",
+  "把前两步的位置告诉 AI，让它猜一猜相邻两次的位置有什么数量关系。先用这个规律预测第三步，再点击「走一步」验证。",
+  "橙点为什么会越过横轴？可以和 AI 一起把更新公式拆成横、纵两个分量，看看哪一个坐标变了号，再对照轨迹。",
+  "把你选的容差和最后几步的高度列给 AI，问它会在哪一步停下。若和页面相差一步，先核对起点有没有算进去。",
+  "试着向 AI 挑战一个说法：“高度没变，位置就没变。”让它给出一个例子，再用页面上的步长系数检验。",
+  "把四次实验的起点和终点交给 AI 整理成表。自己圈出只改变起点的两组对照，比较终点的位置和高度。",
+  "选一个离直线较远的点，问 AI 怎样计算这个点的预测误差。训练一次后自己再算一遍，它和整体误差的变化方向相同吗？",
+  "写完结论，可以让 AI 找找你在哪句话里把一次观察说成了普遍规律。用不同步长或起点的记录检验那句话。"
+]
+ const notice=step===tips.length-1?'<div class="ai-use-notice" style="border-top:1px solid #cbded3;margin-top:10px;padding-top:10px"><strong>本次实验的 AI 使用声明</strong><br>善用 AI 辅助学习、分析问题和完成任务，是一项必备技能。请在使用 AI 的过程中保持独立思考，主动验证其给出的结果。<br>请如实记录使用的工具、用途和核验过程。未使用 AI 时，使用次数填 0。</div>':''
+ return `<div class="ai-study noprint" style="margin:14px 0 18px;padding:12px 16px;border-left:3px solid #659980;border-radius:0 10px 10px 0;background:#f0f6f2;color:#344e46;font-size:15px;line-height:1.8"><span>${tips[step]}</span>${notice}</div>`
+}
 function body(){
  if(i===7)return summary()
  const [q,intro,,hint,,files]=lessons[i],p=d.params[i]
  const [art,msg,data]=update(p)
- return `${i===0?valleyIntro():i===1?sliceIntro():i===2?terrainIntro():i===5?wellsIntro():""}<section class="panel gpanel explore2"><h2>${i===5&&p.mode!==3?'梯度下降法对不同目标函数是否适用？':q}</h2><p>${i===5&&p.mode!==3?'比较第一步和终点，看看每个坐标最后接近哪个数。':intro}</p><div id="basics2">${basics(i,p)}</div><div id="progress2" aria-live="polite">${progress(i)}</div><div class="scene2"><div><div id="art2">${art}</div>${i===0?'<p class="explain2" style="text-align:center">同一条等高线上的各点高度相同。</p>':''}</div><div><div id="controls2">${controls(p)}</div><div class="read2" aria-live="polite">${msg}</div><p class="explain2">${i===5&&p.mode!==3?'每条线代表一个坐标。试着找出各自靠近的数。':hint}</p><button class="text-button" data-lab="reset">↺　恢复初始设置</button></div></div></section>
+ return `${i===0?valleyIntro():i===1?sliceIntro():i===2?terrainIntro():i===5?wellsIntro():""}<section class="panel gpanel explore2"><h2>${i===5&&p.mode!==3?'梯度下降法对不同目标函数是否适用？':q}</h2><p>${i===5&&p.mode!==3?'比较第一步和终点，看看每个坐标最后接近哪个数。':intro}</p>${aiStudy2(i)}<div id="basics2">${basics(i,p)}</div><div id="progress2" aria-live="polite">${progress(i)}</div><div class="scene2"><div><div id="art2">${art}</div>${i===0?'<p class="explain2" style="text-align:center">同一条等高线上的各点高度相同。</p>':''}</div><div><div id="controls2">${controls(p)}</div><div class="read2" aria-live="polite">${msg}</div><p class="explain2">${i===5&&p.mode!==3?'每条线代表一个坐标。试着找出各自靠近的数。':hint}</p><button class="text-button" data-lab="reset">↺　恢复初始设置</button></div></div></section>
  ${i===0?firstTask():i===1?scalarRule():i===2?terrainRule():i===3||i===4?demoRule(i):i===5?wellLesson():""}<section class="panel gpanel deeper2"><div class="note2"><div id="choices2">${choices(i)}</div>
  ${d.legacy?.[i]?'<details><summary>查看旧版回答（仅供参考）</summary><p>'+e(d.legacy[i])+'</p></details>':''}
  ${field('note','个人观察（选填）','记录实验现象（选填）。')}<div id="review2" role="status" aria-live="polite">${reviewSlot(i)}</div><div id="noteActions2">${noteActions()}</div></div><details><summary>${i===0?"选做 · 用方向导数解释下降方向" :i===1?"选做 · 能否直接算出第十步的位置？":i===2?"选做 · 为什么下降轨迹会来回摆动？":i===3?"选做 · 还有哪些停止准则？":i===4?"选做 · 怎样确定步长的取值范围？":i===5?"选做 · 怎样求出这两个偏导数？":"挑战 · 为什么会这样？（选做）"}</summary><div id="moreMath2">${moreMath(i,p)}</div></details>

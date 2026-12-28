@@ -128,10 +128,23 @@ function progress(){
  $('.chapter-nav').innerHTML=titles.map((t,j)=>`<a class="chapter ${j===i?'current':''} ${d.done[j]?'done':''}" href="${url(j)}" ${j===i?'aria-current="step"':''}>${j===6?'':`<span>${d.done[j]?'✓':'0'+(j+1)}</span>`}${t}</a>`).join('')
  const nav=$('.chapter-nav');nav.scrollLeft=Math.max(0,nav.querySelector('.current').offsetLeft-nav.offsetLeft-nav.clientWidth/2)
 }
+function aiStudy4(step){
+ const tips=[
+  "如果 AI 把光栅比作分拣器，你会怎样解释它按什么来分？让 AI 补全这个比喻，再拖动波长滑块，观察光束落在哪个接收位置。",
+  "从截面图里找出两侧的小直角三角形。可以请 AI 提醒你底角的对边和邻边分别是哪一段，再自己算顶宽，与图中数值核对。",
+  "给 AI 出一道题，让它编两组平均效率相同、最低效率不同的数据。再看自己的 TE、TM 结果，哪项指标最值得警惕？",
+  "把扫描结果中的几个高度和对应指标列给 AI，请它分别按平均效率和偏振差排序。回到曲线上找出两个最优点，位置重合吗？",
+  "先自己写一版设计要求，让 AI 扮演接手任务的工程师，只追问还缺哪些参数范围、单位和验收条件。补齐后再运行设计。",
+  "把粗采样和加密采样的结果并排列出。请 AI 解释最差效率为什么可能改变，再核对两次验证使用的结构尺寸是否一致。",
+  "请 AI 扮演验收人员，找出报告中缺少依据的一项判断。用独立验证得到的最低效率和最大偏振差回应它。"
+]
+ const notice=step===tips.length-1?'<div class="ai-use-notice" style="border-top:1px solid #cbded3;margin-top:10px;padding-top:10px"><strong>本次实验的 AI 使用声明</strong><br>善用 AI 辅助学习、分析问题和完成任务，是一项必备技能。请在使用 AI 的过程中保持独立思考，主动验证其给出的结果。<br>请如实记录使用的工具、用途和核验过程。未使用 AI 时，使用次数填 0。</div>':''
+ return `<div class="ai-study noprint" style="margin:14px 0 18px;padding:12px 16px;border-left:3px solid #659980;border-radius:0 10px 10px 0;background:#f0f6f2;color:#344e46;font-size:15px;line-height:1.8"><span>${tips[step]}</span>${notice}</div>`
+}
 function show(){
  if(!$('#work4'))return
  progress()
- $('#work4').innerHTML=`<h2>${i===6?'光栅设计实验报告':questions[i][0]}</h2>${i===6?finalView():step()}<p class="${pending?'gn':'bad'}" role="status" id="msg4">${pending||message}</p>${i===6?'':quiz()}`
+ $('#work4').innerHTML=`<h2>${i===6?'光栅设计实验报告':questions[i][0]}</h2>${aiStudy4(i)}${i===6?finalView():step()}<p class="${pending?'gn':'bad'}" role="status" id="msg4">${pending||message}</p>${i===6?'':quiz()}`
  paint(i===2?data.initial:d.verified)
  if(document.querySelector('#lab4')?.hasAttribute?.('data-submitted'))globalThis.courseAPI?.lockOptics?.()
 }
