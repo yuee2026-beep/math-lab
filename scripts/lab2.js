@@ -10,7 +10,7 @@ const titles=['下降方向','迭代计算','下降轨迹','停止准则','步�
 const lessons=[
  ['动手试一试','从起点 P 出发，沿不同方向各走 <strong>1 个单位</strong>（水平距离），观察高度的变化。','从 P 出发走同样远，朝哪个方向高度降得最多？','想一想，往哪个方向走，高度下降得最多？',[]],
  ['动手试一试','从 x₀ = 3 出发，取步长系数 h = 0.3。点击「走一步」，观察位置和高度怎样变化。','越靠近谷底，步子有什么变化？','留意橙点每次移动的距离。走完十步后，你能看出它和谷底还有多远吗？','',['scalar_check']],
- ['目标函数的等高线如何影响下降轨迹？','切换两种地形，比较前两步的路线。','在哪种地形里，橙点会越过横轴？','两张地图的起点相同。椭圆谷在纵向更陡，同样的步长系数会让你跨过横轴。','把两条更新式分别合并，得到新横坐标 = 0.4x，新纵坐标 = (1 − 0.6a)y。圆形谷中两个坐标都乘 0.4，方向不变。椭圆谷中 y 每次乘 −0.2，所以会在横轴两侧交替。',['paths']],
+ ['动手试一试','从 P = (2, 2) 出发，取 h = 0.3。分别点击「圆形谷」和「椭圆谷」，比较前两步，再点「走一步」观察后续轨迹。','在哪种地形里，橙点会越过横轴？','为什么一条路线是直线，另一条却在 x 轴两侧来回摆动？','',['paths']],
  ['如何设定迭代停止准则？','对圆形等高线对应的目标函数执行迭代，比较不同停止阈值下的迭代次数。','为什么记录的点比走过的步数多一个？','程序先记下起点。每走一步，就比较前后两次高度。变化小于指定值时停止。','两个坐标都变为原来的 0.4 倍，高度就变为原来的 0.16 倍。因此走完第 k 步时，前后高度差为 8 × 0.84 × 0.16⁽ᵏ⁻¹⁾。用标准阈值核对第 9 步和第 10 步，哪一步首次满足要求？',['Gmethod','demo_gradient']],
  ['增大步长能否加快收敛？','以 3 为初值，分别取步长 0.5 和 1，比较十次迭代中自变量和函数值的变化。','函数值保持不变是否足以判定收敛至极小值点？','位置的正负表示在谷底哪一侧。高度相同的两个点可能分处谷底两侧。','将更新式写成 新位置 = (1 − 2h)x。每次到谷底的距离都乘 |1 − 2h|。要让距离缩小，需要 −1 < 1 − 2h < 1，解得 0 < h < 1。h = 1 时位置在 ±3 之间跳动，高度始终为 9，斜率大小仍为 6。',['compare_steps','stop_test']],
  ['不同初值能否收敛到同一极小值点？','在左右两侧分别出发。再把山谷调成对称，比较两边的高度。','从双谷图中指定的左右两个起点出发，会到同一个谷底吗？','图上画的是 y = 0 时的山谷剖面，橙点标出当前的横向位置。实际高度由 x 和 y 一起决定。','双谷中，对 (x² − 1)² 用链式法则求导，得到 2(x² − 1) × 2x。加上倾斜项的导数 a，就是横向斜率。起点在不同侧，下降路线可能通向不同的局部极小点。比较两边的最终高度，才能判断哪个更低。',['gradientND','verifyND','wells']],
@@ -235,7 +235,7 @@ function summary(){
 }
 // Keep the model and the actual inputs next to the interactive figure.
 function basics(j,p){
- if(j===0||j===1||j===6)return ''
+ if(j===0||j===1||j===2||j===6)return ''
  const h=p.h
  const eps={0.001:'10⁻³',0.000001:'10⁻⁶',0.000000001:'10⁻⁹'}
  let model,start,method
@@ -243,10 +243,6 @@ function basics(j,p){
   model='f(x) = x²，谷底在 x = 0'
   start=`x₀ = 3，初始高度为 9，步长系数 h = ${h}`
   method=`每步用 x − h × 2x 算新位置，再把新位置平方得到高度。当前第一步从 3 到 ${fmt(3-6*h)}。固定走 10 步，只改变 h。`
- }else if(j===2){
-  model=`f(x, y) = x² + ay²，圆形谷 a = 1，椭圆谷 a = 2`
-  start=`(2, 2)，当前 a = ${p.a}，初始高度为 ${4+4*p.a}，h = 0.3`
-  method=`横向和纵向的斜率合在一起叫梯度，记作 (2x, 2ay)。每一步都用当前位置的两个斜率同时更新，新位置为 (x − 0.3 × 2x, y − 0.3 × 2ay)。第一步到 (0.8, ${p.a===1?'0.8':'−0.4'})。`
  }else if(j===3){
   model='f(x, y) = x² + y²，沿用圆形谷'
   start='(2, 2)，初始高度为 8，h = 0.3'
@@ -265,9 +261,53 @@ function basics(j,p){
 }
 function moreMath(j,p){
  if(j===0)return directionMath()
+ if(j===2)return '<p>代入 h = 0.3，分别合并同类项。</p><div class="geq">圆形谷　xₖ₊₁ = 0.4xₖ，yₖ₊₁ = 0.4yₖ<br>椭圆谷　xₖ₊₁ = 0.4xₖ，yₖ₊₁ = −0.2yₖ</div><p>圆形谷中，两个坐标按相同的比例缩小，所以轨迹沿直线指向谷底。</p><p>椭圆谷中，yₖ − 0.3 × 4yₖ = −0.2yₖ。纵坐标依次是 2、−0.4、0.08、−0.016……每次都改变正负号，离 x 轴的距离却越来越小。横坐标也在缩小，因此轨迹在 x 轴两侧交替摆动，逐渐接近谷底。</p>'
  if(j===1)return '<p>从 3 出发，每走一步就多乘一次 0.4。</p><div class="geq">x₁ = 3 × 0.4<br>x₂ = 3 × 0.4 × 0.4 = 3 × 0.4²<br>x₃ = 3 × 0.4³</div><p>这些位置组成公比为 0.4 的等比数列。走 k 步就乘 k 次 0.4，所以 <strong>xₖ = 3 × 0.4ᵏ</strong>。</p><div class="geq">x₁₀ = 3 × 0.4¹⁰ = 0.0003145728</div><p>这个数仍大于 0。图上的点看起来已经和谷底重合，实际还差一点。随着迭代次数增加，位置越来越接近 0，这就是收敛。</p>'
  const extra=['对 (x − 1)² 求导得到 2(x − 1)，对 2(y + 1)² 求导得到 4(y + 1)。两个分量同时为零时，两个平方项也都为零。','第三个坐标的误差每步乘 1 − 6h。三个误差都要缩小，需同时满足 |1 − 2h|、|1 − 4h|、|1 − 6h| 都小于 1，所以 0 < h < 1/3。','(x + y)² 对 x 和 y 的偏导都是 2(x + y)。在 (1, 0) 两个斜率都是 2，第一步到 (0.8, −0.2)。如果先更新 x 再计算纵向斜率，就会得到不同的结果。']
  return `<p>${e(j===5&&p.mode!==3?extra[p.mode]:lessons[j][4])}</p>`
+}
+function valleyPair(a){
+ const circle=a===1,name=circle?'圆形谷':'椭圆谷',f=circle?'x² + y²':'x² + 2y²'
+ const point=(r,t)=>{
+  const x=r*Math.cos(t),y=r*Math.sin(t)/Math.sqrt(a)
+  return (160+30*(.9165*x+.4*y)).toFixed(1)+','+(169+15*(.4*x-.9165*y)-6*r*r).toFixed(1)
+ }
+ const seq=(n,fn)=>Array.from({length:n},(_,k)=>fn(k)).join('')
+ const ring=r=>'M'+seq(80,k=>point(r,k*Math.PI/40)+' ')+'Z'
+ const mesh=seq(8,k=>'<path d="'+ring((k+1)/2)+'"/>')+seq(16,k=>'<path d="M'+seq(25,j=>point(j/6,k*Math.PI/8)+' ')+'"/>')
+ const cut=t=>'M'+seq(49,k=>point((k-24)/6,t)+' ')
+ return `<figure style="margin:0;min-width:0;background:#f3f8f5;border-radius:14px;padding:14px 8px;text-align:center">
+ <figcaption><strong>${name}</strong>　f(x, y) = ${f}</figcaption>
+ <svg viewBox="0 0 320 216" role="img" aria-label="${name}三维图，橙线表示沿 y 方向的截线，谷底在原点" style="width:100%;display:block;height:auto">
+ <path d="${ring(4)}" fill="#dceee7"/>
+ <g stroke="#458779" stroke-width=".85" opacity=".75" fill="none">${mesh}</g>
+ <path d="${cut(0)}" stroke="#195748" stroke-width="2" fill="none"/>
+ <path d="${cut(Math.PI/2)}" stroke="#c55420" stroke-width="3" fill="none"/>
+ <path d="M160 169l73 16M160 169l44 -50" stroke="#345b54" stroke-dasharray="4 3" fill="none"/>
+ <circle cx="160" cy="169" r="4" fill="#184d42"/>
+ <g font-size="14" fill="#174f42"><text x="237" y="191">x</text><text x="208" y="119">y</text><text x="128" y="194">O (0, 0)</text></g></svg>
+ ${circle?'等高线是圆，沿 x 和 y 方向的截线形状相同。':'等高线是椭圆，沿 y 方向的截线更陡。'}</figure>`
+}
+function terrainIntro(){
+ return `<section class="panel gpanel"><h2>山谷的形状会影响下山的路线吗？</h2>
+ <p>上一环节，我们沿着 y = 0 的截线走，只需要记录 x。现在回到完整的山谷，试着从 P = (2, 2) 出发。每走一步，都要同时更新 x 和 y。</p>
+ <p>如果起点和步长系数都不变，只把 y² 前的系数从 1 改成 2，下山的路线还会一样吗？</p>
+ <h3>认识两种不同的山谷</h3>
+ <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,280px),1fr));gap:16px">${valleyPair(1)}${valleyPair(2)}</div>
+ <p>两图的视角和比例相同，谷底都在原点。看橙色截线，沿 y 方向从谷底走 1 个单位，圆形谷的高度是 1，椭圆谷的高度是 2。</p></section>`
+}
+function terrainRule(){
+ return `<section class="panel gpanel rule2"><h3>必做 · 两个坐标是怎样更新的？</h3>
+ <p>上一环节，我们用斜率更新一个坐标。现在分别沿 x 和 y 方向求斜率，也就是求两个偏导数。把它们放在一起，就是梯度。</p>
+ <div class="geq">xₖ₊₁ = xₖ − h · ∂f/∂x (xₖ, yₖ)<br>yₖ₊₁ = yₖ − h · ∂f/∂y (xₖ, yₖ)</div>
+ <p><strong>两个斜率都在原位置计算。</strong>先算出两个分量，再一起更新坐标。取 h = 0.3，比较从 (2, 2) 出发的第一步。</p>
+ <div class="scroll2"><table><thead><tr><th>第一步</th><th>圆形谷</th><th>椭圆谷</th></tr></thead><tbody>
+ <tr><td>梯度</td><td>(2x, 2y)</td><td>(2x, 4y)</td></tr>
+ <tr><td>起点处的梯度</td><td>(4, 4)</td><td>(4, 8)</td></tr>
+ <tr><td>x₁</td><td>2 − 0.3 × 4 = 0.8</td><td>2 − 0.3 × 4 = 0.8</td></tr>
+ <tr><td>y₁</td><td>2 − 0.3 × 4 = 0.8</td><td>2 − 0.3 × 8 = −0.4</td></tr>
+ <tr><td>新位置</td><td><strong>(0.8, 0.8)</strong></td><td><strong>(0.8, −0.4)</strong></td></tr></tbody></table></div>
+ <p>注意纵坐标。在椭圆谷中，起点处沿 y 方向的斜率大了一倍，纵向位移也就大了一倍。y 从 2 变为 −0.4，第一步就跨过了 x 轴。</p></section>`
 }
 function sliceIntro(){
  return `<section class="panel gpanel"><h2>怎样一步步接近谷底？</h2>
@@ -380,11 +420,12 @@ function body(){
  if(i===7)return summary()
  const [q,intro,,hint,,files]=lessons[i],p=d.params[i]
  const [art,msg,data]=update(p)
- return `${i===0?valleyIntro():i===1?sliceIntro():""}<section class="panel gpanel explore2"><h2>${i===5&&p.mode!==3?'梯度下降法对不同目标函数是否适用？':q}</h2><p>${i===5&&p.mode!==3?'比较第一步和终点，看看每个坐标最后接近哪个数。':intro}</p><div id="basics2">${basics(i,p)}</div><div id="progress2" aria-live="polite">${progress(i)}</div><div class="scene2"><div><div id="art2">${art}</div>${i===0?'<p class="explain2" style="text-align:center">同一条等高线上的各点高度相同。</p>':''}</div><div><div id="controls2">${controls(p)}</div><div class="read2" aria-live="polite">${msg}</div><p class="explain2">${i===5&&p.mode!==3?'每条线代表一个坐标。试着找出各自靠近的数。':hint}</p><button class="text-button" data-lab="reset">↺　恢复初始设置</button></div></div></section>
- ${i===0?firstTask():i===1?scalarRule():""}<section class="panel gpanel deeper2"><div class="note2"><div id="choices2">${choices(i)}</div>
+ return `${i===0?valleyIntro():i===1?sliceIntro():i===2?terrainIntro():""}<section class="panel gpanel explore2"><h2>${i===5&&p.mode!==3?'梯度下降法对不同目标函数是否适用？':q}</h2><p>${i===5&&p.mode!==3?'比较第一步和终点，看看每个坐标最后接近哪个数。':intro}</p><div id="basics2">${basics(i,p)}</div><div id="progress2" aria-live="polite">${progress(i)}</div><div class="scene2"><div><div id="art2">${art}</div>${i===0?'<p class="explain2" style="text-align:center">同一条等高线上的各点高度相同。</p>':''}</div><div><div id="controls2">${controls(p)}</div><div class="read2" aria-live="polite">${msg}</div><p class="explain2">${i===5&&p.mode!==3?'每条线代表一个坐标。试着找出各自靠近的数。':hint}</p><button class="text-button" data-lab="reset">↺　恢复初始设置</button></div></div></section>
+ ${i===0?firstTask():i===1?scalarRule():i===2?terrainRule():""}<section class="panel gpanel deeper2"><div class="note2"><div id="choices2">${choices(i)}</div>
  ${d.legacy?.[i]?'<details><summary>查看旧版回答（仅供参考）</summary><p>'+e(d.legacy[i])+'</p></details>':''}
- ${field('note','个人观察（选填）','记录实验现象（选填）。')}<div id="review2" role="status" aria-live="polite">${reviewSlot(i)}</div><div id="noteActions2">${noteActions()}</div></div><details><summary>${i===0?"选做 · 用方向导数解释下降方向" :i===1?"选做 · 能否直接算出第十步的位置？":"挑战 · 为什么会这样？（选做）"}</summary><div id="moreMath2">${moreMath(i,p)}</div></details>
+ ${field('note','个人观察（选填）','记录实验现象（选填）。')}<div id="review2" role="status" aria-live="polite">${reviewSlot(i)}</div><div id="noteActions2">${noteActions()}</div></div><details><summary>${i===0?"选做 · 用方向导数解释下降方向" :i===1?"选做 · 能否直接算出第十步的位置？":i===2?"选做 · 为什么下降轨迹会来回摆动？":"挑战 · 为什么会这样？（选做）"}</summary><div id="moreMath2">${moreMath(i,p)}</div></details>
  <details><summary>查看逐步数据与下载</summary><div id="data2">${data}</div></details>${i?programs(files):''}
+ ${i===2?'<p class="geq"><strong>想一想</strong>　两条路线都越来越接近谷底。计算机怎样判断已经足够接近，可以停止计算了呢？</p>':''}
  </section>`
 }
 
