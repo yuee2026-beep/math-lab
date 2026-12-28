@@ -8,7 +8,7 @@ import {scripts} from './lab2Files.js';
 const ids=['intro','data','a','b','c','d','extension','summary']
 const titles=['下降方向','迭代计算','下降轨迹','停止准则','步长分析','初值敏感性','拓展 · AI 训练','实验报告']
 const lessons=[
- ['如何确定函数值下降最快的方向？','地图上的位置用 (x, y) 表示，山坡的高度用 <strong>f(x, y) = x² + y²</strong> 表示。起点是 <strong>P = (2, 2)</strong>，这里的高度是 2² + 2² = 8。<br>每次都从 P 出发，在地图上沿直线走 <strong>1 个单位</strong>（水平距离）。只改变方向，比较走完一步后的高度。','从 P 出发走同样远，朝哪个方向高度降得最多？','同一圈上的点一样高，越靠近谷底，地势越低。橙色箭头表示走一步。',[]],
+ ['动手试一试，往哪个方向走下降最多？','从正上方看这个山谷，把高度相同的点连起来，就得到下图中的一圈圈<strong>等高线</strong>。每次都从 P 出发，在图上沿直线走 <strong>1 个单位</strong>（水平距离）。只改变方向，比较走完一步后的高度。','从 P 出发走同样远，朝哪个方向高度降得最多？','同一圈上的点一样高，越靠近谷底，地势越低。橙色箭头表示走一步。',[]],
  ['初值为 3 时，迭代十次后的误差是多少？','点「走一步」，留意橙点每次移动的距离。','越靠近谷底，步子有什么变化？','谷底在 0。这里的 h 控制每次走多远，并不表示每次固定走 0.3 个单位。','把同类项合并，x − 0.3 × 2x = 0.4x。第二步得到 3 × 0.4²，重复 k 次得到 xₖ = 3 × 0.4ᵏ。第十步离谷底约 0.000315，高度还要把这个距离平方。',['scalar_check']],
  ['目标函数的等高线如何影响下降轨迹？','切换两种地形，比较前两步的路线。','在哪种地形里，橙点会越过横轴？','两张地图的起点相同。椭圆谷在纵向更陡，同样的步长系数会让你跨过横轴。','把两条更新式分别合并，得到新横坐标 = 0.4x，新纵坐标 = (1 − 0.6a)y。圆形谷中两个坐标都乘 0.4，方向不变。椭圆谷中 y 每次乘 −0.2，所以会在横轴两侧交替。',['paths']],
  ['如何设定迭代停止准则？','对圆形等高线对应的目标函数执行迭代，比较不同停止阈值下的迭代次数。','为什么记录的点比走过的步数多一个？','程序先记下起点。每走一步，就比较前后两次高度。变化小于指定值时停止。','两个坐标都变为原来的 0.4 倍，高度就变为原来的 0.16 倍。因此走完第 k 步时，前后高度差为 8 × 0.84 × 0.16⁽ᵏ⁻¹⁾。用标准阈值核对第 9 步和第 10 步，哪一步首次满足要求？',['Gmethod','demo_gradient']],
@@ -285,11 +285,53 @@ function firstTask(){
  <label>新横坐标 x₁ <input type="text" inputmode="decimal" data-text="firstX" size="7" value="${e(d.firstX)}" ${lock}></label>
  </div></div></section>`
 }
+function valleyIntro(){
+ // Oblique projection of z = x² + y². Each arrow follows the surface for a unit horizontal step.
+ const project=(x,y)=>[210+44*x,182-14*y-5*(x*x+y*y)].map(v=>v.toFixed(2)).join(',')
+ const curve=f=>Array.from({length:33},(_,k)=>project(...f(k/32))).join(' ')
+ const lines=Array.from({length:13},(_,k)=>{
+  const a=k*Math.PI/12
+  return `<polyline points="${curve(t=>[4*t*Math.cos(a),4*t*Math.sin(a)])}"/>`
+ }).join('')
+ const contours=Array.from({length:8},(_,k)=>{
+  const r=Math.sqrt(2*k+2)
+  return `<path d="M${210-44*r} ${182-5*r*r}a${44*r} ${14*r} 0 0 1 ${88*r} 0" />`
+ }).join('')
+ const arrows=[45,135,225].map(deg=>{
+  const a=deg*Math.PI/180
+  return `<polyline points="${curve(t=>[2+t*Math.cos(a),2+t*Math.sin(a)])}" marker-end="url(#stepTip2)"/>`
+ }).join('')
+ return `<section class="panel gpanel valleyIntro2">
+ <h2>为什么要学习梯度下降法？</h2>
+ <p>怎样让模型预测得更准，让生产用料更少，或让设备的能量损失更低？这些都是<strong>优化问题</strong>。</p>
+ <p><strong>梯度下降法（Gradient Descent）</strong>是常用的优化方法，也是训练神经网络的基础方法之一。它从一组初始参数出发，沿着函数值在当前位置下降最快的方向，一步步调整参数，寻找更小的函数值。</p>
+ <p>方向怎么选？每一步走多远？什么时候停下来？让我们从一个简单的下山问题开始。</p>
+ <div style="display:flex;flex-wrap:wrap;align-items:center;gap:12px 28px;border-top:1px solid var(--line);margin-top:20px;padding-top:8px">
+ <div style="flex:1 1 300px;min-width:0"><h2>怎样才能最快地下山？</h2>
+ <p>假设你站在山坡上，想走到谷底。先只看第一步。如果每次在水平方向上走得一样远，往哪个方向走，高度下降得最多？</p>
+ <h3>建立数学模型</h3>
+ <p>把山谷想象成一只碗。用 (x, y) 表示水平位置，用 <strong>f(x, y) = x² + y²</strong> 表示这个位置的高度。</p>
+ <p>谷底 O = (0, 0)，高度为 0。<br>起点 P = (2, 2)，高度为 2² + 2² = 8。</p></div>
+ <figure style="flex:1 1 290px;min-width:0;margin:0;text-align:center">
+ <svg role="img" aria-label="碗状山谷的三维示意图，橙色箭头从起点 P 沿三个方向出发，绿色圆点标出谷底 O" viewBox="0 0 420 244" style="max-width:500px;margin:0 auto">
+ <defs><linearGradient id="valleyShade2" x2="0" y2="1"><stop stop-color="#9bc7ab"/><stop offset="1" stop-color="#f6f4cc"/></linearGradient>
+ <marker id="stepTip2" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="3.6" markerHeight="3.6" orient="auto"><path d="M0 0L10 5L0 10Z" fill="#c75217"/></marker></defs>
+ <rect width="420" height="244" rx="16" fill="#f5f8ef"/>
+ <path d="M34 102A176 56 0 0 1 386 102Q210 262 34 102" fill="url(#valleyShade2)"/>
+ <g fill="none" stroke="#33745b"><g opacity=".23">${lines}</g><g opacity=".58">${contours}</g>
+ <path d="M34 102Q210 262 386 102" stroke-width="1.6"/>
+ <path d="M34 102A176 56 0 0 0 386 102" stroke-dasharray="4 5" opacity=".5"/>
+ <path d="M210 182V202M298 114L353 114" stroke-width="1.4"/></g>
+ <g fill="none" stroke="#c75217" stroke-width="3.4" stroke-linejoin="round">${arrows}</g>
+ <g stroke="white" stroke-width="2"><circle cx="298" cy="114" r="5.5" fill="#c75217"/><circle cx="210" cy="182" r="5.5" fill="#216451"/></g>
+ <g font-size="16" font-weight="600" fill="#22533f"><text x="210" y="222" text-anchor="middle">谷底 O</text><text x="357" y="119">起点 P</text></g>
+ </svg><figcaption style="font-size:14px;color:#52685c">三个方向都从同一个起点出发。</figcaption></figure></div></section>`
+}
 function body(){
  if(i===7)return summary()
  const [q,intro,,hint,,files]=lessons[i],p=d.params[i]
  const [art,msg,data]=update(p)
- return `<section class="panel gpanel explore2"><h2>${i===5&&p.mode!==3?'梯度下降法对不同目标函数是否适用？':q}</h2><p>${i===5&&p.mode!==3?'比较第一步和终点，看看每个坐标最后接近哪个数。':intro}</p><div id="basics2">${basics(i,p)}</div><div id="progress2" aria-live="polite">${progress(i)}</div><div class="scene2"><div id="art2">${art}</div><div><div id="controls2">${controls(p)}</div><div class="read2" aria-live="polite">${msg}</div><p class="explain2">${i===5&&p.mode!==3?'每条线代表一个坐标。试着找出各自靠近的数。':hint}</p><button class="text-button" data-lab="reset">↺　恢复初始设置</button></div></div></section>
+ return `${i===0?valleyIntro():""}<section class="panel gpanel explore2"><h2>${i===5&&p.mode!==3?'梯度下降法对不同目标函数是否适用？':q}</h2><p>${i===5&&p.mode!==3?'比较第一步和终点，看看每个坐标最后接近哪个数。':intro}</p><div id="basics2">${basics(i,p)}</div><div id="progress2" aria-live="polite">${progress(i)}</div><div class="scene2"><div id="art2">${art}</div><div><div id="controls2">${controls(p)}</div><div class="read2" aria-live="polite">${msg}</div><p class="explain2">${i===5&&p.mode!==3?'每条线代表一个坐标。试着找出各自靠近的数。':hint}</p><button class="text-button" data-lab="reset">↺　恢复初始设置</button></div></div></section>
  ${i===0?firstTask():""}<section class="panel gpanel deeper2"><div class="note2"><div id="choices2">${choices(i)}</div>
  ${d.legacy?.[i]?'<details><summary>查看旧版回答（仅供参考）</summary><p>'+e(d.legacy[i])+'</p></details>':''}
  ${field('note','个人观察（选填）','记录实验现象（选填）。')}<div id="review2" role="status" aria-live="polite">${reviewSlot(i)}</div><div id="noteActions2">${noteActions()}</div></div><details><summary>${i===0?"选做 · 用方向导数解释下降方向":"挑战 · 为什么会这样？（选做）"}</summary><div id="moreMath2">${moreMath(i,p)}</div></details>
