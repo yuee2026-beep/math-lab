@@ -1,5 +1,5 @@
 export const DEFAULT_CONFIG = {
-  mode: 'prototype', siteName: '模境实验室',
+  mode: 'prototype', siteName: '工程建模与优化实验室',
   ilab: { enabled: false, backendBaseUrl: '', authPath: '/api/ilab/auth', submitPath: '/api/ilab/submissions', portalUrl: 'https://www.ilab-x.com/' },
   onlineRunner: { enabled: true, provider: 'jdoodle-handoff', url: 'https://www.jdoodle.com/api/redirect-to-post/execute-octave-matlab-online' }
 };

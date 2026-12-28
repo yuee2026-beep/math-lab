@@ -1,8 +1,6 @@
-# 学校后端设置与验收
+# Node.js 与 SQLite 环境配置
 
-## 当前状态
-
-Node.js 24 + SQLite 后端的 24 项测试通过。官方公共沙箱已完成票据登录、教师评阅、成绩与报告上传。成绩及 12 步计时已回查，报告有上传回执，但回查未返回附件链接或有效附件编号。生产保持关闭。Docker 模板尚未实际构建。
+生产环境使用 [Cloudflare Worker](CLOUDFLARE.md)。以下步骤适用于本机联调、官方沙箱与校内独立部署。五项实验的联调结果见[沙箱验证](SANDBOX_TEST_REPORT.md)。
 
 ## 1. 本机模拟体验
 
@@ -93,8 +91,8 @@ docker compose -f deploy/compose.yml exec math-lab node backend/admin.mjs backup
 
 恢复时先停服务并保留原库，复制备份到新的受限目录，修改 DATABASE_PATH 指向恢复副本再启动；核对提交/成绩/回执与解密能力后再开放服务。
 
-## 5. 发布身份与检查
+## 5. 发布检查
 
 运行 `npm test`、`npm run build`，再检查 mock、sandbox、production 的配置边界。GitHub Pages 只发布 dist，不上传后端数据库或私密环境文件。
 
-后续提交与推送必须通过 **sharkymoo007-cell**。连接器曾返回集成权限403；未恢复写入能力前不改用所有者浏览器发布。生产切换是独立的学校部署步骤，代码入库本身不等于已经连接生产。
+部署前核对 Git 远端和发布账号。前端与后端分别发布，操作顺序见[发布与回退](PRODUCTION_ROLLOUT.md)。

@@ -1,13 +1,13 @@
 # iLAB 与本站数据库接入
 
-项目资料：兰州大学 AI-Assisted Engineering Modeling and Optimization Design，项目 ID 14447。项目 ID 与 APPID 独立；生产 APPID/SECRET 由管理员私密配置。
+兰州大学人工智能辅助工程建模与优化设计虚拟仿真实验系统使用 iLAB 项目 14447。项目编号与应用 APPID 独立。五项实验共用平台登记的英文项目名称，childProjectTitle 标识实验名称，originId 唯一标识每份提交。
 
 ## 工作流
 
 1. iLAB 整页/新标签页启动实验并传入 ticket。
-2. 前端清除地址中的票据，将其发往学校后端。后端按官方签名规则核验身份、保管平台 token，并签发短期本站 Bearer 会话。
-3. 登录后的真实学习事件由服务器计时。正式提交必须有四题代码、至少十个有用时的学习环节及确认后的 AI 使用声明；不信任导入文件的步骤与学生身份。
-4. 提交固定快照保存到学校 SQLite 数据库，产生“本站提交回执”，进入待教师评阅队列。此时不产生 iLAB 完成成绩，也不提交占位零分。
+2. 前端清除地址中的票据，将其发往服务端。后端按官方签名规则核验身份、保管平台 token，并签发短期本站 Bearer 会话。
+3. 登录后的真实学习事件由服务器计时。每项实验至少需要十个有用时的步骤和已确认的 AI 使用声明。实验一检查四份代码，实验二至五分别检查任务、报告及相应计算数据。学生身份与步骤以服务端记录为准。
+4. 提交固定快照保存到SQLite 数据库，产生“本站提交回执”，进入待教师评阅队列。此时不产生 iLAB 完成成绩，也不提交占位零分。
 5. 教师在本站工作台填写总分、各步骤成绩和反馈，明确确认发布。最终评阅锁定，进入持久回传队列。
 6. 后端先发送结果，再上传包含代码、观察、AI 声明和教师反馈的 UTF-8 文本报告；分别记录真实回执。学生在本站查看反馈与回传状态。
 
@@ -27,7 +27,7 @@
 
 本站 Bearer 会话保存在当前标签页 sessionStorage；数据库仅保存其摘要。平台 token 使用 Node.js AES-256-GCM 加密保存，密钥在私密环境中配置。跨源前端使用明确 CORS 来源列表，不依赖第三方 Cookie。
 
-## 官方合同与关键限制
+## 平台接口与数据约束
 
 - token、token/refresh、data_upload、data_get、attachment_upload 均在 /open/api/v2/ 下。仅服务端调用。
 - 签名为官方规定的大写 MD5；使用原始票据/token 拼接，出站查询参数再编码。URLSearchParams 已解码前端 ticket，后端不再次解码。
@@ -37,12 +37,12 @@
 - ai_data 包含真实声明的次数、模型及版本/部署方式、使用场景；0 次允许模型与场景数组为空。本网站没有 AI 调用；外部 AI 使用由学生如实声明并供教师查看。
 - 结果、报告为两个接口；报告上限按官方文档 5 MB，本站生成内容限制 4.5 MB。结果编号只用字母、数字、下划线。
 - 每次重试先通过 data_get 查询 originId；相同结果只补缺失报告，不同结果停止。无法确认的网络错误不会显示同步成功。
-- 单 Node 进程、单 SQLite 持久库；同一学生 token 的回传串行。不要直接配置多个副本共享该 SQLite 文件。
+- 生产由 SQLite Durable Object 处理。同一学生的回传串行执行。校内独立部署使用单个 Node.js 进程和持久化 SQLite 数据库。不要直接配置多个副本共享该 SQLite 文件。
 
 ## 环境隔离
 
 mock 只允许回环访问，使用独立数据库和模拟适配器。sandbox 只请求官方公共测试 IP，使用公开测试凭据，且要求明确确认 HTTP 测试。production 固定请求 https://www.ilab-x.com ，必须显式批准上线。三个模式的学生命名空间与数据库路径分别隔离。
 
-操作步骤与验收表见 [后端设置](BACKEND_SETUP.md)。
+操作步骤见 [后端设置](BACKEND_SETUP.md)。
 
 来源：[官方 v2 文档](https://www.ilab-x.com/wiki/v2)、[测试对接](https://www.ilab-x.com/wiki/v2#2-1)、[结果回传](https://www.ilab-x.com/wiki/v2#6)、[报告](https://www.ilab-x.com/wiki/v2#7)、[结果查询](https://www.ilab-x.com/wiki/v2#8)、[AI 说明](https://www.ilab-x.com/wiki/v2#1-3)。
