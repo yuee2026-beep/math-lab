@@ -9,7 +9,7 @@ const ids=['intro','data','a','b','c','d','extension','summary']
 const titles=['下降方向','迭代计算','下降轨迹','停止准则','步长分析','初值敏感性','拓展 · AI 训练','实验报告']
 const lessons=[
  ['动手试一试','从起点 P 出发，沿不同方向各走 <strong>1 个单位</strong>（水平距离），观察高度的变化。','从 P 出发走同样远，朝哪个方向高度降得最多？','想一想，往哪个方向走，高度下降得最多？',[]],
- ['初值为 3 时，迭代十次后的误差是多少？','点「走一步」，留意橙点每次移动的距离。','越靠近谷底，步子有什么变化？','谷底在 0。这里的 h 控制每次走多远，并不表示每次固定走 0.3 个单位。','把同类项合并，x − 0.3 × 2x = 0.4x。第二步得到 3 × 0.4²，重复 k 次得到 xₖ = 3 × 0.4ᵏ。第十步离谷底约 0.000315，高度还要把这个距离平方。',['scalar_check']],
+ ['动手试一试','从 x₀ = 3 出发，取步长系数 h = 0.3。点击「走一步」，观察位置和高度怎样变化。','越靠近谷底，步子有什么变化？','留意橙点每次移动的距离。走完十步后，你能看出它和谷底还有多远吗？','',['scalar_check']],
  ['目标函数的等高线如何影响下降轨迹？','切换两种地形，比较前两步的路线。','在哪种地形里，橙点会越过横轴？','两张地图的起点相同。椭圆谷在纵向更陡，同样的步长系数会让你跨过横轴。','把两条更新式分别合并，得到新横坐标 = 0.4x，新纵坐标 = (1 − 0.6a)y。圆形谷中两个坐标都乘 0.4，方向不变。椭圆谷中 y 每次乘 −0.2，所以会在横轴两侧交替。',['paths']],
  ['如何设定迭代停止准则？','对圆形等高线对应的目标函数执行迭代，比较不同停止阈值下的迭代次数。','为什么记录的点比走过的步数多一个？','程序先记下起点。每走一步，就比较前后两次高度。变化小于指定值时停止。','两个坐标都变为原来的 0.4 倍，高度就变为原来的 0.16 倍。因此走完第 k 步时，前后高度差为 8 × 0.84 × 0.16⁽ᵏ⁻¹⁾。用标准阈值核对第 9 步和第 10 步，哪一步首次满足要求？',['Gmethod','demo_gradient']],
  ['增大步长能否加快收敛？','以 3 为初值，分别取步长 0.5 和 1，比较十次迭代中自变量和函数值的变化。','函数值保持不变是否足以判定收敛至极小值点？','位置的正负表示在谷底哪一侧。高度相同的两个点可能分处谷底两侧。','将更新式写成 新位置 = (1 − 2h)x。每次到谷底的距离都乘 |1 − 2h|。要让距离缩小，需要 −1 < 1 − 2h < 1，解得 0 < h < 1。h = 1 时位置在 ±3 之间跳动，高度始终为 9，斜率大小仍为 6。',['compare_steps','stop_test']],
@@ -94,7 +94,7 @@ function controls(p){
 function info(j,p,rows){
  const r=rows.at(-1),[k,x,y]=r,f=r.at(-1)
  if(!j)return `高度 8 → ${f.toFixed(2)}　${Math.abs(f-8)<1e-9?'保持不变':(f<8?'下降 ':'上升 ')+Math.abs(f-8).toFixed(2)}`
- if(j===1)return `第 ${k} 步　离谷底还有 ${fmt(Math.abs(x))}`
+ if(j===1)return `第 ${k} 步　位置 x = ${fmt(x)}　高度 = ${fmt(f)}`
  if(j===3)return `走了 ${k} 步，记录 ${k+1} 个点。高度变化已小于 ${p.eps}。`
  if(j===4)return `${p.h===1?'左右来回，离谷底一样远':p.h>1?'越走越远':p.h===.5?'一步到达谷底':p.h>.5?'左右交替，逐渐靠近':'从同一侧逐渐靠近'}。第 10 步${p.height?'高度 '+fmt(f):'位置 '+fmt(x)}。`
  if(j===6)return `训练 ${k} 次　均方误差 ${fmt(f)}　直线斜率 ${fmt(x)}，截距 ${fmt(y)}`
@@ -235,16 +235,14 @@ function summary(){
 }
 // Keep the model and the actual inputs next to the interactive figure.
 function basics(j,p){
- if(j===0||j===6)return ''
+ if(j===0||j===1||j===6)return ''
  const h=p.h
  const eps={0.001:'10⁻³',0.000001:'10⁻⁶',0.000000001:'10⁻⁹'}
  let model,start,method
  if(j===1||j===4){
   model='f(x) = x²，谷底在 x = 0'
   start=`x₀ = 3，初始高度为 9，步长系数 h = ${h}`
-  method=j===1
-   ?'当前位置的斜率是 2x。新位置 = x − 0.3 × 2x。第一步算得 3 − 0.3 × 6 = 1.2。以后每步都在新位置重新算斜率。'
-   :`每步用 x − h × 2x 算新位置，再把新位置平方得到高度。当前第一步从 3 到 ${fmt(3-6*h)}。固定走 10 步，只改变 h。`
+  method=`每步用 x − h × 2x 算新位置，再把新位置平方得到高度。当前第一步从 3 到 ${fmt(3-6*h)}。固定走 10 步，只改变 h。`
  }else if(j===2){
   model=`f(x, y) = x² + ay²，圆形谷 a = 1，椭圆谷 a = 2`
   start=`(2, 2)，当前 a = ${p.a}，初始高度为 ${4+4*p.a}，h = 0.3`
@@ -267,8 +265,37 @@ function basics(j,p){
 }
 function moreMath(j,p){
  if(j===0)return directionMath()
+ if(j===1)return '<p>从 3 出发，每走一步就多乘一次 0.4。</p><div class="geq">x₁ = 3 × 0.4<br>x₂ = 3 × 0.4 × 0.4 = 3 × 0.4²<br>x₃ = 3 × 0.4³</div><p>这些位置组成公比为 0.4 的等比数列。走 k 步就乘 k 次 0.4，所以 <strong>xₖ = 3 × 0.4ᵏ</strong>。</p><div class="geq">x₁₀ = 3 × 0.4¹⁰ = 0.0003145728</div><p>这个数仍大于 0。图上的点看起来已经和谷底重合，实际还差一点。随着迭代次数增加，位置越来越接近 0，这就是收敛。</p>'
  const extra=['对 (x − 1)² 求导得到 2(x − 1)，对 2(y + 1)² 求导得到 4(y + 1)。两个分量同时为零时，两个平方项也都为零。','第三个坐标的误差每步乘 1 − 6h。三个误差都要缩小，需同时满足 |1 − 2h|、|1 − 4h|、|1 − 6h| 都小于 1，所以 0 < h < 1/3。','(x + y)² 对 x 和 y 的偏导都是 2(x + y)。在 (1, 0) 两个斜率都是 2，第一步到 (0.8, −0.2)。如果先更新 x 再计算纵向斜率，就会得到不同的结果。']
  return `<p>${e(j===5&&p.mode!==3?extra[p.mode]:lessons[j][4])}</p>`
+}
+function sliceIntro(){
+ return `<section class="panel gpanel"><h2>怎样一步步接近谷底？</h2>
+ <p>上一环节，我们从山坡上走出了第一步。如果每到一个新位置都重新计算梯度，再走一步，会越来越接近谷底吗？</p>
+ <p>为了看清每一步，我们沿 x 轴把山谷竖直切开。这个截面上 y 始终为 0，所以只需用一个坐标 x 记录位置。</p>
+ <figure style="max-width:640px;margin:1em auto">
+ <svg viewBox="0 0 460 188" style="display:block;width:100%;height:auto" role="img" aria-label="左图在碗形山谷上用橙线标出 y 等于零的截线，右图正视这条抛物线，谷底在原点。">
+ <rect width="460" height="188" rx="14" fill="#f3f8f5"/>
+ <g fill="none" stroke="#589887" stroke-width="1.2">
+ <ellipse cx="110" cy="48" rx="86" ry="22"/><ellipse cx="110" cy="90" rx="64.5" ry="16.5"/><ellipse cx="110" cy="120" rx="43" ry="11"/><ellipse cx="110" cy="138" rx="21.5" ry="5.5"/>
+ <path d="M49 32 Q110 240 171 64 M49 64 Q110 240 171 32 M110 26 Q110 240 110 70"/>
+ </g>
+ <path d="M212 94h36m-9 -8 9 8-9 8 M270 144H445 M356 156V14" fill="none" stroke="#356556" stroke-width="1.6"/>
+ <path d="M24 48Q110 240 196 48 M270 48Q356 240 442 48" fill="none" stroke="#c35722" stroke-width="3.5"/>
+ <circle cx="356" cy="144" r="4" fill="#195748"/>
+ <g fill="#195748" font-size="15" text-anchor="middle"><text x="110" y="173">山谷 f(x, y) = x² + y²</text><text x="230" y="79">y = 0</text><text x="356" y="173">截线 f(x) = x²</text><text x="375" y="28">高度</text><text x="441" y="137">x</text><text x="344" y="158">0</text></g></svg></figure>
+ <p>从正面看，橙色截线是一条抛物线。把 y = 0 代入高度公式，得到 <strong>f(x, 0) = x² + 0² = x²</strong>。接下来沿这条曲线做实验，谷底在 x = 0。</p></section>`
+}
+function scalarRule(){
+ return `<section class="panel gpanel rule2"><h3>必做 · 每一步的位置是怎样计算的？</h3>
+ <p>现在只有 x 能改变，梯度就是函数在这个位置的导数。对 f(x) = x² 求导，得到 <strong>f′(x) = 2x</strong>。</p>
+ <p>用当前位置减去步长系数乘以当前位置的斜率，就得到下一步的位置。代入 h = 0.3。</p>
+ <div class="geq">xₖ₊₁ = xₖ − h f′(xₖ)<br>　　 = xₖ − 0.3 × 2xₖ<br>　　 = (1 − 0.6)xₖ = <strong>0.4xₖ</strong></div>
+ <p>第一步从 3 走到 3 − 0.3 × 6 = 1.2，第二步走到 0.4 × 1.2 = 0.48。每走一步，<strong>到谷底的距离变为上一步的 40%</strong>。</p>
+ <div class="scroll2"><table><thead><tr><th>迭代次数 k</th><th>位置 xₖ</th><th>高度 f(xₖ)</th></tr></thead><tbody>
+ <tr><td>0</td><td>3</td><td>9</td></tr><tr><td>1</td><td>1.2</td><td>1.44</td></tr><tr><td>2</td><td>0.48</td><td>0.2304</td></tr><tr><td>3</td><td>0.192</td><td>0.036864</td></tr><tr><td>…</td><td>…</td><td>…</td></tr><tr><td>10</td><td>0.0003145728</td><td>约 9.90 × 10⁻⁸</td></tr>
+ </tbody></table></div>
+ <div class="model2" style="grid-template-columns:1fr"><strong>位置误差和函数值有什么区别？</strong><span>位置误差是离谷底的水平距离 |xₖ − 0|。第十步约为 0.000315。</span><span>函数值是当前位置的高度 xₖ²。距离每次变为原来的 40%，高度就变为原来的 0.4² = 16%。</span></div></section>`
 }
 function firstTask(){
  const lock=done(0)?'disabled':''
@@ -353,10 +380,10 @@ function body(){
  if(i===7)return summary()
  const [q,intro,,hint,,files]=lessons[i],p=d.params[i]
  const [art,msg,data]=update(p)
- return `${i===0?valleyIntro():""}<section class="panel gpanel explore2"><h2>${i===5&&p.mode!==3?'梯度下降法对不同目标函数是否适用？':q}</h2><p>${i===5&&p.mode!==3?'比较第一步和终点，看看每个坐标最后接近哪个数。':intro}</p><div id="basics2">${basics(i,p)}</div><div id="progress2" aria-live="polite">${progress(i)}</div><div class="scene2"><div><div id="art2">${art}</div>${i===0?'<p class="explain2" style="text-align:center">同一条等高线上的各点高度相同。</p>':''}</div><div><div id="controls2">${controls(p)}</div><div class="read2" aria-live="polite">${msg}</div><p class="explain2">${i===5&&p.mode!==3?'每条线代表一个坐标。试着找出各自靠近的数。':hint}</p><button class="text-button" data-lab="reset">↺　恢复初始设置</button></div></div></section>
- ${i===0?firstTask():""}<section class="panel gpanel deeper2"><div class="note2"><div id="choices2">${choices(i)}</div>
+ return `${i===0?valleyIntro():i===1?sliceIntro():""}<section class="panel gpanel explore2"><h2>${i===5&&p.mode!==3?'梯度下降法对不同目标函数是否适用？':q}</h2><p>${i===5&&p.mode!==3?'比较第一步和终点，看看每个坐标最后接近哪个数。':intro}</p><div id="basics2">${basics(i,p)}</div><div id="progress2" aria-live="polite">${progress(i)}</div><div class="scene2"><div><div id="art2">${art}</div>${i===0?'<p class="explain2" style="text-align:center">同一条等高线上的各点高度相同。</p>':''}</div><div><div id="controls2">${controls(p)}</div><div class="read2" aria-live="polite">${msg}</div><p class="explain2">${i===5&&p.mode!==3?'每条线代表一个坐标。试着找出各自靠近的数。':hint}</p><button class="text-button" data-lab="reset">↺　恢复初始设置</button></div></div></section>
+ ${i===0?firstTask():i===1?scalarRule():""}<section class="panel gpanel deeper2"><div class="note2"><div id="choices2">${choices(i)}</div>
  ${d.legacy?.[i]?'<details><summary>查看旧版回答（仅供参考）</summary><p>'+e(d.legacy[i])+'</p></details>':''}
- ${field('note','个人观察（选填）','记录实验现象（选填）。')}<div id="review2" role="status" aria-live="polite">${reviewSlot(i)}</div><div id="noteActions2">${noteActions()}</div></div><details><summary>${i===0?"选做 · 用方向导数解释下降方向":"挑战 · 为什么会这样？（选做）"}</summary><div id="moreMath2">${moreMath(i,p)}</div></details>
+ ${field('note','个人观察（选填）','记录实验现象（选填）。')}<div id="review2" role="status" aria-live="polite">${reviewSlot(i)}</div><div id="noteActions2">${noteActions()}</div></div><details><summary>${i===0?"选做 · 用方向导数解释下降方向" :i===1?"选做 · 能否直接算出第十步的位置？":"挑战 · 为什么会这样？（选做）"}</summary><div id="moreMath2">${moreMath(i,p)}</div></details>
  <details><summary>查看逐步数据与下载</summary><div id="data2">${data}</div></details>${i?programs(files):''}
  </section>`
 }
