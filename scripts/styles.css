@@ -26,3 +26,140 @@
 .system-name span{display:inline-block;max-width:100%}
 .sidebar .brand strong{font-size:13px;letter-spacing:0;white-space:nowrap}.sidebar .brand{margin-inline:0;gap:7px}.sidebar .brand-mark{width:38px}@media(min-width:1300px){.experiment-grid{grid-template-columns:repeat(5,minmax(0,1fr))}}@media(min-width:1001px) and (max-width:1299px){.experiment-grid{grid-template-columns:repeat(3,minmax(0,1fr))}}
 @media(max-width:600px){.home .system-name{font-size:clamp(18px,5.7vw,23px)}.home .eyebrow{letter-spacing:1px}}
+
+/* Experiment 1 · reading layout */
+@media screen {
+body[data-experiment="1"] {
+  --bg:#f6f8f5; --ink:#193c33; --muted:#556e65; --line:#dce6df; --green:#176049;
+  --book:"Noto Serif SC","Songti SC","STSong","SimSun",serif;
+  --copy:#344e46; --quiet:#536e64; --accent:#11644d;
+  font:15px/1.65 "Segoe UI","PingFang SC","Microsoft YaHei","Noto Sans SC",sans-serif;
+  text-rendering:optimizeLegibility;
+  & .page-enter {animation:none}
+  & main {max-width:1410px;padding:20px clamp(22px,3vw,52px) 28px}
+  & .topbar {height:56px;padding-inline:clamp(22px,3vw,52px);background:white}
+  & .sidebar {background:#fcfdfb}
+  & .brand strong {font-size:18px;letter-spacing:.04em}
+  & :is(.brand small,.sidebar-section-label,.storage-note small,.sidebar-footer,.course-nav-item small,.progress-caption,.mini-kicker,.course-category,.preview-badge,.topbar-left,.topbar-backup,.back-link,.section-kicker,.editor-status,.soft-badge,.note-panel small,.formula-label,.reference-card>p,.chart-legend,.answer-saved-state,.page-footer) {font-size:13px;color:var(--quiet);letter-spacing:.01em}
+  & :is(.nav-item,.course-nav-item,.sidebar-guide,.course-nav-item strong,.progress-text,.text-button,.next-step,.btn,.view-tabs button,.difference-tabs button) {font-size:14px}
+  & .course-nav-item {min-height:56px;line-height:1.55}
+  & .course-number {font-size:12px}
+  & .connection-banner {font-size:13px;line-height:1.65;padding:8px 14px;border-radius:8px;margin:0 0 14px;color:#395e52;background:#edf4ef}
+  & .course-heading {gap:16px;align-items:center}
+  & .course-heading>div:first-child {display:flex;align-items:center;flex-wrap:wrap;gap:6px 14px}
+  & .course-heading .back-link {margin:0;order:1}
+  & .course-title-row {margin:0;order:2;gap:10px}
+  & .experiment-pill {font-size:12px;background:#dfeee7;color:#195944;padding:2px 9px;font-weight:600}
+  & .course-heading h1 {width:100%;order:3;font-size:clamp(24px,2.2vw,33px);line-height:1.35;font-weight:700;letter-spacing:.015em}
+  & .course-heading>div>p {order:4;margin:0;color:var(--quiet);font-size:15px;line-height:1.6}
+  & .course-progress {margin:0;width:190px}
+  & .progress-text small {font-size:13px;color:var(--quiet)}
+  & .progress-track {height:6px;margin:7px 0}
+  & .chapter-nav {display:grid;grid-template-columns:repeat(8,minmax(0,1fr));gap:0;margin:18px 0 23px;padding:0;background:white;border:1px solid var(--line);border-radius:12px;overflow:hidden}
+  & .chapter {flex-direction:column;justify-content:center;gap:2px;min-width:0;padding:9px 0 10px;font-size:14px;color:#496258;border-radius:0;line-height:1.55}
+  & .chapter>span {font:600 12px/18px "Segoe UI",sans-serif;letter-spacing:.06em;color:#668277;border:0;width:auto;height:18px;background:none}
+  & .chapter.current {background:#185a47;color:white;font-weight:600}
+  & .chapter.current>span {color:#c6e9d6;background:transparent}
+  & .chapter:focus-visible {outline-offset:-4px}
+  & .stage-section-heading {margin-bottom:18px}
+  & .stage-section-heading h2 {font-size:23px;line-height:1.4;margin:3px 0}
+  & .stage-section-heading p {color:var(--quiet);font-size:15px;line-height:1.65;margin-top:4px}
+  & .section-kicker {color:#35715b;font-weight:600;letter-spacing:.06em;line-height:1.55}
+  & .view-tabs {padding:4px;background:#e9efea;border:1px solid #dce7df;flex-shrink:0}
+  & .view-tabs button {color:#485f56;padding:9px 14px}
+  & .view-tabs button.selected {color:#125641;background:white;box-shadow:0 1px 4px #173c3020}
+  & .panel {border:1px solid var(--line);border-radius:16px;box-shadow:0 4px 13px #18392d05}
+  & :is(.intro-grid,.lesson-grid) {grid-template-columns:minmax(0,1.8fr) minmax(318px,1fr);gap:22px}
+  & :is(.intro-article,.lesson-main) {padding:clamp(24px,2.2vw,36px);min-width:0}
+  & .lesson-main>.section-kicker {display:none}
+  & :is(.intro-article h2,.lesson-question) {font-family:var(--book);font-weight:700;text-wrap:balance;color:#143e33;letter-spacing:.02em}
+  & .intro-article h2 {font-size:clamp(26px,2.1vw,32px);line-height:1.5;margin:12px 0 18px}
+  & .lesson-question {font-size:clamp(21px,1.65vw,25px);line-height:1.6;margin:0 0 15px}
+  & :is(.intro-article p,.intro-article .intro-lead,.lesson-main>p:not(.formula-meaning),.task-brief p,.ai-declaration>p,.extension-card>p) {font-size:16px;line-height:1.9;color:var(--copy);overflow-wrap:anywhere}
+  & .lesson-main>p>strong {color:var(--accent);font-weight:600}
+  & .formula-card {padding:16px 12px;margin:18px 0;background:#f1f7f3;border-color:#d6e8dd;border-radius:12px}
+  & .formula-card math {color:#124e3d;font-size:clamp(22px,2vw,28px);margin:6px auto}
+  & .lesson-question span {display:inline-block;max-width:100%;text-wrap:pretty}
+  & .chart-label {font-size:16px;fill:#4b655c}
+  & .reference-card svg[viewBox="0 0 710 305"] {overflow:visible;margin:24px 0 12px}
+  & .reference-card .chart-label {font-size:22px}
+  & .reference-card .population-chart text[y="17"] {transform:translateY(-8px)}
+  & .reference-card .chart-label[y="300"] {transform:translateY(11px)}
+  & .reference-card .chart-label[y="285"] {text-anchor:end;transform:translateX(32px)}
+  & .reference-card .chart-label[x="54"] {text-anchor:start;transform:none}
+  & .reference-card svg circle {stroke-width:1.5}
+  & .reference-card .chart-legend {gap:6px 10px;font-size:12px}
+  & .lesson-main {container-type:inline-size}
+  @container (max-width:420px) { & .lesson-question span {display:inline} }
+  & :is(.panel-heading .muted,.summary-answer summary small,.objective-card li>span,.year-selects label>span,.comparison-result small,.selected-observation>span:first-child,.selected-observation small,.comparison-result>span,.summary-answer .answer-status,.timeline-facts strong small) {font-size:12px;color:var(--quiet)}
+  & :is(.summary-answer summary strong,.objective-card strong,.data-table-panel th,.timeline-facts strong,.comparison-result strong,.selected-observation strong) {color:#265b49;font-weight:600}
+  & .objective-card li>span {font-weight:600;line-height:24px}
+  & .summary-answer summary {gap:10px}
+  & .progress-text {color:var(--quiet)}
+  & .course-heading .progress-text strong {color:var(--accent)}
+  & .sidebar-section-label {line-height:1.5}
+  & .code-editor-wrap {line-height:normal}
+  & .intro-article .population-guide .rate-box p {font-size:14px}
+  & .population-guide .rate-box {min-width:0}
+  & .population-guide .rate-box>div {min-width:0}
+  & .lesson-aside .reference-card {min-width:0}
+  & .course-heading>div:first-child {min-width:0}
+  & .course-page {font-variant-numeric:tabular-nums}
+  & :is(.formula-divider,.formula-meaning,.unit-note span,.symbol-card p,.derivation ol,.symbol-card strong,.hint-item p,.hint-title p,.checklist-card>p,.self-check,.summary-notice p,.summary-answer-body>p,.submission-card>p,.extension-card details>p,.extension-intro>p,.observation-prompt p,.before-start>p,.objective-card p,.thought-box p,.compare-data p,.population-guide .rate-box p) {font-size:15px;color:var(--copy);line-height:1.8}
+  & :is(.reference-card>p,.observation-prompt>span:last-child,.platform-state small,.before-start>div,.output-tags>span,.chart-legend,.small-check,.note-panel small,.hint-index,.extension-footer,.table-actions .btn,.editor-under-actions .text-button,.submission-card .submission-footnote) {color:var(--quiet);font-size:13px;line-height:1.7}
+  & :is(.panel-heading h3,.observation-prompt h3,.symbols-title,.task-brief h3,.before-start h3,.objective-card h3,.checklist-card h3,.hint-title h3,.extension-card h3,.ai-declaration h3,.submission-card h3) {color:#1c473a;font-size:18px;line-height:1.55}
+  & .reference-card {padding:21px}
+  & .reference-card>p {margin-top:13px;padding-top:12px}
+  & .observation-prompt {padding:22px;background:#eaf3ee;border-color:#d6e7dc}
+  & .observation-prompt .mini-icon {float:left;width:29px;height:29px;margin-right:9px;color:#21634e;background:#d5e9dc}
+  & .observation-prompt h3 {margin:0;font-weight:600}
+  & .observation-prompt p+p {border-top:1px solid #cddfd4;padding-top:12px}
+  & .observation-prompt>span:last-child {margin-top:12px}
+  & .task-brief p+p {font-size:14px;margin-top:8px;color:#36634f}
+  & :is(.code-input,.code-highlight,.line-numbers) {font:14px/26px Consolas,"SFMono-Regular","Microsoft YaHei",monospace;letter-spacing:0}
+  & .line-numbers {font-size:12px}
+  & :is(.data-table-panel table,.data-table-panel td button,.data-table-panel th,.previous-code-link,.reference-link,.hint-item strong,.derivation summary,.ai-declaration label,.completion-row,.answer-status,.summary-answer summary strong,.platform-state strong,.extension-card summary,.backup-link,.year-selects select) {font-size:14px}
+  & .note-panel textarea {font-size:16px;line-height:1.8}
+  & :is(.timeline-facts small,.population-guide li small) {font-size:12px;color:var(--quiet)}
+  & :is(.intro-article h3,.objective-card strong,.unit-note strong) {font-size:17px}
+  & .ai-declaration>p+p {font-size:14px;color:var(--quiet)}
+  & :is(.lesson-grid,.intro-grid,.data-grid,.coding-grid,.summary-grid)>* {min-width:0}
+  @media(max-width:1180px) {
+    & .chapter-nav {grid-template-columns:repeat(4,minmax(0,1fr));gap:1px;background:#e5ede7}
+    & .chapter {flex-direction:row;gap:8px;background:white;padding:10px 0}
+    & :is(.intro-grid,.lesson-grid) {grid-template-columns:minmax(0,1.7fr) minmax(275px,1fr);gap:16px}
+  }
+  @media(max-width:1010px) {
+    & :is(.intro-grid,.lesson-grid,.coding-grid,.summary-grid) {grid-template-columns:minmax(0,1fr)}
+    & .lesson-aside {display:grid;grid-template-columns:1fr 1fr;align-items:start}
+    & .stage-section-heading {flex-wrap:wrap}
+  }
+  @media(max-width:700px) {
+    & main {padding:14px 15px 22px}
+    & .topbar {height:54px;padding-inline:15px}
+    & .course-progress {display:none}
+    & .course-heading h1 {font-size:23px}
+    & .course-heading>div>p {font-size:14px}
+    & .chapter-nav {margin:15px 0 19px}
+    & .chapter {flex-direction:column;gap:2px;white-space:normal;text-align:center;font-size:12px;padding:6px 1px;text-wrap:balance}
+    & .stage-section-heading {gap:13px;margin-bottom:14px}
+    & .stage-section-heading h2 {font-size:21px}
+    & .view-tabs {width:100%}
+    & .view-tabs button {padding:9px 4px;flex:1}
+    & :is(.lesson-main,.intro-article,.reference-card,.observation-prompt,.ai-declaration) {padding:19px}
+    & .lesson-question {font-size:20px}
+    & .lesson-question span {display:inline}
+    & .chapter {justify-content:flex-start}
+    & .stage-section-heading p {font-size:14px}
+    & .course-page .task-brief {padding:16px}
+    & .course-page .task-brief p {font-size:15px}
+    & .course-page .task-brief p+p {font-size:14px}
+    & .lesson-aside {display:flex;align-items:stretch}
+    & .formula-card {padding:14px 6px}
+    & .formula-card math {font-size:21px}
+    & .difference-tabs button {font-size:13px;padding-inline:5px}
+    & :is(.output-tags,.editor-under-actions,.table-actions,.code-save-bar,.chart-legend) {flex-wrap:wrap}
+    & :is(.code-input,.code-highlight) {font-size:13px}
+  }
+}
+}
