@@ -36,6 +36,7 @@ export function createRouter(service, config, metrics) {
       return send(200,{ok:true,accepted:metrics.visit(await jsonBody(req,2048),Boolean(auth))});
     }
     const user = service.authenticateSession(token, path.startsWith('/api/teacher/') ? 'teacher' : undefined);
+    if (path === '/api/teacher/seats' && method === 'GET') return send(200,{ok:true,...service.seatCounts()});
     if (path === '/api/teacher/metrics' && method === 'GET') return send(200,{ok:true,...metrics.report()});
     if (path === '/api/teacher/password' && method === 'POST') {
       rateLimit('change:'+user.id,10);

@@ -10,8 +10,8 @@ const gradeDrafts = new Map();
 const labels = { 'awaiting-review':'待评阅', queued:'等待回传', synced:'成绩与报告均已回传', 'needs-login':'等待学生重新进入 iLAB', unknown:'接收状态待核对', failed:'回传未完成', conflict:'平台记录冲突', 'sending-result':'正在回传成绩', 'sending-report':'正在回传报告' };
 function message(text) { const box = document.querySelector('#teacher-message'); box.textContent = text; box.classList.add('visible'); clearTimeout(noticeTimer); noticeTimer = setTimeout(()=>box.classList.remove('visible'),6000); }
 function token() { try { return sessionStorage.getItem(sessionKey); } catch { return null; } }
-async function api(path, body, raw = false) {
-  const response = await fetch(config.ilab.backendBaseUrl.replace(/\/$/,'') + path, { method:body === undefined ? 'GET':'POST', credentials:'omit', headers:{ ...(token() ? {Authorization:'Bearer '+token()}:{}), ...(body === undefined ? {} : {'Content-Type':'application/json'}) }, body:body === undefined ? undefined:JSON.stringify(body), signal:AbortSignal.timeout(100000) });
+async function api(path, body, raw = false, signal) {
+  const response = await fetch(config.ilab.backendBaseUrl.replace(/\/$/,'') + path, { method:body === undefined ? 'GET':'POST', credentials:'omit', headers:{ ...(token() ? {Authorization:'Bearer '+token()}:{}), ...(body === undefined ? {} : {'Content-Type':'application/json'}) }, body:body === undefined ? undefined:JSON.stringify(body), signal:signal??AbortSignal.timeout(100000) });
   if (response.status === 401 && teacher) { teacher=null; view='queue'; metrics=null; changing=false; sessionStorage.removeItem(sessionKey); render(); }
   if (raw && response.ok) return response.text();
   const data = await response.json(); if (!response.ok || !data.ok) throw new Error(data.message || '操作未完成。'); return data;
@@ -53,9 +53,53 @@ function passwordView() {
     '<label>确认新密码<input type="password" autocomplete="new-password" name="repeat" required minlength="12" maxlength="128"></label>'+
     '<button class="btn btn-primary" type="submit">保存并重新登录</button> <button class="btn btn-quiet" type="button" data-action="cancel-password">取消</button><p role="alert" id="password-error"></p></form></main>';
 }
+// Refresh only the status strip so grading drafts and focus survive each poll.
+let seatData=null, seatError=false, seatTimer, seatRequest, nextSeatCheck=0;
+function seatStrip(){
+  return '<section id="seat-strip" aria-label="五项实验实时席位"></section>';
+}
+function paintSeats(){
+  const strip=document.getElementById('seat-strip');
+  if(!strip)return;
+  const time=seatData?new Date(seatData.measuredAt).toLocaleTimeString('zh-CN',{hour12:false}):'';
+  const active=seatData?.active??'—', waiting=seatData?.waiting??'—';
+  strip.innerHTML='<div class="seat-count"><span>实验中</span><strong>'+active+'</strong>'+(seatData?' / '+seatData.limit+' 人':'')+'</div>'+
+    (seatData?'<progress aria-label="实验席位使用情况" max="'+seatData.limit+'" value="'+active+'"></progress>':'')+
+    '<div class="seat-count"><span>排队等候</span><strong>'+waiting+'</strong> 人</div>'+
+    '<small>'+(seatError?'更新失败 · '+(time?'上次成功 '+time:'正在重试'):time?'五项实验合计 · '+time+' 更新 · 每 15 秒刷新':'正在获取实验席位…')+'</small>';
+  strip.classList.toggle('seat-stale',seatError);
+}
+function watchSeats(immediate=false){
+  clearTimeout(seatTimer);
+  if(!teacher||changing||setupCode||document.hidden){
+    seatRequest?.abort();
+    seatRequest=null;
+    if(!teacher){seatData=null;seatError=false;nextSeatCheck=0}
+    return;
+  }
+  paintSeats();
+  if(seatRequest)return;
+  if(!immediate && nextSeatCheck>Date.now()){
+    seatTimer=setTimeout(()=>watchSeats(true),nextSeatCheck-Date.now());
+    return;
+  }
+  const controller=seatRequest=new AbortController();
+  api('/api/teacher/seats',undefined,false,AbortSignal.any([controller.signal,AbortSignal.timeout(10000)]))
+    .then(result=>{if(!controller.signal.aborted){seatData=result;seatError=false}})
+    .catch(()=>{if(!controller.signal.aborted)seatError=true})
+    .finally(()=>{
+      if(seatRequest!==controller)return;
+      seatRequest=null;
+      nextSeatCheck=Date.now()+15000;
+      paintSeats();
+      seatTimer=setTimeout(()=>watchSeats(true),15000);
+    });
+}
+document.addEventListener('visibilitychange',()=>watchSeats(true));
 function render() {
-  if ((changing && teacher) || setupCode) { root.innerHTML=passwordView(); return; }
-  root.innerHTML=!teacher ? loginView() : `${header()}<div class="teacher-navigation"><button class="${view==='queue'?'active':''}" data-action="queue">作品评阅</button><button class="${view==='audit'?'active':''}" data-action="audit">登录与操作记录</button><button class="${view==='visits'?'active':''}" data-action="visits">访问统计</button><button class="${view==='resources'?'active':''}" data-action="resources">系统资源监控</button><a href="../" target="_blank" rel="noopener">打开学生实验 ↗</a></div><main id="teacher-main" class="teacher-main">${view==='queue'?queueView():view==='visits'?visitorView(metrics,range):view==='resources'?resourcesView(metrics):auditView()}</main>`;
+  if ((changing && teacher) || setupCode) { root.innerHTML=passwordView(); watchSeats(); return; }
+  root.innerHTML=!teacher ? loginView() : `${header()}<div class="teacher-navigation"><button class="${view==='queue'?'active':''}" data-action="queue">作品评阅</button><button class="${view==='audit'?'active':''}" data-action="audit">登录与操作记录</button><button class="${view==='visits'?'active':''}" data-action="visits">访问统计</button><button class="${view==='resources'?'active':''}" data-action="resources">系统资源监控</button><a href="../" target="_blank" rel="noopener">打开学生实验 ↗</a></div><main id="teacher-main" class="teacher-main">${seatStrip()}${view==='queue'?queueView():view==='visits'?visitorView(metrics,range):view==='resources'?resourcesView(metrics):auditView()}</main>`;
+  watchSeats();
 }
 function rememberForm() {
   const form=document.querySelector('#grade-form'); if (!form || !selected) return;

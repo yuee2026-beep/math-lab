@@ -58,5 +58,10 @@ export function studentAccess(db, now) {
     if(kind==='start' && request(user).state==='active')return;
     throw new ApiError(429,'当前没有可用的实验席位，请返回实验页面排队或恢复操作。');
   }
-  return {request,requireActive,release};
+  function counts(){
+    const measuredAt=now();
+    const {total,active}=db.get('SELECT COUNT(*) AS total, COALESCE(SUM(active),0) AS active FROM student_access WHERE expires_at>?',measuredAt);
+    return {active,waiting:total-active,limit:LIMIT,measuredAt};
+  }
+  return {request,requireActive,release,counts};
 }

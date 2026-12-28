@@ -24,6 +24,7 @@
 - GET /api/teacher/submissions：分页、姓名/账号及状态过滤。
 - POST /api/teacher/submissions/:id/grade：最终总分、逐步分数、反馈和 confirmFinal；只允许一次发布。
 - POST /api/teacher/submissions/:id/sync、GET .../report：回传和报告下载。
+- GET /api/teacher/seats 返回五项实验的实时占用人数、等候人数、席位上限和服务器统计时间，仅教师可查。
 - GET /api/teacher/audit：分页查看登录、交互与发布/回传审计。
 
 本站 Bearer 会话保存在当前标签页 sessionStorage；数据库仅保存其摘要。平台 token 使用 Node.js AES-256-GCM 加密保存，密钥在私密环境中配置。跨源前端使用明确 CORS 来源列表，不依赖第三方 Cookie。

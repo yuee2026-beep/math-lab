@@ -76,6 +76,7 @@ export function createService({ db, config, adapter, now = Date.now, verifyTeach
       return user;
     },
     studentAccess: access.request,
+    seatCounts: access.counts,
     logout(token) {
       const user=this.authenticateSession(token);
       db.run('DELETE FROM sessions WHERE hash=?',digest(token));

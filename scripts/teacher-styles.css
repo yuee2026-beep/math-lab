@@ -4,3 +4,11 @@
 .teacher-header .brand{margin-bottom:0}.teacher-navigation>button{border:0}.queue-entry{border-top:0;border-left:0;border-right:0}.queue-entry.selected{border-left:4px solid #537858}
 
 .stat-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(280px,100%),1fr));gap:16px;margin:22px 0}.stat-card,.stat-section{padding:24px}.stat-card{display:grid;gap:12px}.stat-card strong{font-size:30px;letter-spacing:-1px;color:#21563f}.stat-card span,.stat-section p,.stat-chart small,.stat-card small{font-size:13px;color:#52695e;line-height:1.7}.stat-section{margin:18px 0;min-width:0}.stat-section h2{font-size:19px;margin:0 0 18px}.stat-switch{display:flex;gap:8px;flex-wrap:wrap}.stat-chart{display:flex;align-items:end;gap:10px;overflow:auto;padding:10px 0}.stat-chart>div{display:grid;justify-items:center;gap:7px;flex:1;min-width:max-content;font-size:12px}.stat-chart i{background:#407957;border-radius:5px 5px 0 0;width:68%;min-height:2px}.stat-row{display:grid;grid-template-columns:1fr 3fr 1fr;gap:12px;align-items:center;font-size:14px;margin:15px 0}.stat-row b{text-align:right}.stat-card meter,.stat-row meter{width:100%;height:18px;accent-color:#35714e}.stat-warn{color:#8a4612;background:#fff1d9;padding:12px;border-radius:8px}.teacher-table td.stat-trail{white-space:normal;min-width:200px;max-width:520px}.teacher-navigation{flex-wrap:wrap}
+
+#seat-strip{display:flex;align-items:center;gap:18px;flex-wrap:wrap;padding:14px 20px;margin:0 0 26px;border:1px solid #dbe6da;border-radius:14px;background:#f1f6ee;color:#456453;font-variant-numeric:tabular-nums}
+#seat-strip .seat-count{display:flex;align-items:baseline;gap:7px;font-size:13px;white-space:nowrap}
+#seat-strip strong{font-size:22px;line-height:1.25;color:#174f42}
+#seat-strip progress{width:clamp(90px,12vw,180px);height:8px;accent-color:#28634c}
+#seat-strip small{margin-left:auto;font-size:12px;color:#516a5b}
+#seat-strip.seat-stale small{color:#915218}
+@media(max-width:750px){#seat-strip{gap:10px 18px;padding:14px;justify-content:space-between}#seat-strip progress{order:2;width:100%}#seat-strip small{order:3;margin:0}#seat-strip .seat-count{gap:5px}#seat-strip strong{font-size:19px}}
