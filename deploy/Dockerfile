@@ -4,7 +4,7 @@ COPY package.json index.html config.json ./
 COPY src ./src
 COPY assets ./assets
 COPY teacher ./teacher
-COPY scripts/build.mjs ./scripts/build.mjs
+COPY scripts ./scripts
 COPY backend ./backend
 RUN node scripts/build.mjs && mkdir -p /data && chown node:node /data
 ENV NODE_ENV=production HOST=0.0.0.0 PORT=3000 DATABASE_PATH=/data/math-lab.sqlite

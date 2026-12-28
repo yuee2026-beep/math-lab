@@ -7,3 +7,5 @@
 body:has(#lab5)>.course-link{margin-left:calc(var(--sidebar) + 20px);margin-right:20px}
 @media(max-width:820px){body:has(#lab5)>.course-link{margin:12px}}
 @media print{.course-link{display:none!important}}
+
+.course-link>button{padding:7px 13px;border:1px solid #b0c8b0;border-radius:8px;background:#fff;color:#265538;cursor:pointer}.course-link>button:disabled{opacity:.7;cursor:default}.course-link>span{font-variant-numeric:tabular-nums}

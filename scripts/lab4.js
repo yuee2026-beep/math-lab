@@ -73,7 +73,7 @@ function curves(series,axis){
 }
 function step(){
  switch(i){
- case 0:return `<p>一根光纤可以同时传送多路信号，每一路使用不同的波长。接收端用光栅把它们分开，这叫波分解复用。</p><div class="split"><div class="scene"><div id="beam">${beam()}</div><label>拖动波长，观察虚线和接收位置<input type="range" min="1525" max="1570" step=".5" value="${d.wave}" id="wave"></label><small>入射角固定为 51°。示意图放大了方向差异，颜色用来区分红外波长。角度相对基底法线，负号表示偏向另一侧。</small></div><div><h3>你的设计任务</h3><p>让尽可能多的光进入指定的透射方向。假设光纤送来 1 mW 光功率，效率为 50% 时，目标方向只得到 0.5 mW。</p><div class="gn"><b>希望同时做到</b><p>① 更多光到达目标通道。<br>② 波长和角度改变时仍然高效。<br>③ 偏振改变时功率尽量稳定。</p></div><p>接下来先搭建结构，再用计算结果判断它能否胜任。</p></div></div>`
+ case 0:return `<p>一根光纤可以同时传送多路信号，每一路使用不同的波长。接收端用光栅把它们分开，这叫波分解复用。</p><div class="split"><div class="scene"><div id="beam">${beam()}</div><label>拖动波长，观察虚线和接收位置<input type="range" min="1525" max="1570" step=".5" value="${d.wave}" id="wave"></label><small>入射角固定为 51°。示意图放大了方向差异，颜色用来区分红外波长。角度相对基底法线，负号表示偏向另一侧。</small></div><div><h3>设计要求</h3><p>让尽可能多的光进入指定的透射方向。假设光纤送来 1 mW 光功率，效率为 50% 时，目标方向只得到 0.5 mW。</p><div class="gn"><b>希望同时做到</b><p>① 更多光到达目标通道。<br>② 波长和角度改变时仍然高效。<br>③ 偏振改变时功率尽量稳定。</p></div><p>接下来先搭建结构，再用计算结果判断它能否胜任。</p></div></div>`
  case 1:return `<p>光从空气一侧照向光栅。每隔 1064 nm 重复一个三层梯形，沟槽中是空气。底层和顶层是二氧化硅（SiO₂），中层是二氧化钛（TiO₂）。先调底角，再改变高度，观察顶宽。</p><div class="split"><div class="scene" id="shape">${shape(d.x)}</div><div>${controls()}<div class="actions">${button('restore','恢复初始尺寸',true)}${button('trial','试算我的结构')}</div><div id="trial">${d.trial?'63 点试算　'+summary(d.trial):''}</div></div></div><p>网页版可调节尺寸、观察顶宽。后续采用预计算数据，从初始结构出发。自定义尺寸实时优化请使用本机计算版。</p>`
  case 2:return `<p>波长 1525–1570 nm，入射角 47°–55°，任意组合。TE 的电场垂直于入射面，TM 的电场平行于入射面。光栅把光分到多个方向，零级沿普通折射方向，本实验只统计进入<b>正一级透射方向</b>的功率占比。</p>${rules}<p>初始尺寸（w、h₁、h₂、h₃、β）　${dimensions(start)}</p>${button('base','计算初始结构')}${d.base?comparison([['初始',metrics(data.initial)]])+maps(data.initial):''}<p>读取预先用 RCWA 电磁场求解器计算的 3003 个工况，现场统计各项指标。偏振差取同一工况下两种效率之差的绝对值，再找最大值。</p>`
  case 3:return `<p>保持底宽 790 nm、底层 180 nm、顶层 220 nm 和底角 82.7°。先选两个不同高度试算，再看完整曲线。预测一下，最高的梯形会表现最好吗？</p>
@@ -81,7 +81,7 @@ function step(){
  ${d.trials.length?comparison(d.trials.map(h=>[h+' nm',data.scan.find(r=>r[0]===h).slice(1)])):''}
  ${d.scan?curves(data.scan,'中层高度（nm）')+'<div id="current4">'+comparison([['当前 '+d.h+' nm',data.scan.find(r=>r[0]===d.h).slice(1)]])+`</div><p>绿色与橙色曲线都不低于 90%，且右图最大差不超过 3 个百分点时，才满足基本目标。拖动滑块核对具体读数。</p>`:''}
  <small>预计算扫描 · 900–1450 nm，间隔 5 nm，每个高度取 9 × 7 个工况。第 6 步在密网格上复核。</small>`
- case 4:return `<p>每个尺寸只选 20 个值，全部组合也很难逐一试算。先向 AI 说明目标，再用物理计算检验建议。</p><label>可编辑的提问模板<textarea id="prompt" rows="4">${e(d.prompt)}</textarea></label>${button('copy','复制提问',true)} <small>粘贴到你使用的 AI 工具中。网页不会自动发送内容。</small><label>记录 AI 建议与自己的选择理由<textarea id="ai" placeholder="它建议优先改善哪项指标？你准备怎样检验？">${e(d.ai)}</textarea></label>
+ case 4:return `<p>每个尺寸只选 20 个值，全部组合也很难逐一试算。先向 AI 说明目标，再用物理计算检验建议。</p><label>可编辑的提问模板<textarea id="prompt" rows="4">${e(d.prompt)}</textarea></label>${button('copy','复制提问',true)} <small>粘贴到你使用的 AI 工具中。网页不会自动发送内容。</small><label>记录 AI 建议与自己的选择理由<textarea id="ai" placeholder="AI 建议优先改善哪项指标？如何验证该建议？">${e(d.ai)}</textarea></label>
  <h3>选择设计策略</h3><div class="actions">${Object.entries(modes).map(([k,t])=>button(k,t,d.weight!==k)).join('')}</div><p>${{A:'兼顾最低效率、平均效率与偏振差。',B:'给两种偏振中较低的效率更大权重。',C:'给同一工况下的偏振差更大权重。'}[d.weight]}权重表达偏好，实际结果仍要验证。</p>
  <div class="actions">${button('play','回放 30 代联合搜索') }${button('custom','从第 2 步尺寸实时优化',true)}</div><small>网页回放使用差分进化的预计算记录，每次用 9 个工况筛选。</small><div id="history">${historyView()}</div>`
  case 5:return !d.run?`<p>先在第 5 步完成一次搜索，选定要验证的结构。</p><a class="btn btn-primary" href="${url(4)}">去做联合设计</a>`:`<p>锁定五个尺寸，关闭优化器。按 0.5 nm 和 0.25° 的间隔检查 91 × 33 个工况，检验粗搜索是否漏掉了低效率区域。${d.source==='差分进化回放'?'回放方案使用独立预计算数据。':'自定义方案由本机实时复算。'}</p>${rules}<p>${modes[d.weight]}　${dimensions(d.run.at(-1).slice(1,6))}</p>${button('verify','验证 3003 个工况')}${d.verified?comparison(results())+maps(d.verified)+button('csv','下载逐点数据',true):''}<p>单参数对照固定为扫描中平均效率最高的高度。全域验证采用同一精度，未达标的设计也可以提交，请说明限制因素。</p>`
@@ -113,7 +113,7 @@ function report(){
  ...responses().map((answer,j)=>titles[j]+'　'+answer),'设计评价与心得　'+d.note].join('\n')
 }
 function finalView(){
- return `<p>已确认 ${count()} / 6 个环节。${questions.map((_,j)=>d.done[j]?'':`<a href="${url(j)}">补做「${titles[j]}」 </a>`).join('')}</p><label>设计评价与心得<textarea id="note" placeholder="比较初始结构和你的方案。最难满足的条件是什么？下一次会怎样调整？">${e(d.note)}</textarea></label><pre id="report">${e(report())}</pre>${d.verified?maps(d.verified):''}<div class="actions">${button('submit','保存报告到本机')}${button('download','下载文字报告',true)}${button('print','打印 / 保存 PDF',true)}</div><p>${globalThis.courseAPI?.student?'正式提交请使用页面上方的「提交报告给教师」。本机保存不会发送给教师。':''}</p><p id="receipt">${d.final?'报告已保存到本机 · '+new Date(d.final).toLocaleString()+'。教师参考设计通过进阶目标，双偏振最低约 95.92%，最大差约 0.54 个百分点。':'本地报告仅保存在当前浏览器。'}</p>`
+ return `<p>已确认 ${count()} / 6 个环节。${questions.map((_,j)=>d.done[j]?'':`<a href="${url(j)}">补做「${titles[j]}」 </a>`).join('')}</p><label>设计评价与心得<textarea id="note" placeholder="比较初始结构和优化方案。最难满足的条件是什么？下一次会怎样调整？">${e(d.note)}</textarea></label><pre id="report">${e(report())}</pre>${d.verified?maps(d.verified):''}<div class="actions">${button('submit','保存报告到本机')}${button('download','下载文字报告',true)}${button('print','打印 / 保存 PDF',true)}</div><p>${globalThis.courseAPI?.student?'正式提交请使用页面上方的「提交报告给教师」。本机保存不会发送给教师。':''}</p><p id="receipt">${d.final?'报告已保存到本机 · '+new Date(d.final).toLocaleString()+'。教师参考设计通过进阶目标，双偏振最低约 95.92%，最大差约 0.54 个百分点。':'本地报告仅保存在当前浏览器。'}</p>`
 }
 function quiz(){
  const q=questions[i]
@@ -131,7 +131,7 @@ function progress(){
 function show(){
  if(!$('#work4'))return
  progress()
- $('#work4').innerHTML=`<h2>${i===6?'我的光栅设计报告':questions[i][0]}</h2>${i===6?finalView():step()}<p class="${pending?'gn':'bad'}" role="status" id="msg4">${pending||message}</p>${i===6?'':quiz()}`
+ $('#work4').innerHTML=`<h2>${i===6?'光栅设计实验报告':questions[i][0]}</h2>${i===6?finalView():step()}<p class="${pending?'gn':'bad'}" role="status" id="msg4">${pending||message}</p>${i===6?'':quiz()}`
  paint(i===2?data.initial:d.verified)
  if(document.querySelector('#lab4')?.hasAttribute?.('data-submitted'))globalThis.courseAPI?.lockOptics?.()
 }

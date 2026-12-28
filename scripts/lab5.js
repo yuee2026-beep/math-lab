@@ -36,7 +36,7 @@ function paint(rows){
 
 const key='mojing.grating5.pages.v1',names=['随机搜索','梯度下降','差分进化'],colors=['#116960','#bf602c','#5058a0']
 const titles=['结构建模','RCWA 求解','目标函数','算法对比','独立验证','工程复核','实验报告']
-const heads=['怎样用五个参数描述一块光栅？','保留多少个空间谐波才够？','怎样让算法重视最差工况？','相同的计算预算，哪种算法表现更好？','锁定尺寸后，密集采样还能达标吗？','加上真实厚度和镀膜，结论会变吗？','我的光栅优化报告']
+const heads=['怎样用五个参数描述一块光栅？','保留多少个空间谐波才够？','怎样让算法重视最差工况？','相同的计算预算，哪种算法表现更好？','锁定尺寸后，密集采样还能达标吗？','加上真实厚度和镀膜，结论会变吗？','光栅优化实验报告']
 const questions=[
 ['固定底宽和高度，增大底角会怎样？','顶宽减小','顶宽增大',1,'底角越接近 90°，两侧向内收缩得越少。'],
 ['能量守恒误差很小，能说明正一级效率已经收敛吗？','不能，还要比较截断阶数','能，功率守恒就够了',0,'总功率守恒时，各级次之间的功率分配仍可能随截断阶数变化。'],
@@ -88,11 +88,11 @@ print(v.min(axis=0), err.max())</pre>在本地 math-lab 目录中运行，可对
  <div class="actions">${btn('base','查看四组截断阶数')}</div>${baseline()}${note(1,'比较 M = 7 和 9 时的效率变化，为什么还需要检查切片数？')}`
  if(i===2)return `<p>把最低效率、平均效率和偏振差组合成一个要最小化的损失。效率均以 0 到 1 的小数代入。拖动滑块，观察各项对初始结构评分的影响。</p>
  <div class="split"><div class="scene" id="score">${score()}</div><div>${['最低效率 a','平均效率 b','最大偏振差 c'].map((t,j)=>`<label>${t}<span class="grow"><input type="range" min="0" max="100" value="${d.w[j]}" data-w="${j}"><output>${d.w[j]}</output></span></label>`).join('')}</div></div>${rules}
- <h3>向 AI 提问</h3><p>复制下面的问题到你使用的 AI 工具。核对它是否同时考虑了几何约束和偏振差，再记录你的判断。</p><pre>三层光栅参数为 ${dims(d.x)}，顶宽至少 100 nm。请用 Python 写出评价双偏振正一级效率的损失函数，权重为 ${d.w.join('、')}。解释如何处理不可行解，并设计一个能发现偏振差计算错误的测试。</pre>${note(2,'记录 AI 的建议、你的检查结果和选择权重的理由。')}`
+ <h3>向 AI 提问</h3><p>请将下列问题复制到所使用的 AI 工具。核对它是否同时考虑了几何约束和偏振差，并记录判断依据。</p><pre>三层光栅参数为 ${dims(d.x)}，顶宽至少 100 nm。请用 Python 写出评价双偏振正一级效率的损失函数，权重为 ${d.w.join('、')}。解释如何处理不可行解，并设计一个能发现偏振差计算错误的测试。</pre>${note(2,'记录 AI 的建议、你的检查结果和选择权重的理由。')}`
  if(i===3)return `<p>从同一组尺寸出发，随机搜索在邻域内抽样，梯度下降用单边差分估计方向，差分进化用 8 个个体进行变异、交叉与选择。每次求解都计算 9 个工况，差分探测也计入预算。</p>
  <div class="gn">${dims(d.x)}<br>权重 ${d.w.join(' / ')}　·　M = 5　·　30 片　·　随机种子 42</div>
  <div class="actions"><label>每种算法的求解次数　<select id="budget">${[24,48,96].map(n=>`<option ${n===d.n?'selected':''}>${n}</option>`).join('')}</select></label>${btn('opt','回放三种算法')}</div>
- ${compare()}${note(3,'比较下降速度和最终损失。你选择了哪个方案，为什么？')}`
+ ${compare()}${note(3,'比较下降速度和最终损失。说明方案选择及其依据。')}`
  if(i===4)return selected+`<p>保持尺寸不变，将波长步长缩小至 0.5 nm，角度步长缩小至 0.25°。用 M = 9 和 50 片重新计算 91 × 33 个工况。密网格包含原来的 9 点，采样和求解精度都会影响结果。</p>${rules}<div class="actions">${x?btn('verify','读取 3003 个工况'):''}${d.verify?btn('csv','下载工况 CSV',true):''}</div>${verify()}${note(4,'指出最差波长和角度，并判断方案达到哪一级目标。')}`
  if(i===5)return selected+`<p>保留空气侧从光栅入射的方向，将基底改为 858 μm 石英，背面出射到空气。比较裸衬底和背面镀膜两种情况。这里采用相干传播，M = 5、30 片，31 个波长 × 5 个角度仅用于抽样比较，可能漏掉厚基底的干涉条纹。</p>
  <details><summary>14 层增透膜参数</summary>从基底向空气依次交替使用 TiO₂ 和 SiO₂，厚度依次为 723、458、646、302、301、434、290、276、191、188、139、168、191、471 nm。</details>
@@ -207,7 +207,7 @@ $('#lab5').onclick=async e=>{
   if(d.w.join()!=='50,20,30'){clearFrom(2);d.w=[50,20,30]}
  }else if(a==='check'){
   let q=questions[i],ok=[top(d.x)>=100,d.base,d.w.some(Boolean),d.opt,d.verify,d.device&&d.tol][i]
-  let why=d.ans[i]!==q[3]?(d.ans[i]==null?'请先选择答案。':'再想一想。'+q[4]):!ok?'请先完成本页计算或修正参数。':i&&!d.notes[i]?.trim()?'请写下你的观察。':''
+  let why=d.ans[i]!==q[3]?(d.ans[i]==null?'请先选择答案。':'请复核计算依据。'+q[4]):!ok?'请先完成本页计算或修正参数。':i&&!d.notes[i]?.trim()?'请记录实验观察结果。':''
   if(why){$('#feedback').textContent=why;return}
   if(!d.done[i])globalThis.courseAPI?.confirmStep?.(5)
   d.done[i]=true

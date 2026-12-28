@@ -24,4 +24,4 @@ const server = http.createServer(async (req, res) => {
     res.end(req.method === 'HEAD' ? undefined : body);
   } catch { res.writeHead(404).end('Not found'); }
 });
-server.listen(port, '127.0.0.1', () => console.log(`模境实验室： http://127.0.0.1:${port}${base}`));
+server.listen(port, '127.0.0.1', () => console.log(`工程建模与优化实验室： http://127.0.0.1:${port}${base}`));

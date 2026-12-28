@@ -46,7 +46,7 @@ export function heroArt() {
     <circle cx="381" cy="48" r="12" fill="#245f4e" fill-opacity=".08"/>
     <rect x="261" y="215" width="144" height="38" rx="10" fill="white" stroke="#dce4d4"/>
     <circle cx="278" cy="234" r="3" fill="#71975a"/>
-    <text x="291" y="238" fill="#596d54" font-size="11" font-family="sans-serif">让数据，检验你的假设</text>
+    <text x="291" y="238" fill="#596d54" font-size="11" font-family="sans-serif">观测值与模型预测值</text>
   </svg>`;
 }
 

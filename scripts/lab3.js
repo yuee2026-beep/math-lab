@@ -265,7 +265,7 @@ function render(){
  <aside class="panel"><h3>${['改变边界条件','调节邻点','方程组与手算值','控制迭代','观察方式','选择误差图','上电极形状'][i]}</h3><div id="controls">${controls()}</div><div id="stat" class="stat">正在计算…</div><div id="extra"></div><details><summary>原理与提示</summary><div class="formula">${guide[i]}</div><p>${h}</p></details></aside></div>
  <section class="panel lower"><div class="pair"><div><div class="kicker">随堂检验</div><h3>${quiz[i][0]}</h3><div id="answers">${buttons(quiz[i][1].map((x,j)=>['ans'+j,x]),'ans'+t.ans)}</div><div class="actions">${btn('grade','提交批阅')}${btn('done',t.done?'更新本节记录':'确认完成')}</div><div class="feedback" id="feedback" role="status">${t.done?'已完成，报告中已保存本节记录。':t.pass?'回答正确，请确认完成。':''}</div></div>
  <div><label for="note">实验记录 · ${n}</label><textarea id="note" data-text="note" placeholder="写下推导、观察与解释，自动汇入实验报告。">${esc(t.note)}</textarea></div></div>
- <details><summary>选做 · AI 辅助编程与推导</summary><p>复制下面的问题到你使用的 AI 工具，运行并核对回答。</p><textarea readonly id="prompt">${ai} ${i===5?'区域为 [0,2] × [0,1]，顶边为 100 sin(πx/2) V，其余三边接地。':i===6?'区域为 0 ≤ x ≤ 2、0 ≤ y ≤ g(x)，曲线上电极为 100 V，其余三边接地。':i===0?'顶边 100 V，底边接地，请分别考虑两侧绝缘和两侧接地。':'矩形基准区域为 [0,2] × [0,1]，顶边 100 V，其余三边接地。'}请给出推导、MATLAB 示例和一项独立检验。</textarea><div class="actions">${btn('copy','复制问题')}</div><textarea data-text="code" placeholder="粘贴 MATLAB 代码或记录 AI 建议、修改和验证结果">${esc(t.code)}</textarea></details>
+ <details><summary>选做 · AI 辅助编程与推导</summary><p>请将下列问题复制到所使用的 AI 工具，运行并核对回答。</p><textarea readonly id="prompt">${ai} ${i===5?'区域为 [0,2] × [0,1]，顶边为 100 sin(πx/2) V，其余三边接地。':i===6?'区域为 0 ≤ x ≤ 2、0 ≤ y ≤ g(x)，曲线上电极为 100 V，其余三边接地。':i===0?'顶边 100 V，底边接地，请分别考虑两侧绝缘和两侧接地。':'矩形基准区域为 [0,2] × [0,1]，顶边 100 V，其余三边接地。'}请给出推导、MATLAB 示例和一项独立检验。</textarea><div class="actions">${btn('copy','复制问题')}</div><textarea data-text="code" placeholder="粘贴 MATLAB 代码或记录 AI 建议、修改和验证结果">${esc(t.code)}</textarea></details>
  <div class="actions">${filesMap[i].map(k=>btn('file:'+k,'下载 lab3_'+k+'.m')).join('')}${btn('png','保存当前图像')}</div></section>`
  bindCanvas();request()
 }
@@ -441,7 +441,7 @@ $('main').onclick=async e=>{
  if(a==='copy'){let z=$('prompt');try{await navigator.clipboard.writeText(z.value);el.textContent='已复制'}catch{z.select();el.textContent='已选中，请手动复制'}return}
  if(locked()&&(a.startsWith('ans')||a==='grade'||a==='done'))return
  if(a.startsWith('ans')){
-   t.ans=+a[3];t.pass=t.done=false;msg.textContent='点击提交批阅，检查你的选择。';msg.className='feedback'
+   t.ans=+a[3];t.pass=t.done=false;msg.textContent='提交后可查看本题反馈。';msg.className='feedback'
    for(let b of $('answers').querySelectorAll('button'))b.classList.toggle('sel',b===el)
    nav();save();return
  }

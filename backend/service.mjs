@@ -1,3 +1,5 @@
+import {persistSnapshot,restoreSnapshot} from './snapshots.mjs';
+import {experimentFor} from './course-model.mjs';
 import { randomId, digest, passwordHash, passwordMatches, tokenVault } from './security.mjs';
 import { ApiError, identifier, text, STEP_TITLES, validateSnapshot, validateGrade, toIlabPayload, reportText } from './model.mjs';
 const stable = value => JSON.stringify(value, function (_key, item) { return item && typeof item === 'object' && !Array.isArray(item) ? Object.fromEntries(Object.keys(item).sort().map(k => [k, item[k]])) : item; });
@@ -9,12 +11,14 @@ export function createService({ db, config, adapter, now = Date.now, verifyTeach
   function loadSubmission(id) {
     const row = db.get('SELECT * FROM submissions WHERE id=?', id);
     if (!row) throw new ApiError(404, '未找到提交记录。');
-    return { ...row, snapshot: JSON.parse(row.snapshot) };
+    return { ...row, snapshot: restoreSnapshot(db,row) };
   }
   function publicSubmission(row) {
+    const info = row.student_json ? {student:JSON.parse(row.student_json),title:row.title,experimentId:row.experiment_id}
+      : typeof row.snapshot==='string' ? JSON.parse(row.snapshot) : row.snapshot;
     const grade = db.get('SELECT data,graded_at FROM grades WHERE submission_id=?', row.id);
     const sync = db.get('SELECT state,result_receipt,report_receipt,last_error,updated_at FROM outbox WHERE submission_id=?', row.id);
-    return { id: row.id, attemptId: row.attempt_id, submittedAt: row.submitted_at, student: row.student_json ? JSON.parse(row.student_json) : (typeof row.snapshot === 'string' ? JSON.parse(row.snapshot) : row.snapshot).student, status: grade ? 'graded' : 'awaiting-review', grade: grade ? { ...JSON.parse(grade.data), gradedAt: grade.graded_at } : null, sync: sync ? { state: sync.state, resultReceipt: sync.result_receipt, reportReceipt: sync.report_receipt, message: sync.last_error } : { state: 'awaiting-review' } };
+    return { id: row.id, attemptId: row.attempt_id, submittedAt: row.submitted_at, student: info.student, title:info.title, experimentId:info.experimentId, status: grade ? 'graded' : 'awaiting-review', grade: grade ? { ...JSON.parse(grade.data), gradedAt: grade.graded_at } : null, sync: sync ? { state: sync.state, resultReceipt: sync.result_receipt, reportReceipt: sync.report_receipt, message: sync.last_error } : { state: 'awaiting-review' } };
   }
   function issueSession(user, method) {
     const token = randomId(), expiresAt = now() + config.sessionMs;
@@ -97,6 +101,10 @@ export function createService({ db, config, adapter, now = Date.now, verifyTeach
       if (!['start', 'heartbeat', 'stop', 'save', 'hint','batch'].includes(kind) || (kind === 'start' && !Object.hasOwn(STEP_TITLES,stepId))) throw new ApiError(400, '学习事件无效。');
       if (db.get('SELECT id FROM submissions WHERE user_id=? AND attempt_id=?', user.id, attemptId)) return;
       db.transaction(() => {
+        if(kind==='start'){
+          const first=db.get('SELECT step_id FROM learning_steps WHERE attempt_id=? AND user_id=? LIMIT 1',attemptId,user.id);
+          if(first && experimentFor(first.step_id)!==experimentFor(stepId))throw new ApiError(409,'请为本实验新建独立记录。');
+        }
         if (kind==='start' || kind==='stop' || kind==='heartbeat') tick(user,attemptId,kind==='heartbeat');
         if (kind === 'start') {
           db.run('INSERT INTO attempts(id,user_id,started_at,last_tick,active_step) VALUES(?,?,?,?,?) ON CONFLICT(id,user_id) DO UPDATE SET active_step=excluded.active_step,last_tick=excluded.last_tick',attemptId,user.id,now(),now(),stepId);
@@ -112,7 +120,7 @@ export function createService({ db, config, adapter, now = Date.now, verifyTeach
       const existing = db.get('SELECT * FROM submissions WHERE user_id=? AND attempt_id=?', user.id, input.attemptId);
       if (existing) {
         const stored = JSON.parse(existing.snapshot);
-        if (stored.snapshotId !== input.snapshotId) throw new ApiError(409, '本次实验已有最终提交，请在学习记录中新建实验记录后再提交。');
+        if (stored.experimentId !== input.experimentId || stored.snapshotId !== input.snapshotId) throw new ApiError(409, '本次实验已有最终提交，请在学习记录中新建实验记录后再提交。');
         return { ...publicSubmission(existing), receiptId: existing.id, receivedAt: existing.submitted_at };
       }
       const row = db.transaction(() => {
@@ -121,7 +129,7 @@ export function createService({ db, config, adapter, now = Date.now, verifyTeach
         const steps = db.all('SELECT * FROM learning_steps WHERE user_id=? AND attempt_id=? ORDER BY started_at,step_id', user.id, input.attemptId);
         const snapshot = validateSnapshot(input, user, attempt, steps, now());
         const id = `ML_${randomId()}`.replaceAll('-', '_');
-        db.run('INSERT INTO submissions VALUES(?,?,?,?,?)', id, user.id, input.attemptId, JSON.stringify(snapshot), now());
+        persistSnapshot(db,id,user.id,snapshot,now());
         audit(user, 'submission-received', id);
         return db.get('SELECT * FROM submissions WHERE id=?', id);
       });
@@ -138,7 +146,7 @@ export function createService({ db, config, adapter, now = Date.now, verifyTeach
       if (status === 'needs-sync') where.push("EXISTS(SELECT 1 FROM outbox o WHERE o.submission_id=s.id AND o.state!='synced')");
       const from = ' FROM submissions s JOIN users u ON u.id=s.user_id' + (where.length ? ' WHERE ' + where.join(' AND ') : '');
       const count = db.get('SELECT COUNT(*) AS count' + from, ...args).count;
-      const rows = db.all("SELECT s.id,s.user_id,s.attempt_id,s.submitted_at,json_extract(s.snapshot,'$.student') AS student_json" + from + ' ORDER BY s.submitted_at DESC,s.id DESC LIMIT ? OFFSET ?', ...args, limit, (page - 1) * limit);
+      const rows = db.all("SELECT s.id,s.user_id,s.attempt_id,s.submitted_at,json_extract(s.snapshot,'$.student') AS student_json,json_extract(s.snapshot,'$.title') AS title,json_extract(s.snapshot,'$.experimentId') AS experiment_id" + from + ' ORDER BY s.submitted_at DESC,s.id DESC LIMIT ? OFFSET ?', ...args, limit, (page - 1) * limit);
       return { submissions: rows.map(publicSubmission), pagination: { page, limit, total: count } };
     },
     detail(user, id) {
@@ -215,7 +223,7 @@ export function createService({ db, config, adapter, now = Date.now, verifyTeach
         if (!current.report_receipt) {
           update('sending-report');
           const grade = JSON.parse(db.get('SELECT data FROM grades WHERE submission_id=?', id).data);
-          const receipt = await call('attach', id, reportText(submission, grade));
+          const receipt = await call('attach', id, reportText(submission, grade), submission.snapshot.title);
           db.run('UPDATE outbox SET report_receipt=? WHERE submission_id=?', receipt, id);
         }
         update('synced'); audit(user, 'ilab-synced', id);

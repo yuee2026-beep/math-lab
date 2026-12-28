@@ -1,6 +1,6 @@
 {
   "mode": "connected",
-  "siteName": "模境实验室",
+  "siteName": "人工智能辅助工程建模与优化设计虚拟仿真实验系统",
   "ilab": {
     "enabled": true,
     "backendBaseUrl": "https://math-lab-14447.mojing-math-lab.workers.dev",

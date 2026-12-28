@@ -12,6 +12,7 @@ const files = {
   "lab1.pdf": "lectures/lab1.pdf",
   "app.js": "src/app.js",
   "content.js": "src/content.js",
+  "catalog.js": "src/catalog.js",
   "course.js": "src/course.js",
   "descent.js": "src/descent.js",
   "descentPlot.js": "src/descentPlot.js",
