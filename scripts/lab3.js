@@ -917,11 +917,23 @@ function aiStudy3(step){
  const notice=step===tips.length-1?'<div class="ai-use-notice" style="border-top:1px solid #cbded3;margin-top:10px;padding-top:10px"><strong>本次实验的 AI 使用声明</strong><br>善用 AI 辅助学习、分析问题和完成任务，是一项必备技能。请在使用 AI 的过程中保持独立思考，主动验证其给出的结果。<br>请如实记录使用的工具、用途和核验过程。未使用 AI 时，使用次数填 0。</div>':''
  return `<div class="ai-study noprint" style="margin:14px 0 18px;padding:12px 16px;border-left:3px solid #659980;border-radius:0 10px 10px 0;background:#f0f6f2;color:#344e46;font-size:15px;line-height:1.8"><span>${tips[step]}</span>${notice}</div>`
 }
+function fieldDirectionIntro(){
+ const component=axis=>`<math display="inline" aria-label="电场的 ${axis} 分量等于电势对 ${axis} 的偏导数的相反数"><msub><mi>E</mi><mi>${axis}</mi></msub><mo>=</mo><mo>−</mo><mfrac displaystyle="true"><mrow><mo>∂</mo><mi>V</mi></mrow><mrow><mo>∂</mo><mi>${axis}</mi></mrow></mfrac></math>`
+ return `<div class="fd3"><section class="panel">
+<div class="kicker">01　电场方向</div><h2>电场方向是怎样确定的？</h2>
+<p>通过 Jacobi 迭代，我们已经求出了矩形区域中各个网格点的电势。那么，能否利用这些电势数据，进一步确定电场的方向和大小？</p>
+<p>电场与电势的关系为</p>
+<div class="math" style="text-align:center"><span style="display:inline-block;border:1.5px solid currentColor;padding:2px 18px;border-radius:5px;font-size:1.25em"><b>E</b> = −∇<i>V</i></span></div>
+<p>在二维空间中，电场沿 x 和 y 方向的分量分别为</p>
+<div class="math" style="display:flex;align-items:center;justify-content:center;flex-wrap:wrap;gap:14px 36px;font-size:21px">${component('x')}${component('y')}</div>
+<p>梯度指向电势增加最快的方向，<strong>负梯度指向电势降低最快的方向</strong>。这就是电场的方向。</p>
+</section></div>`
+}
 function render(){
  clearTimeout(smallTimerJ);clearTimeout(compareTimerJ);clearTimeout(peakTimerFD);clearTimeout(derivationTimerFD);clearTimeout(timer);playing=false;seq++;busy=false;f=null;pick=null;nav();$('err').textContent=''
  if(i===7)return report()
  const [q,s,h,n,ai]=lessons[i],t=task()
- $('main').innerHTML=`${i===3?jacobiPage():i===0?intro3:(i===1||i===2)?(i===1?fdIntro:threeLesson(t))+'<div hidden><canvas id="cv"></canvas><div id="plots"></div><div id="records"></div><div id="stat"></div><div id="cap"></div><div id="extra"></div></div>':`<div class="grid3"><section class="panel"><div class="kicker">${i===0?"对照实验　/　先预测，再验证":"实验三　/　0"+(i+1)+"　"+titles[i]}</div><h2>${q}</h2><p class="sub">${s}</p>${i===0?'<div class="introTrial3">底边为 0 V，顶边为 100 V，高度为 1 m。以米为单位，V(x,y) = 100y。中心 B 位于半高处，所以 <b>V<sub>B</sub> = 100 × 0.5 = 50 V</b>。</div>':''} ${i===0?'<div id="compare3"></div>':''}<div class="plot"><canvas id="cv" aria-label="${q}"></canvas></div><figcaption id="cap"></figcaption><div id="plots"></div><div id="records"></div></section>
+ $('main').innerHTML=`${i===4?fieldDirectionIntro():''}${i===3?jacobiPage():i===0?intro3:(i===1||i===2)?(i===1?fdIntro:threeLesson(t))+'<div hidden><canvas id="cv"></canvas><div id="plots"></div><div id="records"></div><div id="stat"></div><div id="cap"></div><div id="extra"></div></div>':`<div class="grid3"><section class="panel"><div class="kicker">${i===0?"对照实验　/　先预测，再验证":"实验三　/　0"+(i+1)+"　"+titles[i]}</div><h2>${q}</h2><p class="sub">${s}</p>${i===0?'<div class="introTrial3">底边为 0 V，顶边为 100 V，高度为 1 m。以米为单位，V(x,y) = 100y。中心 B 位于半高处，所以 <b>V<sub>B</sub> = 100 × 0.5 = 50 V</b>。</div>':''} ${i===0?'<div id="compare3"></div>':''}<div class="plot"><canvas id="cv" aria-label="${q}"></canvas></div><figcaption id="cap"></figcaption><div id="plots"></div><div id="records"></div></section>
  <aside class="panel"><h3 id="phase3">${[verified3(t)?'比较两种边界':'你的预测','调节邻点','方程组与手算值','控制迭代','观察方式','选择误差图','上电极形状'][i]}</h3><div id="controls">${controls()}</div><div id="stat" class="stat">正在计算…</div><div id="extra"></div><details><summary>原理与提示</summary><div class="formula">${guide[i]}</div><p>${h}</p></details></aside></div>`}
  ${i===1?'<section class="panel lower"><h3>从一个点到一组未知数</h3><p>刚才我们给定四个邻点的电势，用它们的平均值求出中心电势。回到金属槽，只有边界上的电势已知。</p><p><b>如果四个邻点中也有未知数，该怎样求出中心电势？</b>下一环节只保留三个未知数，试着联立求解。</p></section>':''}
  ${aiStudy3(i)}
