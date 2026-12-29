@@ -2,7 +2,7 @@ import {prepare} from './platform.js';
 const bridge=await prepare();
 const localStorage=bridge.store;
 
-const engine="// All coordinates in m. Linear electrode segments align with both supported grids.\nfunction boundary(x,ctrl,shape){\n if(shape==='up'||shape==='down')return 1+(shape==='up'?.2:-.2)*Math.sin(Math.PI*x/2)\n if(shape==='asym')return 1+.16*Math.sin(Math.PI*x)\n let t=x*(ctrl.length-1)/2,i=Math.min(ctrl.length-2,Math.floor(t)),s=t-i\n return 1+(ctrl[i]*(1-s)+ctrl[i+1]*s)/100\n}\nfunction solve(n=10,kind='flat',tol=1e-10,limit=50000,ctrl=[],shape=\"\"){\n const w=2*n+1,h=kind==='curve'?Math.ceil(1.4*n)+1:n+1,N=w*h,mid=n/2*w+n\n const g=x=>kind==='curve'?boundary(x,ctrl,shape):1\n function distance(x,y,step){\n   let lo=0,hi=1/n\n   for(let i=0;i<48;i++){let m=(lo+hi)/2;if(g(x+step*m)>y)lo=m;else hi=m}\n   return hi\n }\n let u=new Float64Array(N).fill(NaN),v,active=[],history=[],updates=[],frames=[],k=0,r\n let ex=u.slice(),ey=u.slice(),err=u.slice(),maxErr=0\n for(let j=0;j<h;j++)for(let i=0;i<w;i++){\n   let y=j/n,x=i/n,p=j*w+i,d=g(x)-y\n   if(d < -1e-10)continue\n   u[p]=0\n   if(kind==='free'){u[p]=100*y;ex[p]=0;ey[p]=-100;continue}\n   if(!i||i===w-1||!j)continue\n   if(d<1e-10)u[p]=kind==='sine'?100*Math.sin(Math.PI*x/2):100\n   else active.push(p)\n }\n const dx=[-1,1,-w,w]\n const rows=active.map(p=>{\n   let x=(p%w)/n,y=Math.floor(p/w)/n\n   const D=dx.map((step,j)=>Number.isFinite(u[p+step])?1/n:j===3?g(x)-y:distance(x,y,step))\n   let a=D.map((d,j)=>2/d/(d+D[j^1])),sum=a.reduce((s,t)=>s+t)\n   return {p,D,W:a.map(z=>z/sum)}\n })\n // Only sites with shortened edges need special weights.\n const ordinary=[],edge=[]\n for(const row of rows){\n   if(kind==='curve'&&row.D.some(d=>Math.abs(d-1/n)>1e-12))edge.push(row)\n   else ordinary.push(row.p)\n }\n v=u.slice()\n function val(p){return isNaN(u[p])?100:u[p]}\n for(;;){\n   history.push(u[mid])\n   if(kind==='flat'&&n===10&&[0,1,5,20,100].includes(k))frames.push({k,u:u.slice()})\n   r=0\n   for(let b=0;b<ordinary.length;b++){\n     const p=ordinary[b],z=(u[p-1]+u[p+1]+u[p-w]+u[p+w])/4\n     v[p]=z;r=Math.max(r,Math.abs(z-u[p]))\n   }\n   for(let b=0;b<edge.length;b++){\n     const {p,W:a}=edge[b]\n     const z=a[0]*val(p-1)+a[1]*val(p+1)+a[2]*val(p-w)+a[3]*val(p+w)\n     v[p]=z;r=Math.max(r,Math.abs(z-u[p]))\n   }\n   if(kind==='flat'&&n===10)updates.push(r)\n   if(r<tol||k>=limit)break\n   let temp=u;u=v;v=temp;k++\n }\n for(let {p,D} of rows){\n   for(let j of [0,2]){\n     let l=D[j],t=D[j+1]\n     ;(j?ey:ex)[p]=-((u[p]-val(p+dx[j]))*t/l+(val(p+dx[j+1])-u[p])*l/t)/(l+t)\n   }\n   if(kind==='sine'){\n     const exact=100*Math.sin(Math.PI*(p%w)/n/2)*Math.sinh(Math.PI*Math.floor(p/w)/n/2)/Math.sinh(Math.PI/2)\n     maxErr=Math.max(maxErr,err[p]=Math.abs(u[p]-exact))\n   }\n }\n return {n,w,h,u,ex,ey,mid,B:u[mid],k,r,history,updates,frames,maxErr,err,kind,ctrl,shape,ok:r<tol}\n}\nfunction series(M){let B=0;for(let m=0;m<M;m++)B+=200/Math.PI*(-1)**m/(2*m+1)/Math.cosh((2*m+1)*Math.PI/4);return B}\nlet rectangularReference\nfunction compute({i,n,tol,k,ctrl,shape,free}){\n if(i===0)return solve(20,free?'free':'flat')\n if(i===3)return solve(10,'flat',tol,k)\n if(i===4)return solve(n)\n if(i===5)return [10,20,40].map(m=>solve(m,'sine'))\n if(i===6){let result=solve(n,'curve',1e-10,50000,ctrl,shape);result.ref=rectangularReference??=solve(40).B;return result}\n}\n", scripts={"lab3_curved.m": "% lab3_curved.m | MATLAB R2022a | metres and volts\n% Edit A for the second geometry, or replace the last smooth profile.\nclear; close all; clc\nA = 0.2;\nG = {@(x) 1+0*x, @(x) 1+A*sin(pi*x/2), ...\n     @(x) 1-0.2*sin(pi*x/2), @(x) 1+.16*sin(pi*x)};\nnames={'Flat','Raised','Lowered','Asymmetric'};\nxx=linspace(0,2,801);\nfor a=1:4\n    g=G{a};\n    assert(min(g(xx))>.5 && max(g(xx))<1.4)\n    for n=[20 40]\n        [x,y,U,Ex,Ey,k]=fieldSolve(g,n);\n        j=n/2+1; i=n+1;\n        fprintf('%s h=%.3f: B=%.8f Ex=%.6f Ey=%.6f k=%d\\n',...\n            names{a},1/n,U(j,i),Ex(j,i),Ey(j,i),k)\n        if a==1\n            ref=[44.488086692 44.505635992];\n            assert(abs(U(j,i)-ref(n/20))<1e-6)\n        end\n        if a<=3, assert(abs(Ex(j,i))<1e-6); end\n\n    end\n    F{a}=struct('x',x,'y',y,'U',U,'Ex',Ex,'Ey',Ey);\nend\n% Geometry and the mesh (show every second line).\nfigure('Color','w','Position',[20 20 1040 620])\ntiledlayout(2,2,'Padding','compact','TileSpacing','compact')\nfor a=1:4\n    nexttile; g=G{a}; hold on\n    for z=0:.1:2\n        plot([z z],[0 g(z)],'Color',[.8 .85 .89])\n    end\n    for z=0:.1:1.3\n        v=z+0*xx; v(v>g(xx)+1e-10)=NaN;\n        plot(xx,v,'Color',[.8 .85 .89])\n    end\n    plot([0 0 2 2],[g(0) 0 0 g(2)],'k','LineWidth',1.5)\n    plot(xx,1+0*xx,'k--'); plot(xx,g(xx),'r','LineWidth',2)\n    plot(1,.5,'ko','MarkerFaceColor','k'); text(1.05,.5,'B')\n    axis equal; axis([0 2 0 1.32]); title(names{a})\n    xlabel('x (m)'); ylabel('y (m)'); set(gca,'FontSize',13)\nend\nexportgraphics(gcf,'curve_shapes.png','Resolution',180)\n% Potential maps and equipotentials with unit direction arrows.\nfigure('Color','w','Position',[20 20 1080 1330])\nT=tiledlayout(4,2,'Padding','compact','TileSpacing','compact');\nfor a=1:4\n    f=F{a}; g=G{a}; [X,Y]=meshgrid(f.x,f.y);\n    for col=1:2\n        nexttile; hold on\n        if col==1\n            im=imagesc(f.x,f.y,f.U); im.AlphaData=isfinite(f.U); if a==1, ax1=gca; end\n            clim([0 100]); title([names{a} '   |   V (V)'])\n        else\n            contour(X,Y,f.U,10:10:90,'Color',[0 .32 .66])\n            M=hypot(f.Ex,f.Ey);\n            L=isfinite(M)&M>0&mod(round(X*40),5)==0&mod(round(Y*40),5)==0;\n            quiver(X(L),Y(L),.083*f.Ex(L)./M(L),.083*f.Ey(L)./M(L),...\n                0,'Color',[.8 .2 .06],'LineWidth',1.2)\n            title([names{a} '   |   E direction'])\n        end\n        plot(xx,g(xx),'k','LineWidth',1.6); plot(1,.5,'ko','MarkerFaceColor','w')\n        axis xy equal; axis([0 2 0 1.27]); box on\n        set(gca,'FontSize',14)\n    end\nend\ncb=colorbar(ax1); cb.Layout.Tile='east'; cb.Label.String='V (V)';\nxlabel(T,'x (m)'); ylabel(T,'y (m)')\nexportgraphics(gcf,'curve_fields.png','Resolution',180)\n\nfunction [x,y,U,Ex,Ey,k]=fieldSolve(g,n)\n% Smooth top graph, grounded sides and bottom. Resolve all crossings.\nh=1/n; x=(0:2*n)*h; y=(0:ceil(1.4*n))*h;\n[X,Y]=meshgrid(x,y); gap=g(X)-Y;\ninside=X>0 & X<2 & Y>0 & gap>1e-10;\nP=find(inside); m=numel(P); id=zeros(size(X)); id(P)=1:m;\n% Columns: west, east, south, north. Boundary data stored in V.\nQ=P+[-numel(y) numel(y) -1 1];\nD=h*ones(m,4); V=zeros(m,4); J=id(Q);\nfor dir=1:4\n    for r=find(J(:,dir)==0)'\n        p=P(r); q=Q(r,dir);\n        if gap(q)<-1e-10\n            V(r,dir)=100;\n            if dir==4\n                D(r,dir)=gap(p);\n            else\n                root=fzero(@(z) g(z)-Y(p),sort([X(p),X(q)]));\n                D(r,dir)=abs(root-X(p));\n            end\n        elseif abs(gap(q))<=1e-10 && X(q)>0 && X(q)<2\n            V(r,dir)=100;\n        end\n    end\nend\nassert(all(D>0 & D<=h+1e-9,'all'))\nW=2./(D.*(D+D(:,[2 1 4 3]))); W=W./sum(W,2);\nR=repmat((1:m)',1,4); L=J>0;\nT=sparse(R(L),J(L),W(L),m,m); b=sum(W.*V,2);\nu=zeros(m,1);\nfor k=0:50000\n    w=T*u+b;\n    if max(abs(w-u))<1e-10, break; end\n    u=w;\nend\nassert(k<50000 && min(u)>=0 && max(u)<=100)\nU=nan(size(X)); U(gap>=-1e-10)=0;\nU(abs(gap)<=1e-10 & X>0 & X<2)=100; U(P)=u;\n% Nonuniform three-point derivatives using actual boundary values.\nV(L)=u(J(L)); Ex=nan(size(X)); Ey=Ex;\nfor d=[1 3]\n    l=D(:,d); r=D(:,d+1);\n    E=-(r.*(u-V(:,d))./l+l.*(V(:,d+1)-u)./r)./(l+r);\n    if d==1, Ex(P)=E; else, Ey(P)=E; end\nend\nend\n", "lab3_field.m": "% lab3_field.m | MATLAB R2022a | reproduce Fig. 5-1 to 5-3\nclear; close all; clc\nxp = [0.5 1 1.5]; labels = 'ABC';\nsizes = [2 40];\nfor p = 1:2\n    ny = sizes(p); nx = 2*ny;\n    x = linspace(0,2,nx+1); y = linspace(0,1,ny+1);\n    [X,Y] = meshgrid(x,y);\n    U = zeros(ny+1,nx+1); U(end,2:nx) = 100;\n    I = 2:ny; J = 2:nx;\n    for k = 0:50000\n        W = (U(I,J-1)+U(I,J+1)+U(I-1,J)+U(I+1,J))/4;\n        if max(abs(W-U(I,J)),[],'all') < 1e-10, break; end\n        U(I,J) = W;\n    end\n    assert(k<50000)\n    hx = x(2)-x(1); hy = y(2)-y(1);\n    [dVdx,dVdy] = gradient(U,hx,hy);\n    Ex = -dVdx; Ey = -dVdy;\n    row = ny/2+1; cols = round(xp/hx)+1;\n    Fx(p,:) = Ex(row,cols); Fy(p,:) = Ey(row,cols);\n    fprintf('%d x %d, k=%d, center=%.8f\\n',nx,ny,k,U(row,cols(2)))\n    disp([xp' Fx(p,:)' Fy(p,:)' hypot(Fx(p,:),Fy(p,:))'])\n    assert(max(abs(Fx(p,:)+fliplr(Fx(p,:))))<1e-7)\n    assert(max(abs(Fy(p,:)-fliplr(Fy(p,:))))<1e-7)\nend\nassert(max(abs(Fy(1,:)+100))<1e-7 && abs(Fx(1,1)+300/7)<1e-7)\nlev = 10:10:90; blue = [0.06 0.25 0.40]; red = [0.76 0.22 0.07];\nfigure('Color','w','Position',[20 20 1080 770])\nT = tiledlayout(2,2,'TileSpacing','compact','Padding','compact');\nnexttile\nsurf(X,Y,U,'EdgeColor','none'); view(2); axis equal tight\nclim([0 100]); colorbar; title('(a)  V (V)')\nxlabel('x (m)'); ylabel('y (m)')\nnexttile\n[C,h] = contour(X,Y,U,lev,'Color',blue,'LineWidth',1.4);\nclabel(C,h,'FontSize',10,'LabelSpacing',280); axis equal tight\nxlabel('x (m)'); ylabel('y (m)'); title('(b)  V = 10, 20, ..., 90 V')\nnexttile([1 2])\nsurf(X,Y,U,'EdgeColor','none'); hold on\ncontour3(X,Y,U,lev,'k','LineWidth',0.8)\nview(-30,27); axis tight; pbaspect([2 1 0.85])\nxlabel('x (m)'); ylabel('y (m)'); zlabel('V (V)')\ntitle('(c)  V(x,y)'); clim([0 100]); colormap(parula)\nset(findall(gcf,'Type','axes'),'FontSize',14)\nexportgraphics(gcf,'field_views.png','Resolution',200)\nfigure('Color','w','Position',[20 20 1050 560])\n[C,h] = contour(X,Y,U,lev,'Color',blue,'LineWidth',1.45);\nhold on; axis equal tight\nclabel(C,h,'FontSize',11,'LabelSpacing',380)\ni = 5:4:77; j = 5:4:37;\nM = hypot(Ex,Ey);\nquiver(X(j,i),Y(j,i),0.064*Ex(j,i)./M(j,i), ...\n       0.064*Ey(j,i)./M(j,i),0,'Color',red,'LineWidth',1.35)\nfor q = 1:3\n    plot(xp(q),0.5,'o','MarkerFaceColor',red,'MarkerEdgeColor','w')\n    text(xp(q)+0.016,0.525,labels(q),'Color',red,'FontWeight','bold', ...\n        'BackgroundColor','w','Margin',1,'FontSize',13)\nend\nxlabel('x (m)'); ylabel('y (m)'); set(gca,'FontSize',14)\nexportgraphics(gcf,'field_vectors.png','Resolution',200)\nfigure('Color','w','Position',[20 20 1080 400])\nT = tiledlayout(1,2,'TileSpacing','compact','Padding','compact');\nfor p = 1:2\n    nexttile; hold on\n    plot([0 2],[0.5 0.5],':','Color',[.5 .5 .5])\n    quiver(xp,[.5 .5 .5],Fx(p,:)*.0035,Fy(p,:)*.0035,0, ...\n        'Color',blue,'LineWidth',2.5,'MaxHeadSize',.45)\n    for q = 1:3\n        plot(xp(q),.5,'o','MarkerFaceColor',red,'MarkerEdgeColor',red)\n        text(xp(q),.60,labels(q),'HorizontalAlignment','center','FontSize',14)\n    end\n    axis equal; xlim([0 2]); ylim([0 1]); box on\n    title(sprintf('%d x %d',2*sizes(p),sizes(p)))\n    xlabel('x (m)'); ylabel('y (m)'); set(gca,'FontSize',13)\nend\nexportgraphics(gcf,'field_compare.png','Resolution',200)\n", "lab3_grid.m": "% lab3_grid.m | MATLAB R2022a | run in a writable folder\n% 1. Solve the constant-top and sine-top problems separately.\nclear; close all; clc\nN = [2 10 20 40]; h = 1./N; tol = 1e-10;\nfor q = 1:numel(N)\n    ny = N(q); nx = 2*ny;\n    x = linspace(0,2,nx+1); y = linspace(0,1,ny+1);\n    [X,Y] = meshgrid(x,y);\n    [F,trace{q}] = solveTop(100*ones(1,nx-1),ny,tol);\n    K(q) = numel(trace{q})-1;\n    B(q) = trace{q}(end);\n    [S,~] = solveTop(100*sin(pi*x(2:nx)/2),ny,tol);\n    exact = 100*sin(pi*X/2).*sinh(pi*Y/2)/sinh(pi/2);\n    D{q} = abs(S-exact);\n    e(q) = max(D{q},[],'all');\nend\nratio = [NaN e(1:end-1)./e(2:end)];\np = log(ratio)./log([NaN h(1:end-1)./h(2:end)]);\nwork = (2*N-1).*(N-1).*K;\ndisp(table(2*N',N',h',B',K',work',e',ratio',p','VariableNames',...\n    {'Nx','Ny','h','Bflat','updates','pointUpdates','errSin','ratio','order'}))\nfor q=1:4\n    fprintf('%d x %d: %.9f V, k=%d, e=%.9f, ratio=%.6f, p=%.6f\\n',...\n        2*N(q),N(q),B(q),K(q),e(q),ratio(q),p(q))\nend\nd = diff(B(2:4));\nfprintf('Flat top: p=%.5f, extrapolated B=%.8f V\\n',...\n    log2(abs(d(1)/d(2))),B(4)+d(2)/3)\nassert(abs(e(1)-((200+50*sqrt(2))/7-50/cosh(pi/4)))<1e-8)\nassert(abs(p(end)-2)<0.01)\n% 2. Convergence histories and a magnified view of the plateaus\nfigure('Color','w','Position',[40 40 1100 410])\ntiledlayout(1,2,'TileSpacing','compact','Padding','compact')\nfor a=1:2\n    nexttile; hold on\n    for q=1:4\n        semilogx(1:K(q)+1,trace{q},'LineWidth',2,...\n            'DisplayName',sprintf('%d x %d',2*N(q),N(q)))\n        plot(K(q)+1,B(q),'o','HandleVisibility','off')\n    end\n    set(gca,'XScale','log','FontSize',13); grid on\n    xlabel('Iteration k + 1'); ylabel('V_B (V)')\n    if a==1\n        title('(a) Constant top'); legend('Location','southeast')\n    else\n        title('(b) Near convergence'); ylim([44.38 44.53]); xlim([100 16000])\n    end\nend\nsavePlot('grid_history')\n% 3. Same geometry, different boundary data\nfigure('Color','w','Position',[40 40 1050 570])\nT=tiledlayout(2,2,'TileSpacing','compact','Padding','compact');\nmaps={F,S}; labels={'(a) Constant top','(b) Sine top'};\nfor a=1:2\n    nexttile(a); plot(x,maps{a}(end,:),'.-','LineWidth',2)\n    ylim([-5 110]); grid on; ylabel('Top (V)'); title(labels{a})\n    set(gca,'FontSize',13)\n    nexttile(a+2); imagesc(x,y,maps{a}); axis xy equal tight\n    clim([0 100]); xlabel('x (m)'); ylabel('y (m)'); set(gca,'FontSize',13)\nend\ncb=colorbar; cb.Layout.Tile='east'; cb.Label.String='V (V)';\nsavePlot('grid_top')\n% 4. Absolute errors on a common scale\nfigure('Color','w','Position',[40 40 1280 315])\ntiledlayout(1,3,'TileSpacing','compact','Padding','compact')\nfor q=2:4\n    nexttile; imagesc([0 2],[0 1],D{q}); axis xy equal tight\n    clim([0 e(2)]); xlabel('x (m)'); ylabel('y (m)')\n    title(sprintf('%d x %d  |  %.5f V',2*N(q),N(q),e(q)))\n    set(gca,'FontSize',14)\nend\ncb=colorbar; cb.Layout.Tile='east'; cb.Label.String='Error (V)';\nsavePlot('grid_error')\n% 5. Compare measured errors to a slope-2 reference\nfigure('Color','w','Position',[40 40 870 390])\nloglog(h(2:4),e(2:4),'o-','LineWidth',2,'MarkerSize',9); hold on\nloglog(h(2:4),2*h(2:4).^2,'--','LineWidth',2)\nxticks([.025 .05 .1]); xticklabels({'0.025','0.05','0.10'})\nxlim([.02 .125]); ylim([.001 .07]); grid on\nxlabel('h (m)'); ylabel('Max error (V)'); set(gca,'FontSize',13)\nlegend('Sine top','Slope 2','Location','northwest')\nsavePlot('grid_order')\n\nfunction [U,b] = solveTop(top,ny,tol)\nnx = 2*ny; U=zeros(ny+1,nx+1); U(end,2:nx)=top;\nI=2:ny; J=2:nx; b=zeros(1,50001);\nfor k=0:50000\n    b(k+1)=U(ny/2+1,nx/2+1);\n    W=U;\n    W(I,J)=(U(I,J-1)+U(I,J+1)+U(I-1,J)+U(I+1,J))/4;\n    if max(abs(W-U),[],'all')<tol\n        b=b(1:k+1); return\n    end\n    U=W;\nend\nerror('Iteration limit reached')\nend\n\nfunction savePlot(name)\nexportgraphics(gcf,[name '.png'],'Resolution',180)\nend\n", "lab3_jacobi.m": "% lab3_jacobi.m | MATLAB R2022a | no input files required\nclear; close all; clc\n% 1. Three interior points\nK = [4 -1 0; -1 4 -1; 0 -1 4];\nref = K \\ [100;100;100];\nP = zeros(3,11);\nfor k = 1:10\n    u = P(:,k);\n    P(:,k+1) = [u(2)+100; u(1)+u(3)+100; u(2)+100]/4;\nend\ndisp([(0:10)' P'])\nfigure('Color','w','Position',[50 50 990 390])\nplot(0:10,P(1,:),'-o','LineWidth',2); hold on\nplot(0:10,P(2,:),'-s','LineWidth',2)\nplot(0:10,P(3,:),'k.','MarkerSize',10)\nyline(ref(1),'--','35.7143 V','LabelHorizontalAlignment','left')\nyline(ref(2),'--','42.8571 V','LabelHorizontalAlignment','left')\ngrid on; ylim([0 50]); xticks(0:10)\nxlabel('Iteration k'); ylabel('Potential (V)')\nlegend('A','B','C','Location','southeast','Orientation','horizontal')\nset(gca,'FontSize',12)\nexportgraphics(gcf,'jacobi_curve.png','Resolution',220)\n\n% 2. Equal spacings. Row 1 is the bottom edge.\nnx = 20; ny = 10;\nx = linspace(0,2,nx+1); y = linspace(0,1,ny+1);\nassert(nx == 2*ny && mod(ny,2)==0)\nframes = [0 1 5 20 100];\nS = zeros(ny+1,nx+1,6);\ntol = 1e-10; maxIter = 50000;\nU = zeros(ny+1,nx+1);\nU(end,2:nx) = 100;\nS(:,:,1) = U;\nk = 0;\nwhile k < maxIter\n    W = U;\n    for j = 2:ny\n        for i = 2:nx\n            W(j,i) = (U(j,i-1)+U(j,i+1) ...\n                    + U(j-1,i)+U(j+1,i))/4;\n        end\n    end\n    r = max(abs(W-U),[],'all');\n    if r < tol, break; end\n    U = W;\n    k = k+1;\n    p = find(frames==k);\n    if ~isempty(p), S(:,:,p) = U; end\nend\nassert(r < tol && k >= 100)\nS(:,:,6) = U;\nsteps = [frames k];\nmid = squeeze(S(ny/2+1,nx/2+1,:));\ndisp([steps' mid])\nfprintf('k=%d, center=%.8f V, r=%.3e V\\n',k,mid(end),r)\n\n% 3. Six snapshots with a shared color scale\nfigure('Color','w','Position',[50 50 1080 870])\nT = tiledlayout(3,2,'TileSpacing','compact','Padding','compact');\nfor p = 1:6\n    nexttile\n    imagesc(x,y,S(:,:,p)); axis xy equal tight\n    clim([0 100]); set(gca,'FontSize',12)\n    title(sprintf('k = %d     |     %.4f V',steps(p),mid(p)))\nend\ncolormap(parula(256))\ncb = colorbar; cb.Layout.Tile = 'east';\ncb.Label.String = 'Potential (V)';\nxlabel(T,'x (m)'); ylabel(T,'y (m)')\nexportgraphics(gcf,'jacobi_maps.png','Resolution',220)\n", "lab3_series.m": "% lab3_series.m | MATLAB R2022a | Fourier solution in a 2 m x 1 m box\nclear; close all; clc\nx=linspace(0,2,2001); top=zeros(size(x)); keep=[1 3 10 50];\nfigure('Color','w','Position',[20 20 1050 565])\ntiledlayout(2,2,'Padding','compact','TileSpacing','compact')\nfor j=1:50\n    n=2*j-1; k=n*pi/2;\n    top=top+400/(n*pi)*sin(k*x);\n    if ismember(j,keep)\n        nexttile; plot(x,top,'LineWidth',1.8); hold on\n        yline(100,'r--','LineWidth',1.5); axis([0 2 0 135])\n        title(sprintf('M = %d',j)); grid on\n        xlabel('x (m)'); ylabel('V (V)'); set(gca,'FontSize',13)\n    end\nend\nexportgraphics(gcf,'series_top.png','Resolution',180)\n[X,Y]=meshgrid(linspace(0,2,401),linspace(0,1,201));\nU=zeros(size(X)); B=0;\nfigure('Color','w','Position',[20 20 1090 580])\ntiledlayout(2,2,'Padding','compact','TileSpacing','compact')\nfor j=1:50\n    n=2*j-1; k=n*pi/2;\n    H=400/(n*pi)*sin(k*X).*sinh(k*Y)/sinh(k);\n    U=U+H;\n    B=B+200/pi*(-1)^(j-1)/(n*cosh(k/2));\n    if ismember(j,[1:6 8 12 50]), fprintf('M=%d B=%.10f V\\n',j,B); end\n    if j<=3 || j==50\n        nexttile\n        if j==50\n            imagesc([0 2],[0 1],U); title('Sum | M = 50')\n        else\n            imagesc([0 2],[0 1],H); title(sprintf('n = %d',n))\n            if j>1, clim(400/(n*pi)*[-1 1]); end\n        end\n        axis xy equal tight; colorbar; xlabel('x (m)'); ylabel('y (m)')\n        set(gca,'FontSize',13)\n    end\nend\nassert(abs(U(101,201)-B)<1e-10)\nexportgraphics(gcf,'series_modes.png','Resolution',180)\n% Compare with the rounded outputs from Sections 3 and 6.\nfd=[42.857142857 44.418975699 44.488086692 44.505635992];\nfd(end+1)=fd(end)+(fd(end)-fd(end-1))/3;\ndisp('Approximation and absolute error (V)'); disp([fd' abs(fd'-B)])\n", "lab3_direct.m": "% lab3_direct.m | Three interior nodes, in the order A, B, C\nclear; clc\nK = [ 4 -1  0;\n     -1  4 -1;\n      0 -1  4];\nb = [100; 100; 100];\nU = K\\b;\nfprintf('A = %.6f V, B = %.6f V, C = %.6f V\\n', U);\nr = K*U - b;\nfprintf('Maximum absolute residual = %.3e V\\n', norm(r,inf));\n% Compare with the hand calculation and the symmetry of the geometry.\nassert(norm(U - [250;300;250]/7,inf) < 1e-10);\nassert(abs(U(1)-U(3)) < 1e-10 && norm(r,inf) < 1e-10);\n"};
+const engine="// All coordinates in m. Linear electrode segments align with both supported grids.\nfunction boundary(x,ctrl,shape){\n if(shape==='up'||shape==='down')return 1+(shape==='up'?.2:-.2)*Math.sin(Math.PI*x/2)\n if(shape==='asym')return 1+.16*Math.sin(Math.PI*x)\n let t=x*(ctrl.length-1)/2,i=Math.min(ctrl.length-2,Math.floor(t)),s=t-i\n return 1+(ctrl[i]*(1-s)+ctrl[i+1]*s)/100\n}\nfunction solve(n=10,kind='flat',tol=1e-10,limit=50000,ctrl=[],shape=\"\"){\n const w=2*n+1,h=kind==='curve'?Math.ceil(1.4*n)+1:n+1,N=w*h,mid=n/2*w+n\n const g=x=>kind==='curve'?boundary(x,ctrl,shape):1\n function distance(x,y,step){\n   let lo=0,hi=1/n\n   for(let i=0;i<48;i++){let m=(lo+hi)/2;if(g(x+step*m)>y)lo=m;else hi=m}\n   return hi\n }\n let u=new Float64Array(N).fill(NaN),v,active=[],history=[],updates=[],frames=[],k=0,r\n let ex=u.slice(),ey=u.slice(),err=u.slice(),maxErr=0\n for(let j=0;j<h;j++)for(let i=0;i<w;i++){\n   let y=j/n,x=i/n,p=j*w+i,d=g(x)-y\n   if(d < -1e-10)continue\n   u[p]=0\n   if(kind==='free'){u[p]=100*y;ex[p]=0;ey[p]=-100;continue}\n   if(!i||i===w-1||!j)continue\n   if(d<1e-10)u[p]=kind==='sine'?100*Math.sin(Math.PI*x/2):100\n   else active.push(p)\n }\n const dx=[-1,1,-w,w]\n const rows=active.map(p=>{\n   let x=(p%w)/n,y=Math.floor(p/w)/n\n   const D=dx.map((step,j)=>Number.isFinite(u[p+step])?1/n:j===3?g(x)-y:distance(x,y,step))\n   let a=D.map((d,j)=>2/d/(d+D[j^1])),sum=a.reduce((s,t)=>s+t)\n   return {p,D,W:a.map(z=>z/sum)}\n })\n // Only sites with shortened edges need special weights.\n const ordinary=[],edge=[]\n for(const row of rows){\n   if(kind==='curve'&&row.D.some(d=>Math.abs(d-1/n)>1e-12))edge.push(row)\n   else ordinary.push(row.p)\n }\n v=u.slice()\n function val(p){return isNaN(u[p])?100:u[p]}\n for(;;){\n   history.push(u[mid])\n   if(kind==='flat'&&n===10&&[0,1,5,20,100].includes(k))frames.push({k,u:u.slice()})\n   r=0\n   for(let b=0;b<ordinary.length;b++){\n     const p=ordinary[b],z=(u[p-1]+u[p+1]+u[p-w]+u[p+w])/4\n     v[p]=z;r=Math.max(r,Math.abs(z-u[p]))\n   }\n   for(let b=0;b<edge.length;b++){\n     const {p,W:a}=edge[b]\n     const z=a[0]*val(p-1)+a[1]*val(p+1)+a[2]*val(p-w)+a[3]*val(p+w)\n     v[p]=z;r=Math.max(r,Math.abs(z-u[p]))\n   }\n   if(kind==='flat'&&n===10)updates.push(r)\n   if(r<tol||k>=limit)break\n   let temp=u;u=v;v=temp;k++\n }\n for(let {p,D} of rows){\n   for(let j of [0,2]){\n     let l=D[j],t=D[j+1]\n     ;(j?ey:ex)[p]=-((u[p]-val(p+dx[j]))*t/l+(val(p+dx[j+1])-u[p])*l/t)/(l+t)\n   }\n   if(kind==='sine'){\n     const exact=100*Math.sin(Math.PI*(p%w)/n/2)*Math.sinh(Math.PI*Math.floor(p/w)/n/2)/Math.sinh(Math.PI/2)\n     maxErr=Math.max(maxErr,err[p]=Math.abs(u[p]-exact))\n   }\n }\n return {n,w,h,u,ex,ey,mid,B:u[mid],k,r,history,updates,frames,maxErr,err,kind,ctrl,shape,ok:r<tol}\n}\nfunction series(M){let B=0;for(let m=0;m<M;m++)B+=200/Math.PI*(-1)**m/(2*m+1)/Math.cosh((2*m+1)*Math.PI/4);return B}\nlet rectangularReference,coarseReference\nfunction compute({i,n,tol,k,ctrl,shape,free,depth=.2,all=false}){\n if(i===0)return solve(20,free?'free':'flat')\n if(i===3)return solve(10,'flat',tol,k)\n if(i===4)return solve(n)\n if(i===5)return [10,20,40].map(m=>solve(m,'sine'))\n if(i===6)return experiment7(n,depth,all)\n}\nfunction steps7(n,depth){\n return Array.from({length:2*n},(_,i)=>{\n  let x=(i+.5)/n\n  return Math.floor(n*(1-depth*x*(2-x))+.5+1e-10)\n })\n}\nfunction stairSolve(n,depth){\n const w=2*n+1,h=n+1,mid=n/2*w+n,H=steps7(n,depth),P=[]\n let u=new Float64Array(w*h).fill(NaN),ex=u.slice(),ey=u.slice()\n for(let i=0;i<w;i++){\n  let l=H[Math.max(0,i-1)],r=H[Math.min(i,w-2)]\n  for(let j=0;j<=Math.max(l,r);j++){\n   let p=j*w+i\n   u[p]=0\n   if(!j||!i||i===w-1)continue\n   if(j>=Math.min(l,r))u[p]=100\n   else P.push(p)\n  }\n }\n let v=u.slice(),k=0,r\n do{\n  r=0\n  for(let j=0;j<P.length;j++){\n   const p=P[j],z=(u[p-1]+u[p+1]+u[p-w]+u[p+w])/4\n   v[p]=z;r=Math.max(r,Math.abs(z-u[p]))\n  }\n  let temp=v;v=u;u=temp;k++\n }while(r>=1e-7&&k<50000)\n for(let p of P){\n  ex[p]=-(u[p+1]-u[p-1])*n/2\n  ey[p]=-(u[p+w]-u[p-w])*n/2\n }\n return {n,w,h,mid,H,u,ex,ey,k,r,ok:r<1e-7,B:u[mid],E:Math.hypot(ex[mid],ey[mid]),depth,kind:'curve',ctrl:[],shape:'stairs'}\n}\nlet stairCache=new Map(),lastDepth\nfunction experiment7(n,depth,all){\n if(lastDepth!==depth){stairCache.clear();lastDepth=depth}\n for(let m of all?[10,20,40,80]:[n])if(!stairCache.has(m))stairCache.set(m,stairSolve(m,depth))\n let result=stairCache.get(n)\n return {...result,coarse:coarseReference??=solve(20).B,ref:rectangularReference??=solve(40).B,\n rows:[10,20,40,80].map(m=>{\n  const v=stairCache.get(m)\n  return [2*m+' \u00d7 '+m,1/m,...(v?[v.B.toFixed(6),v.E.toFixed(6),v.ok?v.k:'\u672a\u6536\u655b']:['\u2014','\u2014','\u2014'])]\n })}\n}\n", scripts={"lab3_curved.m": "% \u629b\u7269\u7ebf\u7535\u6781\uff1a\u9636\u68af\u8fb9\u754c + Jacobi \u540c\u6b65\u8fed\u4ee3\u3002\u957f\u5ea6\u5355\u4f4d m\uff0c\u7535\u52bf\u5355\u4f4d V\u3002\nclear; clc\na = 0.20;                       % \u4e0b\u51f9\u6df1\u5ea6\uff0c\u8303\u56f4 0 \u81f3 0.40 m\nassert(a>=0 && a<=0.4)\ntol = 1e-7;\nfprintf('  \u7f51\u683c         h(m)       B(V)       |E_B|(V/m)     \u8fed\u4ee3\u6b21\u6570\\n')\nfor n = [10 20 40 80]\n    h = 1/n;\n    x = (0:2*n)*h; y = (0:n)'*h;\n    xm = ((0:2*n-1)+0.5)/n;\n    % \u6bcf\u5217\u5c0f\u65b9\u683c\u6309\u4e2d\u5fc3\u662f\u5426\u5728\u66f2\u7ebf\u4e0b\u65b9\u53d6\u820d\uff0c\u6070\u5728\u66f2\u7ebf\u4e0a\u65f6\u4fdd\u7559\n    H = floor(n*(1-a*xm.*(2-xm))+0.5+1e-10);\n    left = [H(1) H]; right = [H H(end)];\n    lo = min(left,right); hi = max(left,right);\n    row = (0:n)';\n    inside = row>0 & row<lo;\n    inside(:,[1 end]) = false;\n    top = row>=lo & row<=hi;     % \u53f0\u9636\u7684\u6c34\u5e73\u6bb5\u548c\u7ad6\u76f4\u6bb5\n    top(:,[1 end]) = false;      % \u4e24\u7aef\u89d2\u70b9\u6309\u4fa7\u8fb9\u63a5\u5730\n    V = zeros(n+1,2*n+1); V(top) = 100;\n    p = find(inside); stride = n+1;\n    for k = 1:50000\n        next = (V(p-stride)+V(p+stride)+V(p-1)+V(p+1))/4;\n        delta = max(abs(next-V(p)));\n        V(p) = next;\n        if delta < tol, break; end\n    end\n    assert(delta<tol,'\u8fed\u4ee3\u672a\u6536\u655b')\n    i = n+1; j = n/2+1;\n    Ex = -(V(j,i+1)-V(j,i-1))/(2*h);\n    Ey = -(V(j+1,i)-V(j-1,i))/(2*h);\n    fprintf('%3d x %2d    %.4f    %10.6f    %10.6f     %6d\\n',2*n,n,h,V(j,i),hypot(Ex,Ey),k)\nend\n% \u7ed8\u5236\u6700\u7ec6\u7f51\u683c\u3002\u5916\u90e8\u70b9\u4e0d\u53c2\u4e0e\u8ba1\u7b97\u3002\nV(row>hi) = NaN;\nfigure; contourf(x,y,V,0:10:100); colorbar; hold on\nplot(x,1-a*x.*(2-x),'r-','LineWidth',2)\nstairs(x,[H H(end)]*h,'g-','LineWidth',1.3)\nplot(1,0.5,'wo','MarkerFaceColor','k'); text(1.03,0.5,'B')\naxis equal tight; xlabel('x (m)'); ylabel('y (m)'); title('Potential (V)')\n", "lab3_field.m": "% lab3_field.m | MATLAB R2022a | reproduce Fig. 5-1 to 5-3\nclear; close all; clc\nxp = [0.5 1 1.5]; labels = 'ABC';\nsizes = [2 40];\nfor p = 1:2\n    ny = sizes(p); nx = 2*ny;\n    x = linspace(0,2,nx+1); y = linspace(0,1,ny+1);\n    [X,Y] = meshgrid(x,y);\n    U = zeros(ny+1,nx+1); U(end,2:nx) = 100;\n    I = 2:ny; J = 2:nx;\n    for k = 0:50000\n        W = (U(I,J-1)+U(I,J+1)+U(I-1,J)+U(I+1,J))/4;\n        if max(abs(W-U(I,J)),[],'all') < 1e-10, break; end\n        U(I,J) = W;\n    end\n    assert(k<50000)\n    hx = x(2)-x(1); hy = y(2)-y(1);\n    [dVdx,dVdy] = gradient(U,hx,hy);\n    Ex = -dVdx; Ey = -dVdy;\n    row = ny/2+1; cols = round(xp/hx)+1;\n    Fx(p,:) = Ex(row,cols); Fy(p,:) = Ey(row,cols);\n    fprintf('%d x %d, k=%d, center=%.8f\\n',nx,ny,k,U(row,cols(2)))\n    disp([xp' Fx(p,:)' Fy(p,:)' hypot(Fx(p,:),Fy(p,:))'])\n    assert(max(abs(Fx(p,:)+fliplr(Fx(p,:))))<1e-7)\n    assert(max(abs(Fy(p,:)-fliplr(Fy(p,:))))<1e-7)\nend\nassert(max(abs(Fy(1,:)+100))<1e-7 && abs(Fx(1,1)+300/7)<1e-7)\nlev = 10:10:90; blue = [0.06 0.25 0.40]; red = [0.76 0.22 0.07];\nfigure('Color','w','Position',[20 20 1080 770])\nT = tiledlayout(2,2,'TileSpacing','compact','Padding','compact');\nnexttile\nsurf(X,Y,U,'EdgeColor','none'); view(2); axis equal tight\nclim([0 100]); colorbar; title('(a)  V (V)')\nxlabel('x (m)'); ylabel('y (m)')\nnexttile\n[C,h] = contour(X,Y,U,lev,'Color',blue,'LineWidth',1.4);\nclabel(C,h,'FontSize',10,'LabelSpacing',280); axis equal tight\nxlabel('x (m)'); ylabel('y (m)'); title('(b)  V = 10, 20, ..., 90 V')\nnexttile([1 2])\nsurf(X,Y,U,'EdgeColor','none'); hold on\ncontour3(X,Y,U,lev,'k','LineWidth',0.8)\nview(-30,27); axis tight; pbaspect([2 1 0.85])\nxlabel('x (m)'); ylabel('y (m)'); zlabel('V (V)')\ntitle('(c)  V(x,y)'); clim([0 100]); colormap(parula)\nset(findall(gcf,'Type','axes'),'FontSize',14)\nexportgraphics(gcf,'field_views.png','Resolution',200)\nfigure('Color','w','Position',[20 20 1050 560])\n[C,h] = contour(X,Y,U,lev,'Color',blue,'LineWidth',1.45);\nhold on; axis equal tight\nclabel(C,h,'FontSize',11,'LabelSpacing',380)\ni = 5:4:77; j = 5:4:37;\nM = hypot(Ex,Ey);\nquiver(X(j,i),Y(j,i),0.064*Ex(j,i)./M(j,i), ...\n       0.064*Ey(j,i)./M(j,i),0,'Color',red,'LineWidth',1.35)\nfor q = 1:3\n    plot(xp(q),0.5,'o','MarkerFaceColor',red,'MarkerEdgeColor','w')\n    text(xp(q)+0.016,0.525,labels(q),'Color',red,'FontWeight','bold', ...\n        'BackgroundColor','w','Margin',1,'FontSize',13)\nend\nxlabel('x (m)'); ylabel('y (m)'); set(gca,'FontSize',14)\nexportgraphics(gcf,'field_vectors.png','Resolution',200)\nfigure('Color','w','Position',[20 20 1080 400])\nT = tiledlayout(1,2,'TileSpacing','compact','Padding','compact');\nfor p = 1:2\n    nexttile; hold on\n    plot([0 2],[0.5 0.5],':','Color',[.5 .5 .5])\n    quiver(xp,[.5 .5 .5],Fx(p,:)*.0035,Fy(p,:)*.0035,0, ...\n        'Color',blue,'LineWidth',2.5,'MaxHeadSize',.45)\n    for q = 1:3\n        plot(xp(q),.5,'o','MarkerFaceColor',red,'MarkerEdgeColor',red)\n        text(xp(q),.60,labels(q),'HorizontalAlignment','center','FontSize',14)\n    end\n    axis equal; xlim([0 2]); ylim([0 1]); box on\n    title(sprintf('%d x %d',2*sizes(p),sizes(p)))\n    xlabel('x (m)'); ylabel('y (m)'); set(gca,'FontSize',13)\nend\nexportgraphics(gcf,'field_compare.png','Resolution',200)\n", "lab3_grid.m": "% lab3_grid.m | MATLAB R2022a | run in a writable folder\n% 1. Solve the constant-top and sine-top problems separately.\nclear; close all; clc\nN = [2 10 20 40]; h = 1./N; tol = 1e-10;\nfor q = 1:numel(N)\n    ny = N(q); nx = 2*ny;\n    x = linspace(0,2,nx+1); y = linspace(0,1,ny+1);\n    [X,Y] = meshgrid(x,y);\n    [F,trace{q}] = solveTop(100*ones(1,nx-1),ny,tol);\n    K(q) = numel(trace{q})-1;\n    B(q) = trace{q}(end);\n    [S,~] = solveTop(100*sin(pi*x(2:nx)/2),ny,tol);\n    exact = 100*sin(pi*X/2).*sinh(pi*Y/2)/sinh(pi/2);\n    D{q} = abs(S-exact);\n    e(q) = max(D{q},[],'all');\nend\nratio = [NaN e(1:end-1)./e(2:end)];\np = log(ratio)./log([NaN h(1:end-1)./h(2:end)]);\nwork = (2*N-1).*(N-1).*K;\ndisp(table(2*N',N',h',B',K',work',e',ratio',p','VariableNames',...\n    {'Nx','Ny','h','Bflat','updates','pointUpdates','errSin','ratio','order'}))\nfor q=1:4\n    fprintf('%d x %d: %.9f V, k=%d, e=%.9f, ratio=%.6f, p=%.6f\\n',...\n        2*N(q),N(q),B(q),K(q),e(q),ratio(q),p(q))\nend\nd = diff(B(2:4));\nfprintf('Flat top: p=%.5f, extrapolated B=%.8f V\\n',...\n    log2(abs(d(1)/d(2))),B(4)+d(2)/3)\nassert(abs(e(1)-((200+50*sqrt(2))/7-50/cosh(pi/4)))<1e-8)\nassert(abs(p(end)-2)<0.01)\n% 2. Convergence histories and a magnified view of the plateaus\nfigure('Color','w','Position',[40 40 1100 410])\ntiledlayout(1,2,'TileSpacing','compact','Padding','compact')\nfor a=1:2\n    nexttile; hold on\n    for q=1:4\n        semilogx(1:K(q)+1,trace{q},'LineWidth',2,...\n            'DisplayName',sprintf('%d x %d',2*N(q),N(q)))\n        plot(K(q)+1,B(q),'o','HandleVisibility','off')\n    end\n    set(gca,'XScale','log','FontSize',13); grid on\n    xlabel('Iteration k + 1'); ylabel('V_B (V)')\n    if a==1\n        title('(a) Constant top'); legend('Location','southeast')\n    else\n        title('(b) Near convergence'); ylim([44.38 44.53]); xlim([100 16000])\n    end\nend\nsavePlot('grid_history')\n% 3. Same geometry, different boundary data\nfigure('Color','w','Position',[40 40 1050 570])\nT=tiledlayout(2,2,'TileSpacing','compact','Padding','compact');\nmaps={F,S}; labels={'(a) Constant top','(b) Sine top'};\nfor a=1:2\n    nexttile(a); plot(x,maps{a}(end,:),'.-','LineWidth',2)\n    ylim([-5 110]); grid on; ylabel('Top (V)'); title(labels{a})\n    set(gca,'FontSize',13)\n    nexttile(a+2); imagesc(x,y,maps{a}); axis xy equal tight\n    clim([0 100]); xlabel('x (m)'); ylabel('y (m)'); set(gca,'FontSize',13)\nend\ncb=colorbar; cb.Layout.Tile='east'; cb.Label.String='V (V)';\nsavePlot('grid_top')\n% 4. Absolute errors on a common scale\nfigure('Color','w','Position',[40 40 1280 315])\ntiledlayout(1,3,'TileSpacing','compact','Padding','compact')\nfor q=2:4\n    nexttile; imagesc([0 2],[0 1],D{q}); axis xy equal tight\n    clim([0 e(2)]); xlabel('x (m)'); ylabel('y (m)')\n    title(sprintf('%d x %d  |  %.5f V',2*N(q),N(q),e(q)))\n    set(gca,'FontSize',14)\nend\ncb=colorbar; cb.Layout.Tile='east'; cb.Label.String='Error (V)';\nsavePlot('grid_error')\n% 5. Compare measured errors to a slope-2 reference\nfigure('Color','w','Position',[40 40 870 390])\nloglog(h(2:4),e(2:4),'o-','LineWidth',2,'MarkerSize',9); hold on\nloglog(h(2:4),2*h(2:4).^2,'--','LineWidth',2)\nxticks([.025 .05 .1]); xticklabels({'0.025','0.05','0.10'})\nxlim([.02 .125]); ylim([.001 .07]); grid on\nxlabel('h (m)'); ylabel('Max error (V)'); set(gca,'FontSize',13)\nlegend('Sine top','Slope 2','Location','northwest')\nsavePlot('grid_order')\n\nfunction [U,b] = solveTop(top,ny,tol)\nnx = 2*ny; U=zeros(ny+1,nx+1); U(end,2:nx)=top;\nI=2:ny; J=2:nx; b=zeros(1,50001);\nfor k=0:50000\n    b(k+1)=U(ny/2+1,nx/2+1);\n    W=U;\n    W(I,J)=(U(I,J-1)+U(I,J+1)+U(I-1,J)+U(I+1,J))/4;\n    if max(abs(W-U),[],'all')<tol\n        b=b(1:k+1); return\n    end\n    U=W;\nend\nerror('Iteration limit reached')\nend\n\nfunction savePlot(name)\nexportgraphics(gcf,[name '.png'],'Resolution',180)\nend\n", "lab3_jacobi.m": "% lab3_jacobi.m | MATLAB R2022a | no input files required\nclear; close all; clc\n% 1. Three interior points\nK = [4 -1 0; -1 4 -1; 0 -1 4];\nref = K \\ [100;100;100];\nP = zeros(3,11);\nfor k = 1:10\n    u = P(:,k);\n    P(:,k+1) = [u(2)+100; u(1)+u(3)+100; u(2)+100]/4;\nend\ndisp([(0:10)' P'])\nfigure('Color','w','Position',[50 50 990 390])\nplot(0:10,P(1,:),'-o','LineWidth',2); hold on\nplot(0:10,P(2,:),'-s','LineWidth',2)\nplot(0:10,P(3,:),'k.','MarkerSize',10)\nyline(ref(1),'--','35.7143 V','LabelHorizontalAlignment','left')\nyline(ref(2),'--','42.8571 V','LabelHorizontalAlignment','left')\ngrid on; ylim([0 50]); xticks(0:10)\nxlabel('Iteration k'); ylabel('Potential (V)')\nlegend('A','B','C','Location','southeast','Orientation','horizontal')\nset(gca,'FontSize',12)\nexportgraphics(gcf,'jacobi_curve.png','Resolution',220)\n\n% 2. Equal spacings. Row 1 is the bottom edge.\nnx = 20; ny = 10;\nx = linspace(0,2,nx+1); y = linspace(0,1,ny+1);\nassert(nx == 2*ny && mod(ny,2)==0)\nframes = [0 1 5 20 100];\nS = zeros(ny+1,nx+1,6);\ntol = 1e-10; maxIter = 50000;\nU = zeros(ny+1,nx+1);\nU(end,2:nx) = 100;\nS(:,:,1) = U;\nk = 0;\nwhile k < maxIter\n    W = U;\n    for j = 2:ny\n        for i = 2:nx\n            W(j,i) = (U(j,i-1)+U(j,i+1) ...\n                    + U(j-1,i)+U(j+1,i))/4;\n        end\n    end\n    r = max(abs(W-U),[],'all');\n    if r < tol, break; end\n    U = W;\n    k = k+1;\n    p = find(frames==k);\n    if ~isempty(p), S(:,:,p) = U; end\nend\nassert(r < tol && k >= 100)\nS(:,:,6) = U;\nsteps = [frames k];\nmid = squeeze(S(ny/2+1,nx/2+1,:));\ndisp([steps' mid])\nfprintf('k=%d, center=%.8f V, r=%.3e V\\n',k,mid(end),r)\n\n% 3. Six snapshots with a shared color scale\nfigure('Color','w','Position',[50 50 1080 870])\nT = tiledlayout(3,2,'TileSpacing','compact','Padding','compact');\nfor p = 1:6\n    nexttile\n    imagesc(x,y,S(:,:,p)); axis xy equal tight\n    clim([0 100]); set(gca,'FontSize',12)\n    title(sprintf('k = %d     |     %.4f V',steps(p),mid(p)))\nend\ncolormap(parula(256))\ncb = colorbar; cb.Layout.Tile = 'east';\ncb.Label.String = 'Potential (V)';\nxlabel(T,'x (m)'); ylabel(T,'y (m)')\nexportgraphics(gcf,'jacobi_maps.png','Resolution',220)\n", "lab3_series.m": "% lab3_series.m | MATLAB R2022a | Fourier solution in a 2 m x 1 m box\nclear; close all; clc\nx=linspace(0,2,2001); top=zeros(size(x)); keep=[1 3 10 50];\nfigure('Color','w','Position',[20 20 1050 565])\ntiledlayout(2,2,'Padding','compact','TileSpacing','compact')\nfor j=1:50\n    n=2*j-1; k=n*pi/2;\n    top=top+400/(n*pi)*sin(k*x);\n    if ismember(j,keep)\n        nexttile; plot(x,top,'LineWidth',1.8); hold on\n        yline(100,'r--','LineWidth',1.5); axis([0 2 0 135])\n        title(sprintf('M = %d',j)); grid on\n        xlabel('x (m)'); ylabel('V (V)'); set(gca,'FontSize',13)\n    end\nend\nexportgraphics(gcf,'series_top.png','Resolution',180)\n[X,Y]=meshgrid(linspace(0,2,401),linspace(0,1,201));\nU=zeros(size(X)); B=0;\nfigure('Color','w','Position',[20 20 1090 580])\ntiledlayout(2,2,'Padding','compact','TileSpacing','compact')\nfor j=1:50\n    n=2*j-1; k=n*pi/2;\n    H=400/(n*pi)*sin(k*X).*sinh(k*Y)/sinh(k);\n    U=U+H;\n    B=B+200/pi*(-1)^(j-1)/(n*cosh(k/2));\n    if ismember(j,[1:6 8 12 50]), fprintf('M=%d B=%.10f V\\n',j,B); end\n    if j<=3 || j==50\n        nexttile\n        if j==50\n            imagesc([0 2],[0 1],U); title('Sum | M = 50')\n        else\n            imagesc([0 2],[0 1],H); title(sprintf('n = %d',n))\n            if j>1, clim(400/(n*pi)*[-1 1]); end\n        end\n        axis xy equal tight; colorbar; xlabel('x (m)'); ylabel('y (m)')\n        set(gca,'FontSize',13)\n    end\nend\nassert(abs(U(101,201)-B)<1e-10)\nexportgraphics(gcf,'series_modes.png','Resolution',180)\n% Compare with the rounded outputs from Sections 3 and 6.\nfd=[42.857142857 44.418975699 44.488086692 44.505635992];\nfd(end+1)=fd(end)+(fd(end)-fd(end-1))/3;\ndisp('Approximation and absolute error (V)'); disp([fd' abs(fd'-B)])\n", "lab3_direct.m": "% lab3_direct.m | Three interior nodes, in the order A, B, C\nclear; clc\nK = [ 4 -1  0;\n     -1  4 -1;\n      0 -1  4];\nb = [100; 100; 100];\nU = K\\b;\nfprintf('A = %.6f V, B = %.6f V, C = %.6f V\\n', U);\nr = K*U - b;\nfprintf('Maximum absolute residual = %.3e V\\n', norm(r,inf));\n% Compare with the hand calculation and the symmetry of the geometry.\nassert(norm(U - [250;300;250]/7,inf) < 1e-10);\nassert(abs(U(1)-U(3)) < 1e-10 && norm(r,inf) < 1e-10);\n"};
 // All coordinates in m. Linear electrode segments align with both supported grids.
 function boundary(x,ctrl,shape){
  if(shape==='up'||shape==='down')return 1+(shape==='up'?.2:-.2)*Math.sin(Math.PI*x/2)
@@ -74,13 +74,58 @@ function solve(n=10,kind='flat',tol=1e-10,limit=50000,ctrl=[],shape=""){
  return {n,w,h,u,ex,ey,mid,B:u[mid],k,r,history,updates,frames,maxErr,err,kind,ctrl,shape,ok:r<tol}
 }
 function series(M){let B=0;for(let m=0;m<M;m++)B+=200/Math.PI*(-1)**m/(2*m+1)/Math.cosh((2*m+1)*Math.PI/4);return B}
-let rectangularReference
-function compute({i,n,tol,k,ctrl,shape,free}){
+let rectangularReference,coarseReference
+function compute({i,n,tol,k,ctrl,shape,free,depth=.2,all=false}){
  if(i===0)return solve(20,free?'free':'flat')
  if(i===3)return solve(10,'flat',tol,k)
  if(i===4)return solve(n)
  if(i===5)return [10,20,40].map(m=>solve(m,'sine'))
- if(i===6){let result=solve(n,'curve',1e-10,50000,ctrl,shape);result.ref=rectangularReference??=solve(40).B;return result}
+ if(i===6)return experiment7(n,depth,all)
+}
+function steps7(n,depth){
+ return Array.from({length:2*n},(_,i)=>{
+  let x=(i+.5)/n
+  return Math.floor(n*(1-depth*x*(2-x))+.5+1e-10)
+ })
+}
+function stairSolve(n,depth){
+ const w=2*n+1,h=n+1,mid=n/2*w+n,H=steps7(n,depth),P=[]
+ let u=new Float64Array(w*h).fill(NaN),ex=u.slice(),ey=u.slice()
+ for(let i=0;i<w;i++){
+  let l=H[Math.max(0,i-1)],r=H[Math.min(i,w-2)]
+  for(let j=0;j<=Math.max(l,r);j++){
+   let p=j*w+i
+   u[p]=0
+   if(!j||!i||i===w-1)continue
+   if(j>=Math.min(l,r))u[p]=100
+   else P.push(p)
+  }
+ }
+ let v=u.slice(),k=0,r
+ do{
+  r=0
+  for(let j=0;j<P.length;j++){
+   const p=P[j],z=(u[p-1]+u[p+1]+u[p-w]+u[p+w])/4
+   v[p]=z;r=Math.max(r,Math.abs(z-u[p]))
+  }
+  let temp=v;v=u;u=temp;k++
+ }while(r>=1e-7&&k<50000)
+ for(let p of P){
+  ex[p]=-(u[p+1]-u[p-1])*n/2
+  ey[p]=-(u[p+w]-u[p-w])*n/2
+ }
+ return {n,w,h,mid,H,u,ex,ey,k,r,ok:r<1e-7,B:u[mid],E:Math.hypot(ex[mid],ey[mid]),depth,kind:'curve',ctrl:[],shape:'stairs'}
+}
+let stairCache=new Map(),lastDepth
+function experiment7(n,depth,all){
+ if(lastDepth!==depth){stairCache.clear();lastDepth=depth}
+ for(let m of all?[10,20,40,80]:[n])if(!stairCache.has(m))stairCache.set(m,stairSolve(m,depth))
+ let result=stairCache.get(n)
+ return {...result,coarse:coarseReference??=solve(20).B,ref:rectangularReference??=solve(40).B,
+ rows:[10,20,40,80].map(m=>{
+  const v=stairCache.get(m)
+  return [2*m+' × '+m,1/m,...(v?[v.B.toFixed(6),v.E.toFixed(6),v.ok?v.k:'未收敛']:['—','—','—'])]
+ })}
 }
 
 const green='#205942',gold='#dc722c',ink='#244637'
@@ -97,6 +142,7 @@ function field(c,f,mode,p,opts={}){
  let {a,line,label,dot}=pen(c),{n,w,h,u,ex,ey,ctrl}=f,curve=f.kind==='curve',error=mode==='error',z=error?f.err:u
  let s=curve?250:301,X=x=>340+(x-1)*s,Y=y=>358-y*s
  let x=i=>X(i/n),y=j=>Y(j/n),max=error?.042:100
+ if(f.H){s=300}
  if(mode==='3d'){
    let {angle,zoom}=opts,C=Math.cos(angle),S=Math.sin(angle)
    function proj(i,j){let r=i/n-1,t=j/n-.5;return [373+zoom*212*(r*C-t*S),275+zoom*(80*(r*S+t*C)-150*u[j*w+i]/100)]}
@@ -108,8 +154,8 @@ function field(c,f,mode,p,opts={}){
    }
    dot(...proj(p%w,Math.floor(p/w)),6);label('V (V)',40,34,17)
  }else{
-   let points=ctrl.map((t,i)=>[X(i*2/(ctrl.length-1)),Y(1+t/100)])
-   let path=curve?Array.from({length:201},(_,m)=>[X(m/100),Y(boundary(m/100,ctrl,f.shape))]):[]
+   
+   let path=f.H?f.H.flatMap((j,i)=>[[x(i),y(j)],[x(i+1),y(j)]]):curve?Array.from({length:201},(_,m)=>[X(m/100),Y(boundary(m/100,ctrl,f.shape))]):[]
    if(curve){a.save();a.beginPath();a.moveTo(X(0),Y(0));path.forEach(t=>a.lineTo(...t));a.lineTo(X(2),Y(0));a.closePath();a.clip()}
    for(let j=0;j<h-1;j++)for(let i=0;i<w-1;i++){
      let k=j*w+i,ids=[k,k+1,k+1+w,k+w],v=ids.map(q=>isFinite(z[q])?z[q]:curve?100:0)
@@ -142,7 +188,8 @@ function field(c,f,mode,p,opts={}){
        if(lo<=level&&hi>level){let yy=y(j+(level-lo)/(hi-lo));a.fillStyle='#f6f9f3';a.fillRect(X(1.1)-12,yy-8,24,16);label(level,X(1.1),yy+5,14)}
      }
    }
-   if(mode==='arrows'||curve){
+   if(curve){a.save();a.beginPath();a.moveTo(X(0),Y(0));path.forEach(t=>a.lineTo(...t));a.lineTo(X(2),Y(0));a.closePath();a.clip();curveLines(f,line,X,Y);a.restore()}
+   else if(mode==='arrows'){
      let step=Math.max(1,Math.round(n/8))
      for(let j=step;j<h-1;j+=step)for(let i=step;i<w-1;i+=step){
       let k=j*w+i,m=Math.hypot(ex[k],ey[k]);if(!(m>1e-8))continue
@@ -150,7 +197,11 @@ function field(c,f,mode,p,opts={}){
       line(X1,Y1,b,d,'#142d38',2.2);for(let r of [-4,4])line(b,d,b-6*dx+r*dy,d-6*dy-r*dx,'#142d38',2)
      }
    }
-   if(curve){path.forEach((t,i)=>{if(i)line(...path[i-1],...t,'#9f4c24',3)});points.forEach((t,i)=>{if(i>0&&i<points.length-1)dot(...t,7)})}
+   if(f.H){
+    path.forEach((t,i)=>{if(i)line(...path[i-1],...t,'#144b36',2.5)})
+    for(let j=0;j<200;j++){let t=j/100,z=t+.01;line(X(t),Y(1-f.depth*t*(2-t)),X(z),Y(1-f.depth*z*(2-z)),gold,2)}
+    label('a = '+f.depth.toFixed(2)+' m     h = '+1/n+' m',340,30,17)
+   }else if(curve){path.forEach((t,i)=>{if(i)line(...path[i-1],...t,'#9f4c24',3)})}
    else {label(error?'正弦顶边 · 绝对误差 (V)':'上电极   100 V',340,32,18);line(X(0),Y(1),X(2),Y(1),gold,3)}
    for(let i=0;i<=4;i++)label(i/2,X(i/2),382,16)
    for(let j=0;j<=2;j++)label(j/2,X(0)-13,Y(j/2)+5,15,ink,'right')
@@ -833,10 +884,214 @@ function mountJacobi(){
  slice(0)
 }
 
+let gridTimer,gridChoice=null
+const gridNames=['20 × 10','40 × 20','80 × 40']
+function gridLesson(t){
+ return `<div class="fd3 gridLesson">
+<section class="panel"><div class="kicker">实验三　/　06　网格误差</div><h2>网格步长减半，误差怎么变化？</h2>
+<h3>01　迭代收敛了，为什么还有误差？</h3>
+<p>第四环节中，最大更新量已经小于 10⁻¹⁰ V。再多算几轮，结果几乎不变。可是，把网格画得更密，结果还会一样吗？</p>
+<div class="duo"><div><div id="meshView"></div><div class="actions">${buttonsMesh()}</div></div>
+<div><p><b>迭代误差</b>　有限次迭代的结果与这张网格上方程组的精确解之间仍有差距。收紧停止阈值，通常可以减小这部分误差。</p>
+<p><b>离散误差</b>　用差分代替微分，就算把方程组解得完全准确，网格解也可能偏离原方程的解。试着减小步长 h。</p>
+<div id="meshRead" class="math"></div></div></div></section>
+<section class="panel"><div class="kicker">02　选择参照</div><h3>怎样知道计算结果与真实值相差多少？</h3>
+<p>选一个已知解析解的问题，就能在每个网格点直接比较。保留 2 m × 1 m 的矩形，底边和两侧仍接地，只改变顶边电势。</p>
+<div class="duo"><div><div id="boundaryView"></div><div class="actions"><button id="flatGrid">恒压顶边</button><button id="sineGrid">正弦顶边</button></div></div>
+<div><p id="boundaryNote" role="status"></p><p>以下实验采用正弦顶边。两端的电势平滑降至 0 V，和接地的侧边相接，便于检验光滑解的差分精度。</p></div></div>
+<p>对正弦顶边，矩形内的解析解为</p>
+<div class="math gridFormula"><math><mstyle displaystyle="true"><mi>V</mi><mo>(</mo><mi>x</mi><mo>,</mo><mi>y</mi><mo>)</mo><mo>=</mo><mn>100</mn><mi>sin</mi><mo>(</mo><mfrac><mrow><mi>π</mi><mi>x</mi></mrow><mn>2</mn></mfrac><mo>)</mo><mfrac><mrow><mi>sinh</mi><mo>(</mo><mi>π</mi><mi>y</mi><mo>/</mo><mn>2</mn><mo>)</mo></mrow><mrow><mi>sinh</mi><mo>(</mo><mi>π</mi><mo>/</mo><mn>2</mn><mo>)</mo></mrow></mfrac></mstyle></math></div>
+<details class="foldFD"><summary>选读 · 用分离变量法得到解析解</summary><p>顶边沿 x 方向正好是半个正弦波。取 V(x,y) = sin(πx/2) Y(y)，两侧的电势就自动为零。代入拉普拉斯方程，得到</p>
+<div class="math">Y″ − (π/2)² Y = 0，　Y(0) = 0，　Y(1) = 100。</div>
+<p>通解为 Y(y) = A sinh(πy/2) + B cosh(πy/2)。由底边条件得到 B = 0，再由顶边条件得到 A = 100 / sinh(π/2)。代回即可。</p></details>
+<p>把数值解 U 与解析解 V 在同一位置相减，取绝对值。所有节点中最大的差值就是这张网格的<strong>最大误差</strong>。</p>
+<div class="math gridFormula">e<sub>h</sub> = max<sub>i,j</sub> |U<sub>i,j</sub> − V(x<sub>i</sub>, y<sub>j</sub>)|</div></section>
+<section class="panel"><div class="kicker">03　加密网格</div><h3>步长减半，最大误差会减半吗？</h3>
+<p>三次计算都用正弦顶边，停止阈值均为 10⁻¹⁰ V。先猜一猜，步长从 0.1 m 减到 0.05 m，最大误差约为原来的多少？</p>
+<div class="actions">${['1/2','1/4','1/8','先看结果'].map((x,j)=>'<button id="gridGuess'+j+'">'+x+'</button>').join('')}</div>
+<p id="gridFeedback" role="status"></p>
+<div id="gridResults" hidden><div class="grid3"><div style="min-width:0"><div class="plot"><canvas id="cv" aria-label="正弦顶边下各节点的绝对误差"></canvas></div><figcaption id="cap"></figcaption></div>
+<aside><div id="controls">${controls()}</div><div class="stat" id="stat"></div><div id="extra"></div><p>三幅图共用色标。切换网格，看看误差较大的区域在哪里，颜色怎样变化。</p></aside></div>
+<div id="records"></div><p id="gridRatio" class="math"></p></div></section>
+<section class="panel" id="gridWhy" hidden><div class="kicker">04　回到中心差分</div><h3>为什么误差约为原来的四分之一？</h3>
+<p>第二环节用泰勒展开得到了二阶中心差分。对这个光滑算例，当网格足够细、迭代误差足够小时，最大误差近似满足 e<sub>h</sub> ≈ Ch²，其中 C 与步长无关。</p>
+<div class="math gridFormula">e<sub>h/2</sub> ≈ C(h/2)² = Ch² / 4 ≈ e<sub>h</sub> / 4</div>
+<p>步长减半，最大误差约缩小到原来的四分之一。对原来恒压顶边的两个角点，边界电势有跳变，不能直接套用这个结论。</p>
+<details class="foldFD"><summary>选读 · 怎样用计算结果估计收敛阶？</summary>
+<p>先假设 e<sub>h</sub> ≈ Ch<sup>p</sup>。将粗、细两张网格的误差相除，常数 C 消去，误差比约为 2<sup>p</sup>。两边取对数即可估计 p。</p>
+<div class="math">p ≈ ln(e<sub>h</sub> / e<sub>h/2</sub>) / ln 2</div><div id="gridOrder"></div><div id="plots"></div>
+<p>在双对数图上，实测曲线的斜率接近 2，对应二阶收敛。</p></details></section></div>`
+}
+function buttonsMesh(){
+ return gridNames.map((name,j)=>'<button id="mesh'+j+'">'+name+'</button>').join('')+'<button id="meshPlay">播放加密</button>'
+}
+function mountGrid(t){
+ idx=0
+ gridChoice=t.done?3:null
+ function mesh(j){
+  const n=10*(2**j),step=220/n
+  let path=''
+  for(let a=1;a<2*n;a++)path+='M'+(30+a*step)+' 28v220'
+  for(let b=1;b<n;b++)path+='M30 '+(28+b*step)+'h440'
+  $('meshView').innerHTML=`<svg viewBox="0 0 500 286" role="img" aria-label="${gridNames[j]} 网格"><rect x="30" y="28" width="440" height="220" fill="#edf6f0" stroke="#24624e" stroke-width="2"/><path class="gridIn" d="${path}" stroke="#558676" stroke-width="${1-j*.18}"/><path d="M30 28h440" stroke="#b75e25" stroke-width="4"/><circle cx="250" cy="138" r="6" fill="#b75e25" stroke="white"/><text x="250" y="274">2 m</text><text x="250" y="18">顶边 100 V</text></svg>`
+  $('meshRead').innerHTML=gridNames[j]+'　h = '+1/n+' m<br>内部未知数　'+(2*n-1)+' × '+(n-1)+' = '+(2*n-1)*(n-1)
+  for(let k=0;k<3;k++)$('mesh'+k).setAttribute?.('aria-pressed',j===k)
+ }
+ function stopMesh(){clearTimeout(gridTimer);gridTimer=null;$('meshPlay').textContent='播放加密'}
+ for(let k=0;k<3;k++)$('mesh'+k).onclick=()=>{stopMesh();mesh(k)}
+ $('meshPlay').onclick=()=>{
+  if(gridTimer){stopMesh();return}
+  $('meshPlay').textContent='暂停'
+  function frame(k){mesh(k);if(k<2)gridTimer=setTimeout(()=>frame(k+1),1300);else stopMesh()}
+  frame(0)
+ }
+ mesh(0)
+ function boundaryPlot(sine){
+  let path=Array.from({length:101},(_,j)=>(j?'L':'M')+(62+3.98*j)+' '+(208-156*(sine?Math.sin(Math.PI*j/100):1))).join(' ')
+  $('boundaryView').innerHTML=`<svg viewBox="0 0 510 270" role="img" aria-label="顶边电势随横坐标变化"><path d="M62 52H460M62 130H460" stroke="#cfdfd7" stroke-dasharray="5 4"/><path d="M62 36V208H477" fill="none" stroke="#648679" stroke-width="2"/><text x="46" y="22">V (V)</text><text x="32" y="58">100</text><text x="35" y="136">50</text><text x="62" y="231">0</text><text x="261" y="231">1</text><text x="460" y="231">2</text><text x="261" y="259">x (m)</text><path class="gridCurve" d="${path}" pathLength="1" fill="none" stroke="#b45923" stroke-width="4"/>${[62,460].map(x=>'<circle cx="'+x+'" cy="208" r="5" fill="#22644f"/>').join('')}</svg>`
+  $('boundaryNote').innerHTML=sine?'<b>V(x, 1) = 100 sin(πx/2) V</b><br>顶边中点为 100 V，两端为 0 V。':'<b>原问题　顶边恒为 100 V</b><br>绿色点表示接地侧边的电势。顶边与侧边在两个上角相差 100 V。'
+  $('sineGrid').setAttribute?.('aria-pressed',sine);$('flatGrid').setAttribute?.('aria-pressed',!sine)
+ }
+ $('flatGrid').onclick=()=>boundaryPlot(false);$('sineGrid').onclick=()=>boundaryPlot(true);boundaryPlot(true)
+ for(let j=0;j<4;j++)$('gridGuess'+j).onclick=()=>{gridChoice=j;showGridResults()}
+ showGridResults()
+}
+function showGridResults(){
+ const visible=gridChoice!==null&&!!f
+ $('gridResults').hidden=$('gridWhy').hidden=!visible
+ for(let j=0;j<4;j++)$('gridGuess'+j).setAttribute?.('aria-pressed',gridChoice===j)
+ $('gridFeedback').textContent=gridChoice===null?'':!f?'正在计算三组网格…':gridChoice===3?'比较相邻两行的最大误差。':(gridChoice===1?'预测正确。':'再看一下粗、细两张网格的误差比。')+'细网格的最大误差约为粗网格的 1/4。'
+}
+
+function curveLesson(title){
+ return `<section class="panel">
+ <div class="kicker">实验三　/　07　曲线边界</div><h2>${title}</h2>
+ <p>上一环节把顶边电势设为正弦函数来检验误差。现在回到最初的金属槽，整条上电极保持 100 V，底边和两侧接地。</p>
+ <div class="kicker">01　/　同一个问题，两种解法</div><h3>矩形槽中心的电势，两种方法算得一样吗？</h3>
+ <div id="records"></div>
+ <p>网格越细，B 点电势越接近级数参考值。既然分离变量法能解这个问题，如果把上电极弯成弧形，还能沿用原来的解吗？</p>
+ <details><summary>选读 · 矩形区域的级数解从哪里来？</summary>
+ <p>左右两侧接地，水平方向选用 sin(kπx/2)。底边接地，竖直方向选用 sinh(kπy/2)。把顶边的 100 V 展成正弦级数，得到</p>
+ <div class="formula">V(x,y) = (400/π) ∑<sub>k=1,3,5,…</sub> sin(kπx/2) · sinh(kπy/2) / [k sinh(kπ/2)]</div>
+ <p>在 y = 1 处，两个双曲正弦相除得 1。拖动滑块，观察有限项之和如何逼近顶边电势。两端与接地侧边相接，端点处正弦项始终为零。</p>
+ <label>非零项数 M = <b id="mv">${d.M}</b>${range('M',1,50,d.M)}</label><div id="seriesB"></div><div id="plots"></div></details></section>
+ <section class="panel lower"><div class="kicker">02　/　只改变电极形状</div><h3>上电极弯曲，电场会怎样变化？</h3>
+ <p>三幅图中，上电极均为 100 V，其余三边接地。先看 B 点附近的白色等势线，哪幅图的线更密？再沿深色箭头看，哪幅图的电场在 B 点偏离了竖直方向？</p>
+ <div class="views7">${['水平','向下弯曲','左右不对称'].map((s,j)=>`<div><canvas id="view7${j}" aria-label="${s}电极下的电势与电场"></canvas><b>${s}</b></div>`).join('')}</div>
+ <p>相邻白线相差 10 V。沿电场方向，线越密，场越强。左右对称时，B 点的水平电场分量为零。右图打破了这种对称性。</p>
+ <p class="hint">上边界从 y = 1 变为 y = g(x)，原来的矩形级数解一般无法让整条曲线保持 100 V。槽内仍满足拉普拉斯方程，我们怎样在方格上表示这条曲线？</p></section>
+ <section class="panel lower"><div class="kicker">03　/　阶梯边界</div><h3>怎样用方格逼近一条曲线？</h3>
+ <p>看每个小方格的中心。中心在电极上或下方，就保留这一格。把保留区域的上沿连起来，得到计算时使用的阶梯边界。</p>
+ <div class="grid3"><div><canvas id="stair7" aria-label="真实曲线与逐步加密的阶梯边界"></canvas>
+ <figcaption><b style="color:#aa5020">橙线 · 真实电极</b>　<b style="color:#146046">绿线 · 阶梯边界</b>　浅橙色 · 两者之间的区域</figcaption></div>
+ <div><div class="stat" id="mesh7" aria-live="polite"></div>
+ <label>网格密度<input type="range" min="0" max="4" value="0" id="level7" style="width:100%"></label>
+ <div class="actions"><button id="next7">逐步加密</button><button id="auto7">自动播放</button><button id="reset7">重新开始</button></div>
+ <p>每次把步长减半，观察台阶的高度和宽度。哪条线始终没有移动？</p></div></div>
+ <p>阶梯上沿的节点固定为 100 V，底边和两侧接地，外部点不参加计算。内部点仍然取上一轮四个邻点的平均值。</p>
+ <div class="formula">V<sub>P</sub>⁽ᵏ⁺¹⁾ = (V<sub>W</sub>⁽ᵏ⁾ + V<sub>E</sub>⁽ᵏ⁾ + V<sub>S</sub>⁽ᵏ⁾ + V<sub>N</sub>⁽ᵏ⁾) / 4</div>
+ <p class="hint">阶梯会改变边界的位置。加密网格通常能减小这种几何误差，但第六环节观察到的二阶精度不一定能保持。</p></section>
+ <section class="panel lower"><div class="kicker">04　/　综合实验</div><h3>抛物线电极下凹，B 点的电场会增强吗？</h3>
+ <p>在静电装置中，可以通过改变电极形状调节局部场强。现在固定 B 在 (1, 0.5) m，让上电极的中央逐渐靠近它。所有长度都以米计。</p>
+ <div class="formula">y = 1 − a x(2 − x)　　0 ≤ x ≤ 2</div>
+ <p>当 a = 0 时，上电极水平。增大 a，电极中央的高度降至 1 − a。先预测 B 点电势、等势线间距和场强的变化，再保持网格不变，调节下凹深度验证。</p>
+ <div class="grid3"><div><div class="plot"><canvas id="cv" aria-label="抛物线电极的电势云图、等势线及电场线"></canvas></div><figcaption id="cap"></figcaption></div>
+ <div><label>下凹深度　<b id="depth7"></b><input id="depthSlider7" style="width:100%" type="range" min="0" max="40" step="5" value="${Math.round(d.depth*100)}"></label>
+ <div id="height7"></div><p>网格划分</p><div id="controls">${controls()}</div><div id="stat" class="stat" aria-live="polite"></div><div id="extra"></div></div></div>
+ <h3>固定电极形状，加密网格后读数稳定吗？</h3>
+ <p>先用 a = 0.20 m 做一组比较。计算从内部点 0 V 开始，直到所有内部点的单轮最大变化小于 10⁻⁷ V。改变深度时，表格重新记录。</p>
+ <div class="actions"><button id="default7">恢复 a = 0.20 m</button><button id="all7">计算四组网格</button></div>
+ <div id="data7"></div><p>比较最后两行，B 点电势和场强各变化了多少？步长减半后，迭代次数又增加了多少？</p>
+ <details><summary>MATLAB 复现 · 查看完整程序</summary><p>将开头的 a 改为当前深度，运行程序，对照上表的四行数据。程序用中心差分求 B 点场强，最后绘制最细网格的电势分布。</p><pre style="overflow:auto;max-height:420px;line-height:1.7">${esc(scripts['lab3_curved.m'])}</pre></details>
+ <div class="actions">${btn('file:curved','下载 lab3_curved.m')}</div></section>
+ <section class="panel lower"><div class="kicker">05　/　实验回顾</div><h3>从物理模型到数值检验</h3>
+ <div class="formula">确定边界条件 → 写出拉普拉斯方程 → 划分网格 → 四点平均与 Jacobi 迭代 → 由电势求电场 → 加密网格检验结果</div>
+ <p>电极形状改变后，我们重新确定哪些点属于边界，哪些点需要迭代。这样就能把在矩形槽中学到的方法用到弯曲的电极上。</p></section>`
+}
+let stairTimer7,all7=false
+function paintSteps7(level){
+ const n=5*2**level,H=steps7(n,.2),{a,line,label,dot}=pen($('stair7'),320)
+ const X=x=>40+340*x,Y=y=>270-340*(y-.4),g=x=>1-.2*x*(2-x)
+ for(let i=0;i<=2*n;i++)line(X(i/n),Y(.4),X(i/n),Y(1.1),'#d7e2dd')
+ for(let j=.4*n;j<=1.1*n;j++)line(X(0),Y(j/n),X(2),Y(j/n),'#d7e2dd')
+ for(let i=0;i<H.length;i++){
+  let l=X(i/n),r=X((i+1)/n),t=Y(H[i]/n)
+  a.fillStyle='#e9a15c80'
+  for(let k=0;k<12;k++){
+   let x=(i+k/12)/n
+   a.fillRect(X(x),t,(r-l)/12+.3,Y(g(x))-t)
+  }
+  line(l,t,r,t,green,3)
+  if(i)line(l,t,l,Y(H[i-1]/n),green,3)
+  if(n<=10)for(let j=.4*n;j<n;j++)dot((l+r)/2,Y((j+.5)/n),3.3,j<H[i]?green:'#bfc8c3')
+ }
+ for(let j=0;j<680;j++)line(X(j/340),Y(g(j/340)),X((j+1)/340),Y(g((j+1)/340)),'#d86620',2)
+ label('上部局部放大　·　a = 0.20 m',380,303,17)
+ $('mesh7').innerHTML='<strong>'+2*n+' × '+n+'</strong>步长 h = '+1/n+' m'
+ $('level7').value=level;$('next7').disabled=level===4
+}
+function mountCurve(){
+ all7=false
+ ;['flat','down','asym'].forEach((shape,j)=>{
+  const v=solve(20,'curve',1e-8,50000,Array(9).fill(0),shape)
+  field($('view7'+j),v,'arrows',v.mid)
+ })
+ let level=0
+ const stop=()=>{clearTimeout(stairTimer7);stairTimer7=null;$('auto7').textContent='自动播放'}
+ function set(z){level=z;paintSteps7(z);if(z===4)stop()}
+ $('next7').onclick=()=>{stop();set(Math.min(4,level+1))}
+ $('reset7').onclick=()=>{stop();set(0)}
+ $('level7').oninput=e=>{stop();set(+e.target.value)}
+ $('auto7').onclick=()=>{
+  if(stairTimer7)return stop()
+  if(level===4)set(0)
+  $('auto7').textContent='暂停'
+  function tick(){set(level+1);if(level<4)stairTimer7=setTimeout(tick,1350)}
+  stairTimer7=setTimeout(tick,900)
+ }
+ set(0)
+ function depthLabel(){
+  $('depth7').textContent='a = '+d.depth.toFixed(2)+' m'
+  $('height7').textContent='电极中央高度 '+(1-d.depth).toFixed(2)+' m'
+ }
+ function update(cm){
+  d.depth=cm/100;all7=false;depthLabel();$('data7').innerHTML=''
+  save();request()
+ }
+ depthLabel()
+ $('depthSlider7').oninput=e=>update(+e.target.value)
+ $('default7').onclick=()=>{$('depthSlider7').value=20;update(20)}
+ $('all7').onclick=()=>{all7=true;request()}
+}
+function curveLines(f,line,X,Y){
+ // Trace against E from the grounded walls using interpolated directions.
+ const {n,w,ex,ey}=f
+ for(let side=0;side<3;side++)for(let j=0;j<(side?5:9);j++){
+  let x=side?(side===1?.02:1.98):(j+1)/5,y=side?.12+j*.18:.02
+  for(let k=0;k<230;k++){
+   const i=Math.floor(x*n),l=Math.floor(y*n),a=x*n-i,b=y*n-l
+   let dx=0,dy=0
+   for(let r=0;r<2;r++)for(let t=0;t<2;t++){
+    let p=(l+t)*w+i+r,s=(r?a:1-a)*(t?b:1-b)
+    if(isFinite(ex[p])){dx+=s*ex[p];dy+=s*ey[p]}
+   }
+   const m=Math.hypot(dx,dy)
+   if(!(m>1e-7))break
+   dx/=m;dy/=m
+   let u=x-.01*dx,v=y-.01*dy
+   if(u<=0||u>=2||v<=0||v>=(f.H?f.H[Math.floor(u*n)]/n:boundary(u,f.ctrl,f.shape)))break
+   line(X(x),Y(y),X(u),Y(v),'#102f40',1.7)
+   if(k%32===10)for(let s of [-4,4])line(X(x),Y(y),X(x)-7*dx+s*dy,Y(y)+7*dy+s*dx,'#102f40',2)
+   x=u;y=v
+  }
+ }
+}
+
+
 const $=id=>document.getElementById(id),key='mojing.lab3.v1',esc=t=>String(t??'').replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;').replaceAll('"','&quot;')
 let d={}
 try{d=JSON.parse(localStorage.getItem(key))||{}}catch{}
-function init(){d.tasks??=Array.from({length:7},()=>({}));d.runs??={};d.n??=20;d.cn??=20;d.ctrl??=Array(9).fill(0);d.vals??=[30,30,20,80];d.tol=1e-10;d.k??=0;d.M??=12}
+function init(){d.tasks??=Array.from({length:7},()=>({}));d.runs??={};d.n??=20;d.cn??=20;d.depth??=.2;d.vals??=[30,30,20,80];d.tol=1e-10;d.k??=0;d.M??=12}
 init()
 const titles=['边界条件','四点平均','三个未知数','同步迭代','读出电场','网格误差','曲线边界','实验报告']
 const lessons=[
@@ -845,8 +1100,8 @@ const lessons=[
 ['三个电势，怎样联立求解？','将矩形分成 4 × 2 个小格。只有 A、B、C 三个内部点未知，四角按接地处理。','每个内点乘 4，减去相邻未知数，右端填已知邻点电势之和。A 与 C 关于中心线对称。用 MATLAB 的反斜杠运算符核对结果。','写下消元过程，说明 A、C 等势的原因，并把一个解代回原方程检查。','请检查我列出的三个方程，解释矩阵中两个零的来源。为什么手算值保留两位小数时，代回后的残差可能不为零？'],
 ['上一轮的电势怎样传到中心？','20 × 10 网格，内部初值为零。先单步观察，再自动播放或直接算到收敛。','每轮用旧矩阵计算所有新值，再整体替换。δₖ 是下一轮候选矩阵与当前矩阵的最大绝对差。δₖ 小于阈值时保留第 k 轮。','为什么不能只看中心电势判断收敛？请引用一轮的中心电势和最大更新量说明。','请用 MATLAB 双重 for 循环和矩阵切片分别实现 Jacobi 更新。固定 20 × 10 网格、内部初值为零，核对相同轮次下两组电势的最大差异，再比较运行时间。'],
 ['怎样从等势线读出电场？','切换显示方式。点击二维图内的网格点，读出电势与电场。三维图可拖动旋转和缩放。','E = −∇V。内部点用负中心差分求导。箭头只表示方向，相邻等势线相差 10 V。中心线斜率的负值就是 Eᵧ。','选取两个等势线疏密不同的内部点，记录场强。读数与你的判断一致吗？','从全微分出发证明电场与等势线正交，并说明零电场点的例外。'],
-['步长减半，最大误差会减半吗？','将顶边改为 100 sin(πx/2) V。三组网格都与同一解析解逐点比较，误差图共用色标。','精确解为 100 sin(πx/2) sinh(πy/2) / sinh(π/2)。eₕ 为所有节点绝对误差的最大值。p = ln(e₂ₕ/eₕ) / ln 2。','用表格最后两行手算观测阶。收紧停止阈值和减小步长分别影响哪一种误差？','说明何时能用 Richardson 外推，以及上角边界跳变为何会影响全域误差分析。'],
-['电极弯曲，电场会怎样改变？','先用水平顶边核对级数解，再试正弦预设或上下拖动橙色控制点。观察点 B 始终在 (1, 0.5) m。','从内部点沿四个方向寻找最近的边界交点。左邻点系数为 2/[d西(d西+d东)]，其余方向同理，最后归一化。d = h/2 时，上电极权重为 4/9。','比较矩形手算值、80 × 40 数值解与级数解。画出 P、Q、N 并标明 h 和 d，解释直接取外点会怎样移动边界。','设计一个检验曲线边界差分程序的方案，包括矩形退化、左右对称性与网格加密。']]
+['步长减半，最大误差会减半吗？','将顶边改为 100 sin(πx/2) V。三组网格都与同一解析解逐点比较，误差图共用色标。','精确解为 100 sin(πx/2) sinh(πy/2) / sinh(π/2)。eₕ 为所有节点绝对误差的最大值。p = ln(e₂ₕ/eₕ) / ln 2。','用两组最大误差说明步长减半的效果。收紧停止阈值和加密网格分别减小哪一种误差？','说明何时能用 Richardson 外推，以及上角边界跳变为何会影响全域误差分析。'],
+['分离变量法能解，为什么还要用有限差分法？','','','记录下凹深度，比较两组网格的 B 点电势、场强及迭代次数，说明加密网格的收益和代价。','对 g(x)=1−ax(2−x) 采用方格中心取舍法，设计一个检验阶梯边界差分程序的方案，包括矩形退化、左右对称性与网格加密。']]
 const quiz=[
 ['左右接地后，中心电势与 50 V 相比？',['更高','相等','更低'],2],
 ['正方形网格中，只把北侧邻点的电势提高 20 V，其余三个不变，中心电势提高多少？',['4 V','5 V','20 V'],1],
@@ -854,8 +1109,8 @@ const quiz=[
 ['20 × 10 网格的中心首次非零在哪一轮？',['第 1 轮','第 5 轮','第 10 轮'],1],
 ['矩形中心的电场指向哪里？',['向上','向左','向下'],2],
 ['光滑算例中，步长减半后最大误差约为原来的多少？',['1/2','1/4','1/8'],1],
-['上交点距离 d = h/2，其他距离均为 h。上方权重为多少？',['1/4','1/2','4/9'],2]]
-const tips=['比较两种边界的 B 点读数。','四个邻点的总和增加了 20 V，平均值会增加多少？','残差是等式两端之差。','数一数顶边和中心之间的步数。','向上电势升高，电场指向电势降低的方向。','用粗网格误差除以细网格误差。','上方系数为 8/3，四个系数合计为 6。']
+['把曲线近似成阶梯边界后，内部点怎样更新？',['所有内部点都固定为 100 V','把槽外点也加入迭代','继续取四个邻点的平均值'],2]]
+const tips=['比较两种边界的 B 点读数。','四个邻点的总和增加了 20 V，平均值会增加多少？','残差是等式两端之差。','数一数顶边和中心之间的步数。','向上电势升高，电场指向电势降低的方向。','用粗网格误差除以细网格误差。','边界电势已固定，内部的网格步长没有改变。']
 let i=d.last||0,f,worker,seq=0,playing=false,timer,mode='arrows',pick,angle=-.48,zoom=1,idx=0,drag=null,busy=false
 const wk=URL.createObjectURL(new Blob([engine+'\nonmessage=e=>postMessage({id:e.data.id,data:compute(e.data)})'],{type:'text/javascript'}))
 function task(){return d.tasks[i]}
@@ -898,11 +1153,11 @@ function controls(){
  case 2:return ''
  case 3:return buttons([['step','单步'],['play',playing?'暂停':'播放'],['zero','归零']])+'<label>逐层播放后，每帧更新 <b id="speed">'+(d.speed||1)+'</b> 轮'+range('speed',1,20,d.speed||1)+'</label>'
  case 4:return buttons([['lines','等势线'],['arrows','电场叠加'],['heat','电势云图'],['3d','三维曲面']],mode)+grids(d.n)+(mode==='3d'?'<label>旋转角度'+range('angle',-3.14,3.14,angle,.01)+'</label><label>缩放'+range('zoom',.6,1.1,zoom,.01)+'</label>':'')+btn('center','回到中心 B')
- case 5:return buttons([['e0','20 × 10'],['e1','40 × 20'],['e2','80 × 40']],'e'+idx)+'<p>停止阈值 10⁻¹⁰ V。下表和曲线使用三次独立求解的结果。</p>'
- case 6:return grids(d.cn)+buttons([['flat','水平'],['up','上凸'],['down','下凹'],['asym','不对称']],d.shape||'flat')+'<label>傅里叶非零项数 M = <b id="mv">'+d.M+'</b>'+range('M',1,50,d.M)+'</label><div class="hint">级数只适用于水平恒压顶边。拖动时用相邻控制点连线近似曲线。</div>'
+ case 5:return buttons([['e0','20 × 10'],['e1','40 × 20'],['e2','80 × 40']],'e'+idx)
+ case 6:return buttons([10,20,40,80].map(n=>['n'+n,2*n+' × '+n]),'n'+d.cn)
  }
 }
-const filesMap=[[],[],[],[],['field'],['grid'],['series','curved']]
+const filesMap=[[],[],[],[],['field'],['grid'],['series']]
 function aiStudy3(step){
  const tips=[
   "先画出你预想的等势线。若不确定绝缘和接地有何区别，可以请 AI 分别解释侧壁上的约束，再切换边界，看中心电势怎样变化。",
@@ -911,7 +1166,7 @@ function aiStudy3(step){
   "手算一轮后若和动画不同，请 AI 帮你标出算式里每个数属于哪一轮。检查有没有提前用到刚算出的新值。",
   "挑一个内部网格点，请 AI 用一句话解释电场公式中的负号。比较箭头两端的电势，判断这个解释能否说通。",
   "把三组步长和最大误差列给 AI，请它说明如何用误差比估计收敛阶。自己用前两组预测第三组，再和实测值比较。",
-  "先让 AI 根据电极间距猜测哪里电场较强。拖动一个控制点，对照等势线的疏密和电场读数，看看这个猜测在哪些位置成立。",
+  "先请 AI 预测抛物线电极下凹时 B 点场强怎样变化。固定网格调节下凹深度，再加密网格，检查读数是否支持这个预测。",
   "请 AI 读一遍你的误差分析，指出哪些句子混淆了迭代误差和网格误差。回到迭代记录和网格对照表，各找一条证据。"
 ]
  const notice=step===tips.length-1?'<div class="ai-use-notice" style="border-top:1px solid #cbded3;margin-top:10px;padding-top:10px"><strong>本次实验的 AI 使用声明</strong><br>善用 AI 辅助学习、分析问题和完成任务，是一项必备技能。请在使用 AI 的过程中保持独立思考，主动验证其给出的结果。<br>请如实记录使用的工具、用途和核验过程。未使用 AI 时，使用次数填 0。</div>':''
@@ -953,10 +1208,10 @@ function fieldSample(f,p){
  <p class="hint">${p===f.mid?'左右对称，东西两点电势相等，所以 Eₓ = 0。北侧电势更高，所以 Eᵧ 为负，电场竖直向下。':'算式按东减西、北减南的顺序代入邻点电势，计算时保留完整精度。'}</p>`
 }
 function render(){
- clearTimeout(smallTimerJ);clearTimeout(compareTimerJ);clearTimeout(peakTimerFD);clearTimeout(derivationTimerFD);clearTimeout(timer);playing=false;seq++;busy=false;f=null;pick=null;nav();$('err').textContent=''
+ clearTimeout(stairTimer7);stairTimer7=null;drag=null;clearTimeout(gridTimer);gridTimer=null;clearTimeout(smallTimerJ);clearTimeout(compareTimerJ);clearTimeout(peakTimerFD);clearTimeout(derivationTimerFD);clearTimeout(timer);playing=false;seq++;busy=false;f=null;pick=null;nav();$('err').textContent=''
  if(i===7)return report()
  const [q,s,h,n,ai]=lessons[i],t=task()
- $('main').innerHTML=`${i===4?fieldLesson(q):i===3?jacobiPage():i===0?intro3:(i===1||i===2)?(i===1?fdIntro:threeLesson(t))+'<div hidden><canvas id="cv"></canvas><div id="plots"></div><div id="records"></div><div id="stat"></div><div id="cap"></div><div id="extra"></div></div>':`<div class="grid3"><section class="panel"><div class="kicker">${i===0?"对照实验　/　先预测，再验证":"实验三　/　0"+(i+1)+"　"+titles[i]}</div><h2>${q}</h2><p class="sub">${s}</p>${i===0?'<div class="introTrial3">底边为 0 V，顶边为 100 V，高度为 1 m。以米为单位，V(x,y) = 100y。中心 B 位于半高处，所以 <b>V<sub>B</sub> = 100 × 0.5 = 50 V</b>。</div>':''} ${i===0?'<div id="compare3"></div>':''}<div class="plot"><canvas id="cv" aria-label="${q}"></canvas></div><figcaption id="cap"></figcaption><div id="plots"></div><div id="records"></div></section>
+ $('main').innerHTML=`${i===6?curveLesson(q):i===5?gridLesson(t):i===4?fieldLesson(q):i===3?jacobiPage():i===0?intro3:(i===1||i===2)?(i===1?fdIntro:threeLesson(t))+'<div hidden><canvas id="cv"></canvas><div id="plots"></div><div id="records"></div><div id="stat"></div><div id="cap"></div><div id="extra"></div></div>':`<div class="grid3"><section class="panel"><div class="kicker">${i===0?"对照实验　/　先预测，再验证":"实验三　/　0"+(i+1)+"　"+titles[i]}</div><h2>${q}</h2><p class="sub">${s}</p>${i===0?'<div class="introTrial3">底边为 0 V，顶边为 100 V，高度为 1 m。以米为单位，V(x,y) = 100y。中心 B 位于半高处，所以 <b>V<sub>B</sub> = 100 × 0.5 = 50 V</b>。</div>':''} ${i===0?'<div id="compare3"></div>':''}<div class="plot"><canvas id="cv" aria-label="${q}"></canvas></div><figcaption id="cap"></figcaption><div id="plots"></div><div id="records"></div></section>
  <aside class="panel"><h3 id="phase3">${[verified3(t)?'比较两种边界':'你的预测','调节邻点','方程组与手算值','控制迭代','观察方式','选择误差图','上电极形状'][i]}</h3><div id="controls">${controls()}</div><div id="stat" class="stat">正在计算…</div><div id="extra"></div><details><summary>原理与提示</summary><div class="formula">${guide[i]}</div><p>${h}</p></details></aside></div>`}
  ${i===1?'<section class="panel lower"><h3>从一个点到一组未知数</h3><p>刚才我们给定四个邻点的电势，用它们的平均值求出中心电势。回到金属槽，只有边界上的电势已知。</p><p><b>如果四个邻点中也有未知数，该怎样求出中心电势？</b>下一环节只保留三个未知数，试着联立求解。</p></section>':''}
  ${aiStudy3(i)}
@@ -967,11 +1222,14 @@ function render(){
  if(i===1)mountFD()
  if(i===2)mountThree(t)
  if(i===3)mountJacobi()
+ if(i===6)mountCurve()
+ if(i===5)mountGrid(t)
  bindCanvas();request()
 }
 function request(){
  if(i===1||i===2){draw();return}
- const msg={i,n:i===6?d.cn:d.n,k:d.k,tol:d.tol,ctrl:d.ctrl,shape:d.shape,free:d.free!==false||(i===0&&!verified3(task())),id:++seq};busy=true
+ const msg={i,n:i===6?d.cn:d.n,k:d.k,tol:d.tol,free:d.free!==false||(i===0&&!verified3(task())),id:++seq};busy=true
+ if(i===6){msg.depth=d.depth;msg.all=all7;$('stat').textContent='正在计算…';$('extra').textContent='';$('cv').style?.setProperty('opacity','.45')}
  if(!worker&&!fallback){
    try{worker=new Worker(wk);worker.onmessage=e=>{running=false;if(queued){if(queued.id===seq){running=true;worker.postMessage(queued)}queued=null}receive(e.data)};worker.onerror=()=>{worker.terminate();worker=null;running=false;queued=null;busy=false;$('err').textContent='当前环境不支持后台计算，使用本机同步计算。';fallback=true;request()}}catch{fallback=true}
  }
@@ -981,6 +1239,7 @@ let fallback=false,running=false,queued=null
 function receive({id,data}){
  if(id!==seq)return
  busy=false;f=data
+
  if(i===3){d.k=f.k;if(f.ok){playing=false;d.runs[d.tol]=[f.k,f.B,f.r];$('controls').innerHTML=controls()}save()}
  draw()
  if(i===3&&playing){clearTimeout(timer);timer=setTimeout(()=>{d.k+=d.k<5?1:(d.speed||1);request()},d.k<5?850:95)}
@@ -1034,10 +1293,10 @@ function draw(){
  }else if(i===4||i===6){
    let p=pick??f.mid
    field(c,f,i===4?mode:'arrows',p,{angle,zoom})
-   c.className=i===6||mode==='3d'?'drag':''
+   c.className=i===4&&mode==='3d'?'drag':''
    let pos='('+((p%f.w)/f.n).toFixed(3)+', '+(Math.floor(p/f.w)/f.n).toFixed(3)+') m'
    summary(f.u[p].toFixed(5)+' V',pos+'<br>Eₓ = '+f.ex[p].toFixed(3)+' V/m　Eᵧ = '+f.ey[p].toFixed(3)+' V/m<br>|E| = '+Math.hypot(f.ex[p],f.ey[p]).toFixed(3)+' V/m')
-   cap=i===6?'橙色控制点为上电极，箭头等长。横向拖动不会改变控制点间距。':mode==='3d'?'拖动曲面旋转，使用缩放滑块调整大小。':mode==='heat'?'颜色表示电势，点击内部网格点取样。':mode==='lines'?'等势线标值的单位为 V，相邻两条线相差 10 V。':'箭头只表示方向。点击内部网格点，下方算式会随之更新。'
+   cap=i===6?'白线为等势线（相隔 10 V），深色带箭头曲线为电场线。橙线为抛物线，绿线为计算边界。':mode==='3d'?'拖动曲面旋转，使用缩放滑块调整大小。':mode==='heat'?'颜色表示电势，点击内部网格点取样。':mode==='lines'?'等势线标值的单位为 V，相邻两条线相差 10 V。':'箭头只表示方向。点击内部网格点，下方算式会随之更新。'
    record=(f.w-1)+' × '+f.n+'（每米 '+f.n+' 格），B = '+f.B.toFixed(6)+' V；取样 '+pos+'，V = '+f.u[p].toFixed(6)+' V，E = ('+f.ex[p].toFixed(4)+', '+f.ey[p].toFixed(4)+') V/m'
    if(i===4){
      if(mode==='lines'||mode==='heat'){
@@ -1047,8 +1306,13 @@ function draw(){
      let yy=Array.from({length:f.h},(_,j)=>f.u[j*f.w+f.n]);chart(mini(),[['x = 1 m',yy]],'中心线电势 (V) / y (m)',yy.map((_,j)=>j/f.n))
    }else{
      let ref=series(50),b=f.ref
-     extra='<div class="hint">水平顶边 · '+d.M+' 项级数 = '+series(d.M).toFixed(7)+' V</div>'+table(['水平矩形','B (V)','误差 (V)'],[['手算',300/7],['80 × 40',b],['50 项',ref]].map(([s,x])=>[s,x.toFixed(6),Math.abs(x-ref).toFixed(6)]))
-     record+='；上电极 '+({flat:'水平',up:'上凸',down:'下凹',asym:'不对称',custom:'自定义'}[f.shape]||'水平')+'；控制点偏移 (cm) = '+f.ctrl.map(z=>+z.toFixed(3)).join(', ')+'；水平矩形 50 项级数 '+ref.toFixed(8)+' V，80 × 40 中心 '+b.toFixed(8)+' V'
+     $('seriesB').textContent='取 '+d.M+' 项，矩形中心电势约为 '+series(d.M).toFixed(7)+' V'
+     rec.innerHTML=table(['矩形区域','B 点电势 (V)','与级数参考值之差的绝对值 (V)'],[['手算 · 4 × 2',300/7],['差分 · 40 × 20',f.coarse],['差分 · 80 × 40',b],['级数 · 50 项',ref]].map(([s,v])=>[s,v.toFixed(6),v===ref?'—':Math.abs(v-ref).toFixed(6)]))
+     $('cv').style?.setProperty('opacity','1')
+     stat='<strong>'+f.B.toFixed(5)+' V</strong>B 点电势<br>场强 '+f.E.toFixed(5)+' V/m<br>迭代 '+f.k+' 次'
+     extra=f.ok?'步长 h = '+1/f.n+' m'+(f.n===10?'<p class="hint">试着把 a 从 0 调到 0.05 m。橙线移动了，绿色台阶却没变，所以读数相同。换细网格再试。</p>':''):'未达到停止条件'
+     $('data7').innerHTML=table(['网格','h (m)','B 点电势 (V)','场强 (V/m)','迭代次数'],f.rows)
+     record='抛物线电极 a = '+f.depth.toFixed(2)+' m，阶梯近似，阈值 10⁻⁷ V。图示网格 '+2*f.n+' × '+f.n+'。\n网格 / h (m) / B (V) / 场强 (V/m) / 迭代次数\n'+f.rows.filter(r=>r[2]!=='—').map(r=>r.join('   ')).join('\n')
      let V=Array.from({length:401},(_,j)=>{let v=0;for(let k=1;k<2*d.M;k+=2)v+=400/(k*Math.PI)*Math.sin(k*Math.PI*j/400);return v})
      chart(mini(),[[d.M+' 项',V],['目标值',V.map(()=>100)]],'水平顶边 · 傅里叶逼近 (V) / x (m)',V.map((_,j)=>j/200))
    }
@@ -1056,9 +1320,14 @@ function draw(){
    let a=f[idx];field(c,a,'error',a.mid);summary(a.maxErr.toFixed(7)+' V','全网格最大误差 · h = '+1/a.n+' m')
    cap='统一色标 0 至 0.042 V · '+2*a.n+' × '+a.n+' 网格'
    resultRows=f.map((v,j)=>{let r=j?f[j-1].maxErr/v.maxErr:0;return [2*v.n+' × '+v.n,1/v.n,v.maxErr.toFixed(8),j?r.toFixed(4):'—',j?Math.log2(r).toFixed(4):'—']})
-   rec.innerHTML=table(['网格','h (m)','最大误差 (V)','误差比','观测阶'],resultRows)
+   const baseRows=resultRows.map(r=>r.slice(0,4))
+   rec.innerHTML=table(['网格','h (m)','最大误差 (V)','误差比'],baseRows)
+   rec.querySelectorAll('tr')[idx+1]?.classList.add('gridActive')
+   $('gridRatio').innerHTML='误差比 = 粗网格误差 ÷ 细网格误差<br>'+[1,2].map(j=>resultRows[j-1][2]+' ÷ '+resultRows[j][2]+' ≈ '+resultRows[j][3]).join('<br>')
+   $('gridOrder').innerHTML=table(['步长变化 (m)','误差比','观测阶 p'],[1,2].map(j=>[resultRows[j-1][1]+' → '+resultRows[j][1],resultRows[j][3],resultRows[j][4]]))
+   showGridResults()
    chart(mini(),[['实测',f.map(v=>Math.log2(v.maxErr))],['斜率 2',f.map(v=>Math.log2(2/v.n**2))]],'log₂ eₕ / log₂ h',f.map(v=>Math.log2(1/v.n).toFixed(2)))
-   record='正弦顶边，阈值 1e-10 V。网格 / h (m) / 最大误差 (V) / 误差比 / 观测阶\n'+resultRows.map(r=>r.join('   ')).join('\n')
+   record='正弦顶边，阈值 1e-10 V。网格 / h (m) / 最大误差 (V) / 误差比\n'+baseRows.map(r=>r.join('   ')).join('\n')
  }
  $('stat').innerHTML=stat;$('cap').textContent=cap;$('extra').innerHTML=extra
 }
@@ -1067,11 +1336,7 @@ function bindCanvas(){
  c.onpointerdown=e=>{
    if(!f)return
    let [x,y]=xy(e)
-   if(i===6){
-    let j=Math.round((x-90)/62.5)
-    if(j<1||j>7||Math.hypot(x-90-j*62.5,y-108+2.5*d.ctrl[j])>26)return
-    drag={j}
-   }else if(i===4&&mode==='3d')drag={x,angle}
+   if(i===4&&mode==='3d')drag={x,angle}
    else if(i===4){
     let a=Math.round((x-39)*f.n/301),b=Math.round((358-y)*f.n/301)
     if(a>0&&a<2*f.n&&b>0&&b<f.n){pick=b*f.w+a;draw()}return
@@ -1079,7 +1344,7 @@ function bindCanvas(){
    c.setPointerCapture(e.pointerId)
  }
  c.onpointermove=e=>{if(!drag)return;let [x,y]=xy(e)
-   if(i===6){if(d.shape!=='custom')$('controls').querySelectorAll('button').forEach(b=>{if(['flat','up','down','asym'].includes(b.dataset.act))b.classList.remove('sel')});d.shape='custom';d.ctrl[drag.j]=Math.max(-32,Math.min(32,Math.round((108-y)/2.5)));request()}
+
    if(i===4){angle=drag.angle+(x-drag.x)/100;draw()}
  }
  c.onlostpointercapture=c.onpointercancel=c.onpointerup=()=>{drag=null;save()}
@@ -1089,6 +1354,7 @@ function download(name,body,type='text/plain;charset=utf-8'){
 }
 function capture(separateFrames=false){
  let a=[...document.querySelectorAll('#cv,#plots canvas')],c=document.createElement('canvas')
+ if(i===6)a=[$('cv')]
  if(separateFrames)a.pop()
  c.width=900;c.height=a.reduce((s,z)=>s+Math.ceil(z.height*900/z.width),0)
  let ctx=c.getContext('2d');ctx.fillStyle='#f6f9f3';ctx.fillRect(0,0,c.width,c.height)
@@ -1133,7 +1399,7 @@ $('main').oninput=e=>{
  if(!slider)return
  let v=+a.value
 
- if(slider==='M'){d.M=v;$('mv').textContent=v}
+ if(slider==='M'){d.M=v;$('mv').textContent=v;if(i===6&&busy){save();return}}
  if(slider==='speed'){d.speed=v;$('speed').textContent=v}
  if(slider==='angle')angle=v
  if(slider==='zoom')zoom=v
@@ -1143,8 +1409,10 @@ $('main').oninput=e=>{
 $('main').onclick=async e=>{
  const el=e.target.closest('button[data-act]');if(!el)return
  let a=el.dataset.act,t=task(),msg=$('feedback')
+
  if(a==='print')return print()
  if(a==='export')return download('实验三报告.html','<!doctype html><meta charset="utf-8"><title>实验三报告</title><style>body{margin:auto;max-width:860px;padding:30px;white-space:pre-wrap;font:16px/1.8 sans-serif;color:#234637}img{display:block;max-width:100%;max-height:540px}section{break-inside:avoid;border-top:1px solid #ccc}a{color:inherit;text-decoration:none}td,th{padding:5px 12px;border-bottom:1px solid #bbb}</style>'+$('body').innerHTML.replace(/ href="#step\d"/g,''),'text/html;charset=utf-8')
+ if(i===5&&gridChoice===null&&['grade','done','png'].includes(a)){msg.textContent='请先在第 03 部分预测或点击「先看结果」，查看三组网格的误差。';return}
  if(a==='png'){if(busy)return msg.textContent='请等待本轮计算结束。';return capture().toBlob(b=>download('实验三-'+titles[i]+'.png',b,'image/png'))}
  if(a.startsWith('file:')){let name='lab3_'+a.slice(5)+'.m';return download(name,scripts[name])}
  if(a==='copy'){let z=$('prompt');try{await navigator.clipboard.writeText(z.value);el.textContent='已复制'}catch{z.select();el.textContent='已选中，请手动复制'}return}
@@ -1193,11 +1461,11 @@ $('main').onclick=async e=>{
 
 
 
- if(a==='n20'||a==='n40'){d[i===6?'cn':'n']=+a.slice(1);pick=null}
+ if(/^n(10|20|40|80)$/.test(a)){d[i===6?'cn':'n']=+a.slice(1);pick=null}
  if(['heat','lines','arrows','3d'].includes(a))mode=a
  if(a==='center')pick=null
- if(/^e\d$/.test(a))idx=+a[1]
- if(['flat','up','down','asym'].includes(a))d.shape=a,d.ctrl=Array.from({length:9},(_,j)=>a==='flat'||!j||j===8?0:a==='asym'?16*Math.sin(j*Math.PI/4):(a==='up'?20:-20)*Math.sin(j*Math.PI/8))
+ if(/^e[0-2]$/.test(a))idx=+a[1]
+
  $('controls').innerHTML=controls()
  if(i===4&&f&&f.n===d.n||i===5&&f)draw();else request()
  save()

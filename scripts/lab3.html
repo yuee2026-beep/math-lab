@@ -165,9 +165,28 @@ body:has(:is(#lab2,#lab4,#lab5,#tabs.chapter-nav)) {
 .jacLab #jReadout table{width:100%;font-variant-numeric:tabular-nums}
 .jacLab #jRaceResult{color:#205943;margin-bottom:0}
 @media(max-width:560px){.jacLab .raceJ{padding:8px}.jacLab .raceJ svg text{font-size:19px}.jacLab #jReadout :is(td,th){font-size:12px;padding:6px 3px}}
+
+.gridLesson [hidden]{display:none!important}
+.gridLesson .gridFormula{text-align:center;overflow-x:auto;font-size:clamp(16px,2.1vw,21px)}
+.gridLesson .gridIn{animation:fdAppear .5s ease both}
+.gridLesson .gridCurve{stroke-dasharray:1;animation:gridDraw .8s ease both}
+@keyframes gridDraw{from{stroke-dashoffset:1}to{stroke-dashoffset:0}}
+.gridLesson #records table,.gridLesson #gridOrder table{width:100%;font-variant-numeric:tabular-nums}
+.gridLesson #records tr.gridActive td{background:#e4f2eb;color:#124936;font-weight:650}
+.gridLesson #gridFeedback:empty{display:none}
+.gridLesson #gridOrder{margin-top:12px}
+.gridLesson #plots canvas{width:100%}
+.gridLesson #meshView,.gridLesson #boundaryView{margin:10px 0}
+@media(prefers-reduced-motion:reduce){.gridLesson .gridCurve,.gridLesson .gridIn{animation:none}}
+
+.views7{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px;text-align:center;color:#245642}
+.views7 canvas,#stair7{display:block;width:100%;height:auto}
+.views7>div{background:#f6f9f6;border-radius:14px;padding:8px 0 14px}
+#data7{font-variant-numeric:tabular-nums}
+@media(max-width:760px){.views7{grid-template-columns:1fr}}
 </style>
 <header><div class="wrap"><div class="row"><span class="logo">ƒ</span><strong>工程建模与优化实验室</strong><small>虚拟仿真实验系统</small></div><div class="row"><span id="save">本地实验</span><button class="text" id="restart">重新开始实验</button></div></div></header>
 <div class="wrap"><div class="heading bar"><div><span class="pill">实验三</span><small>静电场 · 数值计算 · MATLAB</small><h1>矩形区域电势的有限差分法</h1><div class="sub">从一个中心点的预测出发，计算整个区域的电势与电场。</div></div><div id="progress"></div></div>
 <nav class="chapter-nav" id="tabs" aria-label="实验步骤"></nav><div id="err" role="alert"></div><main id="main"></main><div class="navend" id="end"></div></div>
 <dialog id="reset"><h2>重新开始实验三？</h2><p>将清空此浏览器中的实验三记录、答题和报告草稿。需要保留时，请先导出报告。</p><div class="actions"><button id="cancel">取消</button><button id="erase" class="primary">确认清空</button></div></dialog>
-<link rel="stylesheet" href="./src/platform.css"><script type="module" src="./src/lab3.js?v=field50"></script></body></html>
+<link rel="stylesheet" href="./src/platform.css"><script type="module" src="./src/lab3.js?v=grid-curve-7"></script></body></html>
