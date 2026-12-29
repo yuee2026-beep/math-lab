@@ -14,9 +14,9 @@ const lessons=[
  ['什么时候可以停止下山？','上一环节，两条路线都在靠近谷底。计算机怎样判断已经足够接近了？试着比较每一步前后的高度，看它还在明显下降吗？','为什么记录的点比走过的步数多一个？','依次选择三种容差，比较橙点到达虚线下方的步数。为什么要求越严格，计算的步数就越多？','还可以看位置的变化量，判断这一步走了多远。也可以看梯度的长度，判断脚下的坡有多陡。步长很小时，即使坡很陡，一步也可能很短。实际计算中常结合几种条件判断。',['Gmethod','demo_gradient']],
  ['步子迈得越大，下山就越快吗？','前面用的步长系数是 0.3。把它调大，能更快到达谷底吗？回到第二环节的抛物线，只改变步长系数，观察十步内位置和高度怎样变化。','函数值保持不变是否足以判定收敛至极小值点？','先比较 h = 0.5 和 1，再试 0.1、0.8 和 1.2。橙点每次跳到下一步的位置。两条曲线共用步数轴，纵轴各自缩放。','对本例 f(x) = x²，每一步到谷底的距离都是上一步的 |1 − 2h| 倍。要使距离缩小，需满足 |1 − 2h| < 1，即 −1 < 1 − 2h < 1，解得 0 < h < 1。换一个函数，能收敛的步长范围也可能改变。',['compare_steps','stop_test']],
  ['动手试一试','先选非对称双谷，分别从左、右两侧出发。再换成对称双谷，重复实验。每次播放到结束或点「看终点」，表格会记录这次结果。','从双谷图中指定的左右两个起点出发，会到同一个谷底吗？','俯视图中，空心点表示起点，橙点表示当前位置。比较终点时，既要看坐标，也要看高度。','对 x 求偏导时，把 y 当作常数。先对外层平方求导，再乘以内层 x² − 1 的导数，得到 2(x² − 1) × 2x。加上 ax 的导数 a，就得到 4x(x² − 1) + a。对 y 求偏导时，只有 y² 会变化，所以结果是 2y。',['gradientND','verifyND','wells']],
- ['怎样让直线更贴近这五个点？','点「训练一次」。看橙线如何转动和平移，留意预测误差。','为什么训练很多次后，误差仍不为零？','把预测误差想成山谷的高度。每次调整直线的斜率和截距，让误差更小。这就是一次训练。','先手算三个点 (0,1)、(1,3)、(2,5)。从零开始，残差为 −1、−3、−5。均方误差的梯度为 (−26/3,−6)，学习率 0.1，首步得到 (13/15,3/5)。图中换成五个点，横坐标为 −2 到 2，纵坐标依次为 −3、−1、1、2、6。以 0.2 为学习率，沿均方误差的负梯度更新。最小二乘解为 (2.1,1)，最低均方误差为 0.38。神经网络也通过降低损失来调整参数。',['regression']]
+ ['人工智能是怎样学习的？','','为什么训练很多次后，误差仍不为零？','','',['regression']]
 ]
-const initial=j=>({angle:180,h:.3,n:[1,0,2,1000,10,20,0][j],a:1,eps:1e-6,mode:j===5?3:0,tilt:.2,side:1,height:0})
+const initial=j=>({...(j===6?{lr:.08,w0:0,b0:0}:{}),angle:180,h:.3,n:[1,0,2,1000,10,20,0][j],a:1,eps:1e-6,mode:j===5?3:0,tilt:.2,side:1,height:0})
 const key='mojing.vector.matlab.v3',oldKey='mojing.vector.matlab.v2',url=j=>'#/experiment/2/'+ids[j]
 const emptyLab2=()=>({params:lessons.map((_,j)=>initial(j)),notes:lessons.map(()=>''),code:starter,extra:extraStarter,ai:'',last:0,
  confirmed:lessons.map(()=>null),tasks:lessons.map(()=>({seen:{},pick:null,grade:null})),sign:'',firstX:''})
@@ -33,6 +33,7 @@ d.confirmed ??= lessons.map(()=>null)
 d.tasks ??= lessons.map(()=>({seen:{},pick:null,grade:null}))
 d.sign ??= ''
 d.firstX ??= ''
+if(d.params?.[6]&&d.params[6].lr==null&&!d.params[6].n)d.params[6]=initial(6)
 const firstOK=()=>d.sign==='minus' && /^0*1[.]20*$/.test(d.firstX.normalize('NFKC').trim())
 const firstRecord=()=>firstOK()?'梯度下降首步　取负梯度方向，h = 0.2，位移 (−0.8, −0.8)，新位置 (1.2, 1.2)。':'梯度下降首步　待完成'
 const done=j=>!!d.confirmed[j]?.checked && passed(j)
@@ -48,7 +49,7 @@ export function calc(j,p,startX){
  const {angle,a,h,n,mode,tilt,side}=p,rows=[]
  let x=j===1||j===4?3:2,y=2,z=0
  if(j===5){[x,y]=mode===3?[startX??side*.35,1.3]:[+(mode===2),0]}
- if(j===6)x=y=0
+ if(j===6){x=p.w0??0;y=p.b0??0}
  for(let k=0;k<=n;k++){
   if(!j){
    const t=angle*Math.PI/180
@@ -70,9 +71,11 @@ export function calc(j,p,startX){
    if(Math.hypot(u,v,w)<=1e-8)break
    x-=.1*u;y-=.1*v;z-=.1*w
   }else{
-   const r=[-3,-1,1,2,6].map((b,t)=>x*(t-2)+y-b)
+   const r=fitTargets.map((b,t)=>x*(t-2)+y-b)
    rows.push([k,x,y,r.reduce((s,b)=>s+b*b,0)/5])
-   x-=.08*r.reduce((s,b,t)=>s+b*(t-2),0);y-=.08*r.reduce((s,b)=>s+b,0)
+   // Existing saved runs used 0.08 times the unnormalised residual sum.
+   const rate=p.lr == null ? .08 : p.lr*2/r.length
+   x-=rate*r.reduce((s,b,t)=>s+b*(t-2),0);y-=rate*r.reduce((s,b)=>s+b,0)
   }
  }
  return rows
@@ -219,7 +222,7 @@ function wellLesson(){
  <div id="multiWell" style="max-width:560px;margin:auto">${multiView(0)}</div>
  <div class="gbar">${btn('multiRun','多起点实验',true)}${btn('multiEnd','比较终点')}${btn('multiReset','回到六个起点')}</div>
  <p>多初值优化会比较各次计算的最终函数值，选出其中最小的一个。多试几个起点能增加找到更优解的机会，但不能保证找到全局最优解。</p>
- <h3>为什么训练同一个神经网络，结果可能不同？</h3><p>训练时，模型的初始参数就像下山的起点。即使网络结构和数据相同，不同的初始参数也可能带来不同的优化路线。下一节，我们把山谷的高度换成预测误差，试着训练一个简单的线性模型。</p></section>`
+ <h3>为什么训练同一个神经网络，结果可能不同？</h3><p>训练时，模型的初始参数就像下山的起点。即使网络结构和数据相同，不同的初始参数也可能带来不同的优化路线。下一节，我们用损失函数值表示山谷的高度，试着训练一个简单的线性模型。</p></section>`
 }
 function wellMap(a,paths,k){
  const X=x=>240+133*x,Y=y=>245-133*y
@@ -261,7 +264,7 @@ function controls(p){
  case 3:return group('eps',limits2.map(([v,name,tag])=>[v,name+' '+tag]))+demoButtons()
  case 4:return range('h','步长系数 h',1.2,.1,.1)+group('h',[.1,.5,.8,1,1.2].map(v=>[v,v]))+demoButtons()
  case 5:return (p.mode===3?group('tilt',[[.2,'非对称双谷'],[0,'对称双谷']])+group('side',[[-1,'左侧出发'],[1,'右侧出发']])+btn('wellRun','播放下降动画',true):'')+range('n','最多走',200)+group('n',[[1,'看第一步'],[200,'看终点']])+`<details><summary>进阶 · 切换算例</summary>${group('mode',[[0,'两个坐标'],[1,'三个坐标'],[2,'相互影响'],[3,'两个谷底']])}</details>`
- case 6:return steps(40,'训练一次')
+ case 6:return ''
  }
 }
 function info(j,p,rows){
@@ -286,7 +289,7 @@ function update(p){
  if(i===3)extra='距谷底 '+fmt(Math.hypot(x,y))+'，梯度大小 '+fmt(2*Math.hypot(x,y))+'。'
  if(i===4)extra='首次距零小于 0.001 的步数为 '+(calc(i,{...p,n:100}).find(r=>Math.abs(r[1])<.001)?.[0]??'100 步内未达到')+'。'
  if(i===6)extra='参数与最小二乘解的距离为 '+fmt(Math.hypot(x-2.1,y-1))+'。'
- const view=i===5&&p.mode===3?[wellMap(p.tilt,[rows],rows.length-1),info(i,p,rows)]:i===3||i===4?demo2(i,p,rows,viewed2(i,p)?rows.length-1:0):[plot(i,p,rows,lessons[i][0]),info(i,p,rows)]
+ const view=i===6?[fitGraphics(rows),'第 '+p.n+' 次　ŷ = '+fitNum(x)+'x '+(y<0?'− ':'+ ')+fitNum(Math.abs(y))+'　MSE = '+fmt(rows.at(-1)[3])+'　学习率 '+(p.lr??.2)]:i===5&&p.mode===3?[wellMap(p.tilt,[rows],rows.length-1),info(i,p,rows)]:i===3||i===4?demo2(i,p,rows,viewed2(i,p)?rows.length-1:0):[plot(i,p,rows,lessons[i][0]),info(i,p,rows)]
  return [...view,`<p>${e(extra)}</p>${btn('csv','下载数据 CSV')}<div class="scroll2"><table><thead><tr>${cols(i,p).split(',').map(c=>'<th>'+c+'</th>').join('')}</tr></thead><tbody>${rows.map(r=>'<tr>'+r.map(v=>'<td>'+fmt(v)+'</td>').join('')+'</tr>').join('')}</tbody></table></div>`]
 }
 export function fieldIssue(k,value,j){
@@ -308,7 +311,7 @@ function programs(files){
  const k=i===3?'code':'extra'
  return `<details><summary>进阶 · 用 MATLAB 核对</summary><p>在本机 MATLAB 里运行。${i===3?'先补全三处 TODO，下载后运行 lab2.m。核对第一步是否到达 (0.8, 0.8)。参考文件放在同一目录，运行 demo_gradient.m。':i===5?'把三个文件放在同一目录，运行 verifyND.m 和 wells.m。尝试让 AI 写出同步更新，再用首步结果检查。':'下载脚本，运行后与图中的结果对照。'}</p>
  ${i===3||i===5?field(k,'我的程序')+btn(k,'下载我的程序'):''}
- ${files.map(f=>`<details><summary>参考程序 · ${f}.m</summary><pre>${e(scripts[f])}</pre>${btn('file:'+f,'下载 '+f+'.m')}</details>`).join('')}</details>`
+ ${files.map(f=>`<details><summary>参考程序 · ${f}.m</summary><pre${f==='regression'?' id="fitCode"':''}>${e(fitScript(f))}</pre>${btn('file:'+f,'下载 '+f+'.m')}</details>`).join('')}</details>`
 }
 const keys2=[
  {options:['右上方（45°）','左上方（135°）','左下方（225°）'],right:2,
@@ -337,7 +340,7 @@ const tasks=[
  [['对称 · 左',{tilt:0,side:-1}],['对称 · 右',{tilt:0,side:1}],['倾斜 · 左',{tilt:.2,side:-1}],['倾斜 · 右',{tilt:.2,side:1}]],
  [['训练一次',{}]]
 ]
-const prompts=['分别点三个方向，比较高度。','从起点走到第 10 步，可以一键走完。','在两种地形中各看至少两步，点地形按钮记录。','依次点三种停止要求，比较记录点数。','分别试 0.5 和 1，比较位置和高度。','比较两种地形的左右起点，共四组。','点「训练一次」观察误差。']
+const prompts=['分别点三个方向，比较高度。','从起点走到第 10 步，可以一键走完。','在两种地形中各看至少两步，点地形按钮记录。','依次点三种停止要求，比较记录点数。','分别试 0.5 和 1，比较位置和高度。','比较两种地形的左右起点，共四组。','手动调线后，点「训练一次」或「自动训练」，观察损失变化。']
 function matches(j,k,p){
  return !!p && Object.entries(tasks[j][k][1]).every(([key,v])=>p[key]===v)
   && (j!==2||p.n>=2) && (j!==5||p.mode===3&&p.n===200) && (j!==6||p.n>0)
@@ -370,7 +373,7 @@ function evidence(j){
  return tasks[j].flatMap(([label],k)=>{
   const p=seen[k]
   if(!p)return []
-  const setup=['起点 (2, 2)，方向 '+p.angle+'°，水平距离 1','起点 3，h = 0.3','起点 (2, 2)，h = 0.3','阈值 '+p.eps,'起点 3','倾斜系数 '+p.tilt+'，h = 0.1','学习率 0.2'][j]
+  const setup=['起点 (2, 2)，方向 '+p.angle+'°，水平距离 1','起点 3，h = 0.3','起点 (2, 2)，h = 0.3','阈值 '+p.eps,'起点 3','倾斜系数 '+p.tilt+'，h = 0.1',p.lr==null?'学习率 0.2':'起点 ('+fitNum(p.w0)+', '+fitNum(p.b0)+')，学习率 '+p.lr][j]
   const rows=calc(j,p)
   const result=j===4
    ? '第 1 步位置 '+fmt(rows[1][1])+'，第 10 步位置 '+fmt(rows[10][1])+'，第 10 步高度 '+fmt(rows[10][2])+'。'
@@ -441,6 +444,7 @@ function basics(j,p){
  return `<div class="model2"><b>${j===5&&p.mode!==3?"进阶":"必学"}</b><span><strong>模型</strong>　${e(model)}</span><span><strong>起点</strong>　${e(start)}</span><span><strong>算法</strong>　${e(method)}</span></div>`
 }
 function moreMath(j,p){
+ if(j===6)return fitMath()
  if(j===0)return directionMath()
  if(j===2)return '<p>代入 h = 0.3，分别合并同类项。</p><div class="geq">圆形谷　xₖ₊₁ = 0.4xₖ，yₖ₊₁ = 0.4yₖ<br>椭圆谷　xₖ₊₁ = 0.4xₖ，yₖ₊₁ = −0.2yₖ</div><p>圆形谷中，两个坐标按相同的比例缩小，所以轨迹沿直线指向谷底。</p><p>椭圆谷中，yₖ − 0.3 × 4yₖ = −0.2yₖ。纵坐标依次是 2、−0.4、0.08、−0.016……每次都改变正负号，离 x 轴的距离却越来越小。横坐标也在缩小，因此轨迹在 x 轴两侧交替摆动，逐渐接近谷底。</p>'
  if(j===1)return '<p>从 3 出发，每走一步就多乘一次 0.4。</p><div class="geq">x₁ = 3 × 0.4<br>x₂ = 3 × 0.4 × 0.4 = 3 × 0.4²<br>x₃ = 3 × 0.4³</div><p>这些位置组成公比为 0.4 的等比数列。走 k 步就乘 k 次 0.4，所以 <strong>xₖ = 3 × 0.4ᵏ</strong>。</p><div class="geq">x₁₀ = 3 × 0.4¹⁰ = 0.0003145728</div><p>这个数仍大于 0。图上的点看起来已经和谷底重合，实际还差一点。随着迭代次数增加，位置越来越接近 0，这就是收敛。</p>'
@@ -611,14 +615,91 @@ function aiStudy2(step){
  const notice=step===tips.length-1?'<div class="ai-use-notice" style="border-top:1px solid #cbded3;margin-top:10px;padding-top:10px"><strong>本次实验的 AI 使用声明</strong><br>善用 AI 辅助学习、分析问题和完成任务，是一项必备技能。请在使用 AI 的过程中保持独立思考，主动验证其给出的结果。<br>请如实记录使用的工具、用途和核验过程。未使用 AI 时，使用次数填 0。</div>':''
  return `<div class="ai-study noprint" style="margin:14px 0 18px;padding:12px 16px;border-left:3px solid #659980;border-radius:0 10px 10px 0;background:#f0f6f2;color:#344e46;font-size:15px;line-height:1.8"><span>${tips[step]}</span>${notice}</div>`
 }
+const fitTargets=[-3,-1,1,2,6]
+const fitNum=v=>String(+v.toFixed(5)).replace('-','−')
+function fitGraphics(rows){
+ const [k,w,b,loss]=rows.at(-1)
+ const line=(x1,y1,x2,y2,color='#9bb4aa',width=1)=>`<line x1="${x1}" y1="${y1}" x2="${x2}" y2="${y2}" stroke="${color}" stroke-width="${width}"/>`
+ const dot=(x,y,c,r=4)=>`<circle cx="${x}" cy="${y}" r="${r}" fill="${c}" stroke="white" stroke-width="1.5"/>`
+ const text=(x,y,t,anchor='middle')=>`<text x="${x}" y="${y}" text-anchor="${anchor}" font-size="13" fill="#264d43">${t}</text>`
+ const poly=(pts,color,width=1)=>`<polyline points="${pts.join(' ')}" stroke="${color}" stroke-width="${width}" fill="none" stroke-linejoin="round"/>`
+ const box=(label,g)=>`<figure style="min-width:0;margin:0;background:#f3f8f5;border-radius:14px;padding:10px 4px;text-align:center"><figcaption><strong>${label}</strong></figcaption><svg style="display:block;width:100%;height:auto" viewBox="0 0 360 228" role="img" aria-label="${label}，第 ${k} 次训练，w 为 ${fitNum(w)}，b 为 ${fitNum(b)}，均方误差为 ${fitNum(loss)}">${g}</svg></figure>`
+ const X=x=>186+71*x,Y=y=>120-y*10
+ let fit=line(29,Y(0),346,Y(0))+line(X(0),14,X(0),205)+text(347,114,'x')+text(197,17,'y')
+ for(const v of [-6,-3,3,6,9])fit+=line(35,Y(v),335,Y(v),'#dbe7e2')+text(26,Y(v)+4,v,'end')
+ fit+=line(X(-2),Y(b-2*w),X(2),Y(b+2*w),'#bf501e',2.7)
+ fitTargets.forEach((v,j)=>{
+  const x=j-2,y=w*x+b
+  fit+=line(X(x),Y(v),X(x),Y(y),'#c58750',1.8)+dot(X(x),Y(v),'#14594a',5)+text(X(x),220,x)
+ })
+ const project=(u,v,z)=>[180+45*(u-2.1)+20*(v-1),173+9*(u-2.1)-14*(v-1)-5.6*(z-.38)]
+ const point=(r,t)=>project(2.1+r*Math.cos(t)/Math.SQRT2,1+r*Math.sin(t),.38+r*r).map(n=>+n.toFixed(1))
+ const seq=(n,fn)=>Array.from({length:n},(_,j)=>fn(j))
+ const ring=r=>seq(65,j=>point(r,j*Math.PI/32))
+ let surface='<polygon fill="#dceee7" points="'+ring(4.2).join(' ')+'"/>'
+ for(let j=1;j<=9;j++)surface+=poly(ring(j*4.2/9),'#79a99b',.85)
+ for(let j=0;j<12;j++)surface+=poly(seq(20,n=>point(n*4.2/19,j*Math.PI/6)),'#79a99b',.85)
+ const path=rows.map(([,u,v,z])=>project(u,v,z))
+ surface+=line(180,173,305,198)+line(180,173,230,138)+text(316,202,'w')+text(241,137,'b')+text(16,18,'L','start')
+ surface+=poly(path,'#b74b14',2.8)+dot(180,173,'#174f42',6)+dot(...path[0],'#926e49',4)+dot(...path.at(-1),'#cd5318',5)
+ const high=Math.max(1,Math.ceil(rows[0][3])),U=n=>43+n*7.45,V=z=>191-156*z/high
+ let curve=line(43,24,43,191)+line(43,191,344,191)+text(33,39,high,'end')+text(33,195,0,'end')+text(340,17,'MSE','end')
+ for(const n of [0,10,20,30,40])curve+=text(U(n),211,n)
+ curve+=text(196,226,'训练次数')+line(43,V(.38),342,V(.38),'#94b9ad',1.5)
+ curve+=poly(rows.map(([n,,,z])=>[U(n),V(z)]),'#206e5b',2.8)+dot(U(k),V(loss),'#cd5318',5)
+ return box('① 数据点与拟合直线',fit)+box('② 参数在损失曲面上的位置',surface)+box('③ 均方误差的变化',curve)
+}
+function fitScript(f){
+ if(f!=='regression')return scripts[f]
+ const p=d.params[6]
+ return scripts[f].replace('K = 40; h = 0.2; p = [0;0];', 'K = 40; h = '+(p.lr??.2)+'; p = ['+(p.w0??0)+';'+(p.b0??0)+'];')
+}
+function fitLesson(p,art,msg){
+ const [,w,b]=calc(6,p).at(-1)
+ const slider=(key,label,v,min,max)=>`<label class="slide2">${label}<input type="range" min="${min}" max="${max}" step="0.01" value="${v}" data-fit="${key}"><output>${fitNum(v)}</output></label>`
+ return `<section class="panel gpanel"><h2>人工智能是怎样学习的？</h2>
+ <p>对于给定的训练数据，每一组模型参数都对应一个损失函数值，它反映了模型预测结果与真实数据之间的差距。</p>
+ <p>如果把模型参数看作山谷中的位置，把损失函数值看作该位置的高度，那么，训练模型的过程就可以理解为不断调整参数，寻找损失函数值更小的位置。</p>
+ <h3>让计算机学习一条直线</h3>
+ <p>假设我们测得了五组数据。给出一个新的 x，怎样预测对应的 y？先试着用一条直线描述它们的关系。</p>
+ <div class="scroll2"><table><tbody><tr><th>输入 x</th><td>−2</td><td>−1</td><td>0</td><td>1</td><td>2</td></tr><tr><th>实测 y</th><td>−3</td><td>−1</td><td>1</td><td>2</td><td>6</td></tr></tbody></table></div>
+ <div class="geq">预测值　ŷ = wx + b</div>
+ <p>这叫作<strong>线性回归</strong>。要学习的两个参数是斜率 w 和截距 b。改变 w，直线会转动。改变 b，直线会上下平移。</p></section>
+ <section class="panel gpanel explore2"><h2>先自己调一调，再让计算机接着学</h2>
+ <p>拖动滑块，让橙线尽量贴近五个绿点。图中的竖线表示各点的预测偏差。把这些偏差分别平方再取平均，就得到这次训练的损失函数值，叫作<strong>均方误差（MSE）</strong>。</p>
+ <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,275px),1fr));gap:8px 28px" id="fitSliders">${slider('w','斜率 w',w,-.5,3.5)}${slider('b','截距 b',b,-1,3)}</div>
+ <div id="art2" style="display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,247px),1fr));gap:12px;margin:14px 0">${art}</div>
+ <div class="read2" aria-live="polite">${msg}</div>
+ <div class="gbar" id="controls2" style="margin-top:14px">${btn('fitOnce','训练一次')}${btn('fitAuto',p.n>=40?'重播训练':p.n?'继续训练':'自动训练',true)}${btn('fitEnd','训练到 40 次')}${btn('fitZero','重新开始')}</div>
+ <p class="explain2">每训练一次，就沿损失函数的负梯度更新一次 w 和 b。自动训练最多进行 40 次，可随时暂停。拖动任一滑块会把这条直线设为新的训练起点。“重新开始”将两个参数归零，学习率设为 0.08。</p>
+ <div id="progress2" aria-live="polite">${progress(6)}</div>${aiStudy2(6)}
+ </section>
+ <section class="panel gpanel rule2"><h3>为什么初始损失是 10.2？</h3>
+ <p>当 w = 0、b = 0 时，五个预测值都是 0。第一个点的真实值是 −3，预测偏差为 0 − (−3) = 3，平方后是 9。</p>
+ <div class="geq">L(0, 0) = (9 + 1 + 1 + 4 + 36) / 5 = 10.2</div>
+ <h3>我们又回到了熟悉的山谷</h3>
+ <p>把五个点的预测偏差写成 wxᵢ + b − yᵢ，再算均方误差，就得到关于 w 和 b 的二元函数。</p>
+ <div class="geq">L(w, b) = ⅕ ∑<sub>i=1</sub><sup>5</sup> (wxᵢ + b − yᵢ)²<br>　　　 = 2(w − 2.1)² + (b − 1)² + 0.38</div>
+ <p>还记得第三环节的椭圆谷吗？这里的谷底在 (2.1, 1)，最低高度是 0.38。看第二幅图，橙点表示当前参数，深绿色点表示谷底。第三幅图记录每次更新后的高度。</p>
+ <p><strong>想一想</strong>　橙点走到谷底时，第一幅图里的直线能穿过全部五个点吗？</p>
+ <h3>从两个参数到神经网络</h3>
+ <p>神经网络可能有数百万个参数。用梯度下降法训练时，基本步骤仍然相同。先做预测，计算损失，再求梯度、更新参数，重复这个过程。和第六环节一样，损失降下来并不保证找到了全局最低点。</p></section>`
+}
+function fitMath(){
+ return `<p>分别对 w 和 b 求偏导，得到 ∂L/∂w = 4(w − 2.1)，∂L/∂b = 2(b − 1)。每次用同一组旧参数计算这两个量。</p>
+ <div class="geq">wₖ₊₁ = wₖ − h × 4(wₖ − 2.1)<br>bₖ₊₁ = bₖ − h × 2(bₖ − 1)</div>
+ <p>点击「重新开始」，从 (0, 0) 出发，取学习率 h = 0.08。先算一次，再点「训练一次」核对。</p>
+ <div class="geq">w₁ = 0 − 0.08 × (−8.4) = 0.672<br>b₁ = 0 − 0.08 × (−2) = 0.16</div>
+ <p>第一次更新后，直线变成 ŷ = 0.672x + 0.16。把新参数代回损失函数，看看高度降低了多少。</p>`
+}
 function body(){
  if(i===7)return summary()
  const [q,intro,,hint,,files]=lessons[i],p=d.params[i]
  const [art,msg,data]=update(p)
- return `${i===0?valleyIntro():i===1?sliceIntro():i===2?terrainIntro():i===5?wellsIntro():""}<section class="panel gpanel explore2"><h2>${i===5&&p.mode!==3?'梯度下降法对不同目标函数是否适用？':q}</h2><p>${i===5&&p.mode!==3?'比较第一步和终点，看看每个坐标最后接近哪个数。':intro}</p>${aiStudy2(i)}<div id="basics2">${basics(i,p)}</div><div id="progress2" aria-live="polite">${progress(i)}</div><div class="scene2"><div><div id="art2">${art}</div>${i===0?'<p class="explain2" style="text-align:center">同一条等高线上的各点高度相同。</p>':''}</div><div><div id="controls2">${controls(p)}</div><div class="read2" aria-live="polite">${msg}</div><p class="explain2">${i===5&&p.mode!==3?'每条线代表一个坐标。试着找出各自靠近的数。':hint}</p><button class="text-button" data-lab="reset">↺　恢复初始设置</button></div></div></section>
- ${i===0?firstTask():i===1?scalarRule():i===2?terrainRule():i===3||i===4?demoRule(i):i===5?wellLesson():""}<section class="panel gpanel deeper2"><div class="note2"><div id="choices2">${choices(i)}</div>
+ return `${i===6?fitLesson(p,art,msg):`${i===0?valleyIntro():i===1?sliceIntro():i===2?terrainIntro():i===5?wellsIntro():""}<section class="panel gpanel explore2"><h2>${i===5&&p.mode!==3?'梯度下降法对不同目标函数是否适用？':q}</h2><p>${i===5&&p.mode!==3?'比较第一步和终点，看看每个坐标最后接近哪个数。':intro}</p>${aiStudy2(i)}<div id="basics2">${basics(i,p)}</div><div id="progress2" aria-live="polite">${progress(i)}</div><div class="scene2"><div><div id="art2">${art}</div>${i===0?'<p class="explain2" style="text-align:center">同一条等高线上的各点高度相同。</p>':''}</div><div><div id="controls2">${controls(p)}</div><div class="read2" aria-live="polite">${msg}</div><p class="explain2">${i===5&&p.mode!==3?'每条线代表一个坐标。试着找出各自靠近的数。':hint}</p><button class="text-button" data-lab="reset">↺　恢复初始设置</button></div></div></section>
+ ${i===0?firstTask():i===1?scalarRule():i===2?terrainRule():i===3||i===4?demoRule(i):i===5?wellLesson():""}` }<section class="panel gpanel deeper2"><div class="note2"><div id="choices2">${choices(i)}</div>
  ${d.legacy?.[i]?'<details><summary>查看旧版回答（仅供参考）</summary><p>'+e(d.legacy[i])+'</p></details>':''}
- ${field('note','个人观察（选填）','记录实验现象（选填）。')}<div id="review2" role="status" aria-live="polite">${reviewSlot(i)}</div><div id="noteActions2">${noteActions()}</div></div><details><summary>${i===0?"选做 · 用方向导数解释下降方向" :i===1?"选做 · 能否直接算出第十步的位置？":i===2?"选做 · 为什么下降轨迹会来回摆动？":i===3?"选做 · 还有哪些停止准则？":i===4?"选做 · 怎样确定步长的取值范围？":i===5?"选做 · 怎样求出这两个偏导数？":"挑战 · 为什么会这样？（选做）"}</summary><div id="moreMath2">${moreMath(i,p)}</div></details>
+ ${field('note','个人观察（选填）','记录实验现象（选填）。')}<div id="review2" role="status" aria-live="polite">${reviewSlot(i)}</div><div id="noteActions2">${noteActions()}</div></div><details><summary>${i===0?"选做 · 用方向导数解释下降方向" :i===1?"选做 · 能否直接算出第十步的位置？":i===2?"选做 · 为什么下降轨迹会来回摆动？":i===3?"选做 · 还有哪些停止准则？":i===4?"选做 · 怎样确定步长的取值范围？":i===5?"选做 · 怎样求出这两个偏导数？":i===6?"选做 · 计算机怎样调整两个参数？":"挑战 · 为什么会这样？（选做）"}</summary><div id="moreMath2">${moreMath(i,p)}</div></details>
  <details><summary>查看逐步数据与下载</summary><div id="data2">${data}</div></details>${i?programs(files):''}
  ${i===2?'<p class="geq"><strong>想一想</strong>　两条路线都越来越接近谷底。计算机怎样判断已经足够接近，可以停止计算了呢？</p>':''}
  </section>`
@@ -735,6 +816,47 @@ export function bind2(toast){
   }
   wellClock=setInterval(tick,300);tick()
  }
+ let fitClock=0
+ function stopFit(){
+  clearInterval(fitClock);fitClock=0
+  const button=q('[data-lab="fitAuto"]')
+  if(button)button.textContent=d.params[6].n>=40?'重播训练':d.params[6].n?'继续训练':'自动训练'
+ }
+ function renderFit(){
+  const p=d.params[6],[art,msg,data]=update(p),[,w,b]=calc(6,p).at(-1)
+  q('#art2').innerHTML=art;q('.read2').textContent=msg;q('#data2').innerHTML=data
+  for(const input of q('#fitSliders').querySelectorAll('input')){
+   const value=input.dataset.fit==='w'?w:b
+   input.value=value;input.nextElementSibling.textContent=fitNum(value)
+  }
+  q('[data-lab="fitOnce"]').disabled=p.n>=40
+  const ref=q('#fitCode')
+  if(ref)ref.textContent=fitScript('regression')
+  if(!done(6)&&!root.hasAttribute?.('data-submitted')){
+   if(p.n>0)d.tasks[6].seen[0]={...p}
+   q('#progress2').innerHTML=progress(6);q('#noteActions2').innerHTML=noteActions()
+  }
+  if(p.n>=40||!fitClock)stopFit()
+  save()
+ }
+ function fitAction(id){
+  const p=d.params[6]
+  if(id==='fitAuto'){
+   if(fitClock){stopFit();return}
+   if(p.n>=40)p.n=0
+   q('[data-lab="fitAuto"]').textContent='暂停'
+   fitClock=setInterval(()=>{
+    if(!root.isConnected||i!==6){clearInterval(fitClock);return}
+    p.n=Math.min(p.n+1,40);renderFit()
+   },440)
+   renderFit();return
+  }
+  stopFit()
+  if(id==='fitZero')d.params[6]=initial(6)
+  else p.n=id==='fitEnd'?40:Math.min(p.n+1,40)
+  renderFit()
+ }
+ if(i===6)q('[data-lab="fitOnce"]').disabled=d.params[6].n>=40
  const section=i
  let frame=0,timer=0
  const demo=section===3||section===4
@@ -796,6 +918,12 @@ export function bind2(toast){
    save()
  }
  root.oninput=({target:t})=>{
+   if(i===6&&t.dataset.fit){
+    stopFit()
+    const [,w,b]=calc(6,d.params[6]).at(-1)
+    d.params[6]={...initial(6),w0:t.dataset.fit==='w'?+t.value:w,b0:t.dataset.fit==='b'?+t.value:b}
+    renderFit();return
+   }
    const {param,text}=t.dataset
    if(param){d.params[i][param]=+t.value;redraw(t);return}
    if(root.hasAttribute?.('data-submitted'))return
@@ -828,6 +956,8 @@ export function bind2(toast){
  root.onclick=ev=>{
   const id=ev.target.closest('[data-lab]')?.dataset.lab
   if(!id)return
+  if(i===6&&['fitAuto','fitZero','fitEnd','fitOnce'].includes(id)){fitAction(id);return}
+  if(i===6&&fitClock)stopFit()
   if(root.hasAttribute?.('data-submitted')&&['edit','grade','finish'].includes(id))return
   if(demo&&['movie','frame','endFrame','rewind'].includes(id)){
    if(!viewed2(i,d.params[i])&&!done(i)&&!root.hasAttribute?.('data-submitted')&&id!=='rewind'){
@@ -934,7 +1064,7 @@ export function bind2(toast){
   }
   if(id==='reset'){d.params[i]=initial(i);redraw(false)}
   if(id==='csv')dl('lab2_'+ids[i]+'.csv',cols(i,d.params[i])+'\n'+calc(i,d.params[i]).map(r=>r.join(',')).join('\n'),'text/csv')
-  if(id.startsWith('file:'))dl(id.slice(5)+'.m',scripts[id.slice(5)])
+  if(id.startsWith('file:'))dl(id.slice(5)+'.m',fitScript(id.slice(5)))
   if(id==='code'||id==='extra')dl(id==='code'?'lab2.m':'lab2_extra.m',d[id])
   if(id==='report'||id==='previous'){
    const submitted=id==='previous'||current()
