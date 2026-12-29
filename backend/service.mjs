@@ -130,7 +130,7 @@ export function createService({ db, config, adapter, now = Date.now, verifyTeach
       const existing = db.get('SELECT * FROM submissions WHERE user_id=? AND attempt_id=?', user.id, input.attemptId);
       if (existing) {
         const stored = JSON.parse(existing.snapshot);
-        if (stored.experimentId !== input.experimentId || stored.snapshotId !== input.snapshotId) throw new ApiError(409, '本次实验已有最终提交，请在学习记录中新建实验记录后再提交。');
+        if (stored.experimentId !== input.experimentId || stored.snapshotId !== input.snapshotId) throw new ApiError(409, '本次实验已有最终提交，请返回对应实验页面新建记录后再提交。');
         return { ...publicSubmission(existing), receiptId: existing.id, receivedAt: existing.submitted_at };
       }
       access.requireActive(user);
