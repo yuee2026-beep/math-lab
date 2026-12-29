@@ -21,7 +21,7 @@ function resultsFor(n,r){
   if(!r || typeof r!=='object'||Array.isArray(r))invalid('缺少实验计算记录。');
   const keys={
     2:'firstX sign comparisons params',
-    3:'boundary runs',
+    3:'boundary runs figureIndices',
     4:'dimensions finalDimensions source wavelength trial trials weight history responses grid verification',
     5:'mode initial convergence responses finalDimensions weights budget algorithms selected verification device tolerances'
   }[n].split(' ');
@@ -51,6 +51,9 @@ export function courseSubmission(input,steps){
   });
   const figures=input.figures??[];
   if(!Array.isArray(figures)||figures.length>(n===3?8:0))invalid('实验插图数量无效。');
+  const indices=input.results?.figureIndices;
+  if(n===3 && indices!==undefined && (!Array.isArray(indices)||indices.length!==figures.length||
+    new Set(indices).size!==indices.length||indices.some(i=>!Number.isInteger(i)||i<0||i>7)))invalid('实验插图序号无效。');
   for(const image of figures){
     if(typeof image!=='string'||!/^data:image\/jpeg;base64,\/9j\/[A-Za-z0-9+/]*={0,2}$/.test(image))invalid('实验图必须使用实验页面生成的 JPEG。');
     const bytes=Buffer.from(image.slice(23),'base64');
