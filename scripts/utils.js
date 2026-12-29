@@ -28,7 +28,7 @@ export function submissionFigures(snapshot) {
   const order=images.map((_,i)=>i);
   if(snapshot.experimentId===3 && images.length===8)order.splice(4,0,order.pop());
   return order.map(i=>{
-    const caption=i===7?'第 4 节 · 同步迭代 · 阈值 10⁻¹⁰ V 下的六个时刻':
+    const caption=i===7?'第 4 节 · 迭代求解 · 阈值 10⁻¹⁰ V 下的六个时刻':
       '第 '+(i+1)+' 节 · '+(snapshot.answers[i]?.title||'实验图');
     return '<figure style="margin:1em 0;break-inside:avoid"><figcaption>'+escapeHTML(caption)+'</figcaption><img alt="'+escapeHTML(caption)+'" style="max-width:100%;height:auto" src="'+escapeHTML(images[i])+'"></figure>';
   }).join('');
