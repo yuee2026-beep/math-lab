@@ -34,6 +34,9 @@ d.tasks ??= lessons.map(()=>({seen:{},pick:null,grade:null}))
 d.sign ??= ''
 d.firstX ??= ''
 if(d.params?.[6]&&d.params[6].lr==null&&!d.params[6].n)d.params[6]=initial(6)
+if(d.params?.[6]?.n===0&&!d.confirmed[6]?.checked&&d.tasks[6]){
+ d.tasks[6].seen={};d.tasks[6].grade=null
+}
 const firstOK=()=>d.sign==='minus' && /^0*1[.]20*$/.test(d.firstX.normalize('NFKC').trim())
 const firstRecord=()=>firstOK()?'梯度下降首步　取负梯度方向，h = 0.2，位移 (−0.8, −0.8)，新位置 (1.2, 1.2)。':'梯度下降首步　待完成'
 const done=j=>!!d.confirmed[j]?.checked && passed(j)
@@ -833,6 +836,11 @@ export function bind2(toast){
   if(ref)ref.textContent=fitScript('regression')
   if(!done(6)&&!root.hasAttribute?.('data-submitted')){
    if(p.n>0)d.tasks[6].seen[0]={...p}
+   else{
+    delete d.tasks[6].seen[0]
+    d.tasks[6].grade=null
+    q('#review2').innerHTML=''
+   }
    q('#progress2').innerHTML=progress(6);q('#noteActions2').innerHTML=noteActions()
   }
   if(p.n>=40||!fitClock)stopFit()
@@ -1039,6 +1047,7 @@ export function bind2(toast){
    const confirmed=d.confirmed.slice(),next=d.tasks.slice()
    confirmed[i]=null
    next[i]={...next[i],grade:null}
+   if(i===6)next[i].seen=d.params[6].n>0?{0:{...d.params[6]}}:{}
    if(save({...d,confirmed,tasks:next}))refreshNote()
    return
   }

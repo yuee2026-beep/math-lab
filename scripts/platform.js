@@ -147,8 +147,25 @@ export async function prepare(){
     host.append(form)
     message('请先核对下方报告。未使用 AI 请填 0。提交后当前记录锁定。')
     const confirmation=form.querySelector('input[type=checkbox]')
+    const draftRecord=record
+    const aiFields=['calls','model','version','deployment','scenario']
+    if(n===2||n===3){
+      confirmation.checked=false
+      for(const name of aiFields){
+        const value=draftRecord.aiDraft?.[name]
+        if(typeof value==='string')form.elements[name].value=value
+      }
+    }
     form.addEventListener('input',e=>{
-      if(e.target!==confirmation)confirmation.checked=false
+      if(e.target===confirmation)return
+      confirmation.checked=false
+      if((n!==2&&n!==3)||!aiFields.includes(e.target.name)||draftRecord.receipt)return
+      try{
+        const current=JSON.parse(api.store.getItem('attempt:'+n)||'null')
+        if(current?.id!==draftRecord.id||current.receipt)return
+        draftRecord.aiDraft=Object.fromEntries(aiFields.map(name=>[name,form.elements[name].value]))
+        save(n,{...current,aiDraft:draftRecord.aiDraft})
+      }catch{message('AI 声明未能保存到本机，请在离开页面前备份。')}
     })
     form.onsubmit=async e=>{
       e.preventDefault()
@@ -178,6 +195,7 @@ export async function prepare(){
         const progress=await sendActivity(config,r.id,'heartbeat')
         if(progress.progress<10)throw Error('仅记录到 '+progress.progress+' 个有效步骤，请回到实验各节阅读并实际操作，至少完成 10 步。')
         const receipt=await submitSnapshot(config,packet)
+        delete r.aiDraft
         r.receipt=receipt.receiptId
         if(JSON.parse(api.store.getItem('attempt:'+n)||'null')?.id===r.id)save(n,r)
         if(active===n && record?.id===r.id){last=null;route()}

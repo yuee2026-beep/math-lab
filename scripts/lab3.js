@@ -310,8 +310,9 @@ function diagram3(f){
 }
 function compare3(f){
  const box=$('compare3')
- if(!box||box.innerHTML)return
+ if(!box||(box.innerHTML&&d.bound?.flat!=null))return
  const A=f.kind==='free'?f:solve(20,'free'),B=f.kind==='flat'?f:solve(20,'flat')
+ d.bound={free:A.B,flat:B.B}
  box.innerHTML=`<h3>电场线会在哪里终止？</h3>
  <div class="legend3"><span>↓ 电场线</span><span>━ 等势线（间隔 10 V）</span><span>━ 50 V</span></div>
  <div class="pair3">${diagram3(A)}${diagram3(B)}</div>
@@ -1263,9 +1264,10 @@ function draw(){
  function summary(a,b){stat='<strong>'+a+'</strong>'+b}
  if(i===0){
    field(c,f,'arrows',f.mid);summary(f.B.toFixed(5)+' V','中心 B · '+(f.kind==='free'?'侧边绝缘':'两侧接地'));cap=(f.kind==='free'?'理想平行板':'接地金属槽')+' · 白线为等势线，深色箭头表示电场方向。B 在 (1, 0.5) m。'
-   record=(verified3(task())?'平行板 50 V，接地金属槽 '+(f.kind==='flat'?f.B:d.bound.flat)?.toFixed(5)+' V。当前图为':'')+(f.kind==='free'?'侧边绝缘':'两侧接地')+'，中心 '+f.B.toFixed(5)+' V'
-   d.bound??={};d.bound[f.kind]=f.B;save()
+   d.bound??={};d.bound[f.kind]=f.B
    if(verified3(task())){compare3(f);if(revealField3){$('compare3').scrollIntoView?.({block:'center'});revealField3=false}$('check3').hidden=false;$('phase3').textContent='比较两种边界'}
+   record=(verified3(task())?'平行板 50 V，接地金属槽 '+d.bound.flat.toFixed(5)+' V。当前图为':'')+(f.kind==='free'?'侧边绝缘':'两侧接地')+'，中心 '+f.B.toFixed(5)+' V'
+   save()
    extra=table(['侧边','中心电势 (V)'],[['理想平行板',d.bound.free?.toFixed(5)??'待切换'],['接地金属槽',verified3(task())?d.bound.flat?.toFixed(5)??'计算中':'待预测']])
  }else if(i===1){
    let z=d.vals.reduce((sum,v)=>sum+v,0)/4
@@ -1372,7 +1374,10 @@ function go(){let a=Number(location.hash.match(/^#step([1-8])$/)?.[1]);if(a)i=a-
 onhashchange=go
 $('restart').onclick=()=>$('reset').showModal()
 $('cancel').onclick=()=>$('reset').close()
-$('erase').onclick=()=>{;bridge.reset(3);d={};init();idx=0;angle=-.48;zoom=1;$('reset').close();history.replaceState(null,'','#step1');go()}
+$('erase').onclick=()=>{;bridge.reset(3);
+ if(worker){worker.onmessage=worker.onerror=null;worker.terminate();worker=null}
+ queued=null;running=false;stairCache.clear();lastDepth=undefined;all7=false;revealField3=false
+ d={};init();idx=0;angle=-.48;zoom=1;$('reset').close();history.replaceState(null,'','#step1');go()}
 $('main').oninput=e=>{
  let a=e.target,{text,slider,meta}=a.dataset
  if(locked()&&(meta||text))return
@@ -1413,7 +1418,11 @@ $('main').onclick=async e=>{
  if(a==='print')return print()
  if(a==='export')return download('实验三报告.html','<!doctype html><meta charset="utf-8"><title>实验三报告</title><style>body{margin:auto;max-width:860px;padding:30px;white-space:pre-wrap;font:16px/1.8 sans-serif;color:#234637}img{display:block;max-width:100%;max-height:540px}section{break-inside:avoid;border-top:1px solid #ccc}a{color:inherit;text-decoration:none}td,th{padding:5px 12px;border-bottom:1px solid #bbb}</style>'+$('body').innerHTML.replace(/ href="#step\d"/g,''),'text/html;charset=utf-8')
  if(i===5&&gridChoice===null&&['grade','done','png'].includes(a)){msg.textContent='请先在第 03 部分预测或点击「先看结果」，查看三组网格的误差。';return}
- if(a==='png'){if(busy)return msg.textContent='请等待本轮计算结束。';return capture().toBlob(b=>download('实验三-'+titles[i]+'.png',b,'image/png'))}
+ if(a==='png'){if(busy)return msg.textContent='请等待本轮计算结束。';const filename='实验三-'+titles[i]+'.png'
+   return capture().toBlob(b=>{
+     if(b)download(filename,b,'image/png')
+     else $('err').textContent=filename+' 生成失败，请重新保存。'
+   },'image/png')}
  if(a.startsWith('file:')){let name='lab3_'+a.slice(5)+'.m';return download(name,scripts[name])}
  if(a==='copy'){let z=$('prompt');try{await navigator.clipboard.writeText(z.value);el.textContent='已复制'}catch{z.select();el.textContent='已选中，请手动复制'}return}
  if(locked()&&(a.startsWith('ans')||a==='grade'||a==='done'))return

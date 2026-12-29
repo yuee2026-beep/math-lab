@@ -25,12 +25,15 @@ export function shortId() { return globalThis.crypto?.randomUUID?.() ?? `local-$
 // The stored order is seven section images followed by an optional Jacobi montage.
 export function submissionFigures(snapshot) {
   const images=snapshot.figures||[];
-  const order=images.map((_,i)=>i);
-  if(snapshot.experimentId===3 && images.length===8)order.splice(4,0,order.pop());
-  return order.map(i=>{
+  const indices=snapshot.experimentId===3?snapshot.results?.figureIndices:null;
+  const mapped=Array.isArray(indices)&&indices.length===images.length&&new Set(indices).size===indices.length&&indices.every(i=>Number.isInteger(i)&&i>=0&&i<=7);
+  const order=images.map((image,j)=>({image,i:mapped?indices[j]:j}));
+  const rank=i=>i===7?3.5:i;
+  if(snapshot.experimentId===3)order.sort((a,b)=>rank(a.i)-rank(b.i));
+  return order.map(({image,i})=>{
     const caption=i===7?'第 4 节 · 迭代求解 · 阈值 10⁻¹⁰ V 下的六个时刻':
       '第 '+(i+1)+' 节 · '+(snapshot.answers[i]?.title||'实验图');
-    return '<figure style="margin:1em 0;break-inside:avoid"><figcaption>'+escapeHTML(caption)+'</figcaption><img alt="'+escapeHTML(caption)+'" style="max-width:100%;height:auto" src="'+escapeHTML(images[i])+'"></figure>';
+    return '<figure style="margin:1em 0;break-inside:avoid"><figcaption>'+escapeHTML(caption)+'</figcaption><img alt="'+escapeHTML(caption)+'" style="max-width:100%;height:auto" src="'+escapeHTML(image)+'"></figure>';
   }).join('');
 }
 export function illustratedReview(snapshot,text) {

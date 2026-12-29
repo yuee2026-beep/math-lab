@@ -16,14 +16,15 @@ export function snapshot(n, state, attemptId, snapshotId, aiUsage){
     if(n===5)observation=(j?d.notes[j]:state.responses?.[0])||''
     return {taskId:id,title,code,observation,confirmed:true}
   })
+  const slots=n===3?[...d.tasks.map(t=>t.img),d.six]:[]
   const results=n===5?{mode:d.mode,initial:d.x,convergence:d.base,responses:state.responses,finalDimensions:d.opt?.[d.pick]?.x,weights:d.w,budget:d.n,algorithms:d.opt,selected:d.pick,verification:d.verify,device:d.device,tolerances:d.tol}:
     n===4?{dimensions:d.x,finalDimensions:d.run?.at(-1)?.slice(1,6),source:d.source,
       wavelength:d.wave,trial:d.trial,trials:d.trials,weight:d.weight,history:d.run,responses:state.responses,
       grid:{wavelengthNm:[1525,1570,0.5],incidenceDeg:[47,55,0.25],order:'每个角度依次记录 91 个波长，列为 TE、TM'},verification:d.verified}:
-    n===3?{boundary:d.bound,runs:d.runs}: {firstX:d.firstX,sign:d.sign,
+    n===3?{boundary:d.bound,runs:d.runs,figureIndices:slots.flatMap((v,i)=>v?[i]:[])}: {firstX:d.firstX,sign:d.sign,
       comparisons:d.confirmed?.map(section=>section?.checked ? section.seen : null),
       params:d.params}
   return {schemaVersion:1,kind:'experiment-final-snapshot',experimentId:n,attemptId,snapshotId,
     title:courses[n][0],answers,report,aiUsage,results,
-    figures:n===3?[...d.tasks.map(t=>t.img),d.six].filter(Boolean):[]}
+    figures:slots.filter(Boolean)}
 }

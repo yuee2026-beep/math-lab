@@ -24,7 +24,7 @@ function loginView() {
 }
 function pagination() { return `<div class="teacher-pagination"><span>共 ${total} 份 · 第 ${page} 页</span><button class="btn btn-quiet" data-action="previous" ${page<=1?'disabled':''}>上一页</button><button class="btn btn-quiet" data-action="next" ${page*25>=total?'disabled':''}>下一页</button></div>`; }
 function queueView() {
-  return `<div class="teacher-heading"><div><p class="eyebrow">REVIEW WORKSPACE</p><h1>每一份思考，都值得回应。</h1><p>建模与优化实践 · 实验一至五</p></div><button class="btn btn-secondary" data-action="refresh">刷新记录</button></div><form id="search-form" class="teacher-filters"><label>查找学生<input name="search" placeholder="姓名或平台账号" value="${e(search)}" maxlength="100"></label><label>记录状态<select name="filter"><option value="">全部记录</option><option value="awaiting-review" ${filter==='awaiting-review'?'selected':''}>待评阅</option><option value="graded" ${filter==='graded'?'selected':''}>已评阅</option><option value="needs-sync" ${filter==='needs-sync'?'selected':''}>待回传 / 回传异常</option></select></label><button class="btn btn-primary">查询</button></form><div class="teacher-workspace"><section class="panel teacher-queue" aria-label="学生提交队列"><div class="queue-title"><h2>提交队列</h2><span>${total} 份</span></div>${!submissions.length ? '<div class="queue-empty"><h3>暂无待查看的报告</h3><p>学生提交后，报告将列入评阅队列。</p></div>' : submissions.map(s=>`<button class="queue-entry ${selected?.id===s.id?'selected':''}" data-action="select" data-id="${e(s.id)}"><span><strong>${e(s.student.displayName)}</strong><small>${e(s.student.username)} · ${e(s.title)}</small></span><span class="queue-score">${s.grade ? s.grade.score+' 分':'待评阅'}</span><small>${formatDate(s.submittedAt)}</small><small>${e(labels[s.sync.state] || s.sync.state)}</small></button>`).join('')}${pagination()}</section><section class="teacher-detail" aria-label="评阅详情">${selected ? detailView() : '<div class="panel detail-empty"><span class="empty-symbol">✎</span><h2>请选择待评阅的报告</h2><p>在左侧选择记录，阅读代码、实验观察和操作记录后填写评语。</p></div>'}</section></div>`;
+  return `<div class="teacher-heading"><div><p class="eyebrow">REVIEW WORKSPACE</p><h1>每一份思考，都值得回应。</h1><p>建模与优化实践 · 实验一至五</p></div><button class="btn btn-secondary" data-action="refresh">刷新记录</button></div><form id="search-form" class="teacher-filters"><label>查找学生<input name="search" placeholder="姓名或平台账号" value="${e(search)}" maxlength="100"></label><label>记录状态<select name="filter"><option value="">全部记录</option><option value="awaiting-review" ${filter==='awaiting-review'?'selected':''}>待评阅</option><option value="graded" ${filter==='graded'?'selected':''}>已评阅</option><option value="needs-sync" ${filter==='needs-sync'?'selected':''}>待回传 / 回传异常</option></select></label><button class="btn btn-primary">查询</button></form><div class="teacher-workspace"><section class="panel teacher-queue" aria-label="学生提交队列"><div class="queue-title"><h2>提交队列</h2><span>${loadingQueue||queueError?'':total+' 份'}</span></div>${loadingQueue?'<p role="status">正在读取报告…</p>':queueError?'<div class="queue-empty" role="alert"><h3>报告列表加载失败</h3><button class="btn btn-secondary" data-action="refresh">重新加载</button></div>':!submissions.length ? '<div class="queue-empty"><h3>暂无待查看的报告</h3><p>学生提交后，报告将列入评阅队列。</p></div>' : submissions.map(s=>`<button class="queue-entry ${selected?.id===s.id?'selected':''}" data-action="select" data-id="${e(s.id)}"><span><strong>${e(s.student.displayName)}</strong><small>${e(s.student.username)} · ${e(s.title)}</small></span><span class="queue-score">${s.grade ? s.grade.score+' 分':'待评阅'}</span><small>${formatDate(s.submittedAt)}</small><small>${e(labels[s.sync.state] || s.sync.state)}</small></button>`).join('')}${loadingQueue||queueError?'':pagination()}</section><section class="teacher-detail" aria-label="评阅详情">${selected ? detailView() : '<div class="panel detail-empty"><span class="empty-symbol">✎</span><h2>请选择待评阅的报告</h2><p>在左侧选择记录，阅读代码、实验观察和操作记录后填写评语。</p></div>'}</section></div>`;
 }
 function detailView() {
   const s=selected, snapshot=s.snapshot, ai=snapshot.aiUsage;
@@ -105,11 +105,11 @@ function rememberForm() {
   const form=document.querySelector('#grade-form'); if (!form || !selected) return;
   gradeDrafts.set(selected.id,{score:form.elements.score.value,feedback:form.elements.feedback.value,steps:[...form.querySelectorAll('[data-step]')].map(el=>({id:el.dataset.step,score:el.value}))});
 }
-let queueVersion=0, detailVersion=0, loadingQueue=false;
+let navigationVersion=0, queueVersion=0, detailVersion=0, loadingQueue=false, queueError=false;
 async function loadQueue() {
   const version=++queueVersion, id=selected?.id;
   ++detailVersion;
-  loadingQueue=true;
+  loadingQueue=true;queueError=false;
   selected=null;
   submissions=[];
   render();
@@ -120,6 +120,10 @@ async function loadQueue() {
     total=data.pagination.total;
     const lastPage=Math.max(1,Math.ceil(total/25));
     if(page>lastPage){page=lastPage;return loadQueue();}
+  } catch(error) {
+    if(version!==queueVersion)return;
+    queueError=true;
+    throw error;
   } finally {
     if(version===queueVersion){loadingQueue=false;render();}
   }
@@ -136,7 +140,11 @@ async function loadSelected(id) {
   render();
 }
 async function syncSelected() { busy=true; render(); try { selected=(await api(`/api/teacher/submissions/${selected.id}/sync`,{})).submission; message(labels[selected.sync.state] || selected.sync.state); } finally { busy=false; await loadQueue(); } }
-document.addEventListener('input',rememberForm);
+document.addEventListener('input',event=>{
+  const form=event.target.form;
+  if(form?.id==='grade-form' && event.target!==form.elements.confirmFinal)form.elements.confirmFinal.checked=false;
+  rememberForm();
+});
 document.addEventListener('submit',async event=>{
   event.preventDefault(); const form=event.target;
   try {
@@ -159,11 +167,34 @@ document.addEventListener('submit',async event=>{
     }
     if (form.id==='login-form') { const result=await api('/api/teacher/login',{username:form.elements.username.value.trim(),password:form.elements.password.value}); if(!result.teacher || !result.sessionToken) throw new Error('未获得教师身份。'); sessionStorage.setItem(sessionKey,result.sessionToken); teacher=result.teacher; await loadQueue(); }
     if (form.id==='search-form' && !busy) { rememberForm(); search=form.elements.search.value; filter=form.elements.filter.value; page=1; await loadQueue(); }
-    if (form.id==='grade-form' && !busy && selected && form===document.querySelector('#grade-form') && submissions.some(row=>row.id===selected.id)) {
+    if (form.id==='grade-form' && !busy && selected && !selected.grade && form===document.querySelector('#grade-form') && submissions.some(row=>row.id===selected.id)) {
       rememberForm(); const grade={score:Number(form.elements.score.value),feedback:form.elements.feedback.value,confirmFinal:form.elements.confirmFinal.checked,steps:[...form.querySelectorAll('[data-step]')].map(el=>({id:el.dataset.step,score:Number(el.value)}))};
       busy=true; render();
-      try { selected={...selected,...(await api(`/api/teacher/submissions/${selected.id}/grade`,grade)).submission}; gradeDrafts.delete(selected.id); }
-      finally { busy=false; render(); }
+      const id=selected.id;
+      try {
+        selected={...selected,...(await api(`/api/teacher/submissions/${id}/grade`,grade)).submission};
+        gradeDrafts.delete(id);
+      } catch(error) {
+        if(!teacher || (error.status>=400 && error.status<500 && ![408,409].includes(error.status)))throw error;
+        // A lost response can follow a committed grade. Only read back this submission.
+        try {
+          const {submission}=await api('/api/teacher/submissions/'+id);
+          if(submission?.id!==id)throw Error();
+          selected=submission;
+        } catch {
+          selected=null;
+          throw Error('暂时无法核实成绩是否已发布。请恢复连接后重新打开该报告核对。');
+        }
+        if(!selected.grade)throw Error('暂未查到已发布的成绩，请核对评分草稿后再操作。');
+        gradeDrafts.delete(id);
+        if(filter==='awaiting-review'){
+          const verified=selected;
+          await loadQueue();
+          if(teacher)selected=verified;
+        }else submissions=submissions.map(row=>row.id===id?selected:row);
+        message('已从服务器核实成绩已发布。请核对评分及回传状态。');
+        return;
+      } finally { busy=false; render(); }
       await syncSelected();
     }
   } catch(error) { message(error.message); }
@@ -173,6 +204,7 @@ document.addEventListener('click',async event=>{
   try {
     const action=el.dataset.action;
     if(busy)return;
+    const navigation=['queue','audit','audit-next','audit-previous','visits','resources','reload-metrics','logout','select','refresh','previous','next','change-password'].includes(action)?++navigationVersion:navigationVersion;
     if(action==='change-password' && teacher && !busy) {rememberForm(); changing=true; render();}
     if(action==='cancel-password') {changing=false; setupCode=null; render();}
     if(action==='logout') { ++queueVersion; ++detailVersion; loadingQueue=false; await api('/api/logout',{}); sessionStorage.removeItem(sessionKey); teacher=null; view='queue'; metrics=null; selected=null; gradeDrafts.clear(); render(); }
@@ -183,14 +215,20 @@ document.addEventListener('click',async event=>{
     if(['visits','resources','reload-metrics'].includes(action)){
       rememberForm();
       const response=await api('/api/teacher/metrics');
-      if(!teacher)return;
+      if(!teacher||navigation!==navigationVersion)return;
       metrics=response;
       if(action!=='reload-metrics')view=action;
       render();
     }
     if(action==='queue') { view='queue'; await loadQueue(); }
-    if(action==='audit' || action==='audit-next' || action==='audit-previous') { rememberForm(); if(action==='audit-next') auditPage++; if(action==='audit-previous') auditPage--; view='audit'; audit=(await api('/api/teacher/audit?page='+auditPage)); render(); }
-    if(action==='fill-step-scores') { const value=document.querySelector('#grade-form').elements.score.value; if(value==='' || !Number.isInteger(Number(value)) || Number(value)<0 || Number(value)>100) throw new Error('请先填写有效总分。'); document.querySelectorAll('[data-step]').forEach(input=>input.value=value); rememberForm(); }
+    if(action==='audit' || action==='audit-next' || action==='audit-previous') {
+      rememberForm();
+      const next=Math.max(1,auditPage+(action==='audit-next'?1:action==='audit-previous'?-1:0));
+      const data=await api('/api/teacher/audit?page='+next);
+      if(!teacher||navigation!==navigationVersion)return;
+      auditPage=next; audit=data; view='audit'; render();
+    }
+    if(action==='fill-step-scores') { const value=document.querySelector('#grade-form').elements.score.value; if(value==='' || !Number.isInteger(Number(value)) || Number(value)<0 || Number(value)>100) throw new Error('请先填写有效总分。'); document.querySelectorAll('[data-step]').forEach(input=>input.value=value); document.querySelector('#grade-form').elements.confirmFinal.checked=false; rememberForm(); }
     if(action==='sync' && !busy) await syncSelected();
     if(action==='download-report'||action==='download-illustrated'){
       const {id,snapshot}=selected;

@@ -72,8 +72,24 @@ export const listSubmissions = async config => (await callBackend(config, '/api/
 export const getSubmission = async (config, id) => (await callBackend(config, `/api/submissions/${id}`)).submission;
 export const retrySync = (config, id) => callBackend(config, `/api/submissions/${id}/sync`, {});
 export async function submitSnapshot(config, snapshot) {
-  const result = await callBackend(config, config.ilab.submitPath, { snapshot }, AbortSignal.timeout(30000));
-  if (result.accepted !== true || typeof result.receiptId !== 'string' || !result.receiptId) throw new Error('平台暂未提供有效接收回执，请核对提交记录。');
+  let result;
+  try {
+    result = await callBackend(config, config.ilab.submitPath, { snapshot }, AbortSignal.timeout(30000));
+    if (result.accepted !== true || typeof result.receiptId !== 'string' || !result.receiptId) throw new Error('平台暂未提供有效接收回执，请核对提交记录。');
+  } catch(error) {
+    if (error.status>=400 && error.status<500 && error.status!==408) throw error;
+    // Recover a lost reply by reading the exact submission, never repeating the POST.
+    const signal=AbortSignal.timeout(10000);
+    try {
+      const {submissions}=await callBackend(config,'/api/submissions',undefined,signal);
+      const row=submissions.find(s=>s.attemptId===snapshot.attemptId && s.experimentId===snapshot.experimentId);
+      if(!row?.id || !snapshot.snapshotId)throw error;
+      const {submission}=await callBackend(config,'/api/submissions/'+encodeURIComponent(row.id),undefined,signal);
+      const saved=submission.snapshot;
+      if(submission.id!==row.id || saved?.snapshotId!==snapshot.snapshotId || saved.attemptId!==snapshot.attemptId || saved.experimentId!==snapshot.experimentId)throw error;
+      result={receiptId:row.id,receivedAt:row.submittedAt,status:submission.status,destination:'review-database'};
+    } catch {throw error;}
+  }
   globalThis.courseAPI?.access?.stop();
   return { receiptId: result.receiptId, receivedAt: result.receivedAt || Date.now(), destination: result.destination, status: result.status };
 }
