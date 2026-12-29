@@ -844,7 +844,7 @@ const lessons=[
 ['四点平均','等步长网格','四个邻点各占四分之一。','写出四点平均公式。为什么中心电势不能高于四个邻点中的最大值？','我想检查四点平均的计算。请设计一组邻点电势，先让我预测中心电势，再引导我用最大值原理检查结果。'],
 ['三个电势，怎样联立求解？','将矩形分成 4 × 2 个小格。只有 A、B、C 三个内部点未知，四角按接地处理。','每个内点乘 4，减去相邻未知数，右端填已知邻点电势之和。A 与 C 关于中心线对称。用 MATLAB 的反斜杠运算符核对结果。','写下消元过程，说明 A、C 等势的原因，并把一个解代回原方程检查。','请检查我列出的三个方程，解释矩阵中两个零的来源。为什么手算值保留两位小数时，代回后的残差可能不为零？'],
 ['上一轮的电势怎样传到中心？','20 × 10 网格，内部初值为零。先单步观察，再自动播放或直接算到收敛。','每轮用旧矩阵计算所有新值，再整体替换。δₖ 是下一轮候选矩阵与当前矩阵的最大绝对差。δₖ 小于阈值时保留第 k 轮。','为什么不能只看中心电势判断收敛？请引用一轮的中心电势和最大更新量说明。','请用 MATLAB 双重 for 循环和矩阵切片分别实现 Jacobi 更新。固定 20 × 10 网格、内部初值为零，核对相同轮次下两组电势的最大差异，再比较运行时间。'],
-['怎样从等势线读出电场？','切换显示方式。点击二维图内的网格点，读出电势与电场。三维图可拖动旋转和缩放。','E = −∇V。内部点用负中心差分求导。箭头只表示方向，相邻等势线相差 10 V。中心线斜率的负值就是 Eᵧ。','用中心线曲线估算 B 点的 Eᵧ，和程序值比较。为什么 Eₓ 接近零？等势线越密说明什么？','从全微分出发证明电场与等势线正交，并说明零电场点的例外。'],
+['怎样从等势线读出电场？','切换显示方式。点击二维图内的网格点，读出电势与电场。三维图可拖动旋转和缩放。','E = −∇V。内部点用负中心差分求导。箭头只表示方向，相邻等势线相差 10 V。中心线斜率的负值就是 Eᵧ。','选取两个等势线疏密不同的内部点，记录场强。读数与你的判断一致吗？','从全微分出发证明电场与等势线正交，并说明零电场点的例外。'],
 ['步长减半，最大误差会减半吗？','将顶边改为 100 sin(πx/2) V。三组网格都与同一解析解逐点比较，误差图共用色标。','精确解为 100 sin(πx/2) sinh(πy/2) / sinh(π/2)。eₕ 为所有节点绝对误差的最大值。p = ln(e₂ₕ/eₕ) / ln 2。','用表格最后两行手算观测阶。收紧停止阈值和减小步长分别影响哪一种误差？','说明何时能用 Richardson 外推，以及上角边界跳变为何会影响全域误差分析。'],
 ['电极弯曲，电场会怎样改变？','先用水平顶边核对级数解，再试正弦预设或上下拖动橙色控制点。观察点 B 始终在 (1, 0.5) m。','从内部点沿四个方向寻找最近的边界交点。左邻点系数为 2/[d西(d西+d东)]，其余方向同理，最后归一化。d = h/2 时，上电极权重为 4/9。','比较矩形手算值、80 × 40 数值解与级数解。画出 P、Q、N 并标明 h 和 d，解释直接取外点会怎样移动边界。','设计一个检验曲线边界差分程序的方案，包括矩形退化、左右对称性与网格加密。']]
 const quiz=[
@@ -897,7 +897,7 @@ function controls(){
  case 1:return ''
  case 2:return ''
  case 3:return buttons([['step','单步'],['play',playing?'暂停':'播放'],['zero','归零']])+'<label>逐层播放后，每帧更新 <b id="speed">'+(d.speed||1)+'</b> 轮'+range('speed',1,20,d.speed||1)+'</label>'
- case 4:return grids(d.n)+buttons([['heat','电势云图'],['lines','等势线'],['arrows','电场叠加'],['3d','三维曲面']],mode)+(mode==='3d'?'<label>旋转角度'+range('angle',-3.14,3.14,angle,.01)+'</label><label>缩放'+range('zoom',.6,1.1,zoom,.01)+'</label>':'')+btn('center','回到中心 B')
+ case 4:return buttons([['lines','等势线'],['arrows','电场叠加'],['heat','电势云图'],['3d','三维曲面']],mode)+grids(d.n)+(mode==='3d'?'<label>旋转角度'+range('angle',-3.14,3.14,angle,.01)+'</label><label>缩放'+range('zoom',.6,1.1,zoom,.01)+'</label>':'')+btn('center','回到中心 B')
  case 5:return buttons([['e0','20 × 10'],['e1','40 × 20'],['e2','80 × 40']],'e'+idx)+'<p>停止阈值 10⁻¹⁰ V。下表和曲线使用三次独立求解的结果。</p>'
  case 6:return grids(d.cn)+buttons([['flat','水平'],['up','上凸'],['down','下凹'],['asym','不对称']],d.shape||'flat')+'<label>傅里叶非零项数 M = <b id="mv">'+d.M+'</b>'+range('M',1,50,d.M)+'</label><div class="hint">级数只适用于水平恒压顶边。拖动时用相邻控制点连线近似曲线。</div>'
  }
@@ -917,23 +917,46 @@ function aiStudy3(step){
  const notice=step===tips.length-1?'<div class="ai-use-notice" style="border-top:1px solid #cbded3;margin-top:10px;padding-top:10px"><strong>本次实验的 AI 使用声明</strong><br>善用 AI 辅助学习、分析问题和完成任务，是一项必备技能。请在使用 AI 的过程中保持独立思考，主动验证其给出的结果。<br>请如实记录使用的工具、用途和核验过程。未使用 AI 时，使用次数填 0。</div>':''
  return `<div class="ai-study noprint" style="margin:14px 0 18px;padding:12px 16px;border-left:3px solid #659980;border-radius:0 10px 10px 0;background:#f0f6f2;color:#344e46;font-size:15px;line-height:1.8"><span>${tips[step]}</span>${notice}</div>`
 }
-function fieldDirectionIntro(){
- const component=axis=>`<math display="inline" aria-label="电场的 ${axis} 分量等于电势对 ${axis} 的偏导数的相反数"><msub><mi>E</mi><mi>${axis}</mi></msub><mo>=</mo><mo>−</mo><mfrac displaystyle="true"><mrow><mo>∂</mo><mi>V</mi></mrow><mrow><mo>∂</mo><mi>${axis}</mi></mrow></mfrac></math>`
- return `<div class="fd3"><section class="panel">
-<div class="kicker">01　电场方向</div><h2>电场方向是怎样确定的？</h2>
-<p>通过 Jacobi 迭代，我们已经求出了矩形区域中各个网格点的电势。那么，能否利用这些电势数据，进一步确定电场的方向和大小？</p>
-<p>电场与电势的关系为</p>
-<div class="math" style="text-align:center"><span style="display:inline-block;border:1.5px solid currentColor;padding:2px 18px;border-radius:5px;font-size:1.25em"><b>E</b> = −∇<i>V</i></span></div>
-<p>在二维空间中，电场沿 x 和 y 方向的分量分别为</p>
-<div class="math" style="display:flex;align-items:center;justify-content:center;flex-wrap:wrap;gap:14px 36px;font-size:21px">${component('x')}${component('y')}</div>
-<p>梯度指向电势增加最快的方向，<strong>负梯度指向电势降低最快的方向</strong>。这就是电场的方向。</p>
-</section></div>`
+function fieldLesson(title){
+ const sub=(v,i)=>`<msub><mi>${v}</mi><mi>${i}</mi></msub>`
+ function component(axis,plus,minus){
+  return `<math style="font-size:1.1em"><mstyle displaystyle="true">${sub('E',axis)}<mo>=</mo><mo>−</mo><mfrac><mrow><mo>∂</mo><mi>V</mi></mrow><mrow><mo>∂</mo><mi>${axis}</mi></mrow></mfrac><mo>≈</mo><mo>−</mo><mfrac><mrow>${sub('V',plus)}<mo>−</mo>${sub('V',minus)}</mrow><mrow><mn>2</mn><mi>h</mi></mrow></mfrac></mstyle></math>`
+ }
+ return `<div class="fd3">
+ <section class="panel"><div class="kicker">实验三　/　05　读出电场</div><h2>${title}</h2>
+ <p>通过 Jacobi 迭代，我们已经求出了各个网格点的电势。怎样利用这些数据确定电场的方向和大小？</p>
+ <h3>01　从等势线看方向和强弱</h3>
+ <div class="math" style="text-align:center"><span style="display:inline-block;border:1.5px solid currentColor;padding:2px 18px;border-radius:5px;font-size:1.25em"><b>E</b> = −∇<i>V</i></span></div>
+ <p>梯度指向电势增加最快的方向。负号告诉我们，电场指向电势降低最快的方向。</p>
+ <p><strong>看方向。</strong>沿等势线移动，电势不变。因此在电场非零处，电场垂直于等势线，从高电势指向低电势。</p>
+ <p><strong>看强弱。</strong>图中相邻等势线相差 10 V。沿法线方向，间距越小，单位距离内电势变化越大，电场越强。</p></section>
+ <section class="panel"><div class="kicker">02　中心差分</div><h3>怎样利用网格点的电势计算电场？</h3>
+ <p>回到第二环节的四个邻点。要求中心点 P 的电场，先比较右、左两点的电势，再比较上、下两点的电势。每对邻点都相隔两个步长，所以分母是 2h。</p>
+ <div class="math" style="display:flex;align-items:center;justify-content:space-evenly;flex-wrap:wrap;gap:22px;padding:20px 8px">
+ <div style="text-align:center"><small>水平方向　东 E、西 W</small><br>${component('x','E','W')}</div>
+ <div style="text-align:center"><small>竖直方向　北 N、南 S</small><br>${component('y','N','S')}</div></div>
+ <p>将两个相互垂直的分量合成，就得到电场的大小。</p>
+ <div class="math" style="text-align:center"><math><mo>|</mo><mi mathvariant="bold">E</mi><mo>|</mo><mo>=</mo><msqrt><msubsup><mi>E</mi><mi>x</mi><mn>2</mn></msubsup><mo>+</mo><msubsup><mi>E</mi><mi>y</mi><mn>2</mn></msubsup></msqrt></math></div></section>
+ <section class="panel"><div class="kicker">03　读图验证</div><h3>中心 B 的电场指向哪里？</h3>
+ <p>观察 B 附近的等势线。哪一侧电势更低？沿哪个方向移动，电势下降最快？</p>
+ <div class="grid3"><div style="min-width:0"><div class="plot"><canvas id="cv" aria-label="矩形区域等势线与电场"></canvas></div><figcaption id="cap"></figcaption></div>
+ <aside><div id="controls">${controls()}</div><div id="stat" class="stat">正在计算…</div><div id="extra"></div></aside></div>
+ <div id="records"></div>
+ <details class="foldFD"><summary>用中心线上的电势曲线检验 B 点的电场</summary><p>沿 x = 1 m 的竖直中心线，取 B 上下两个相邻点。两点连线的斜率取负值，就是 B 点的 E<sub>y</sub> 近似值。</p><div id="plots"></div></details></section></div>`
+}
+function fieldSample(f,p){
+ const h=1/f.n, span=2*h, fmt=v=>Number(v.toFixed(3)), value=offset=>f.u[p+offset].toFixed(6)
+ const line=(axis,offset,component)=>`<div>E<sub>${axis}</sub> ≈ −(${value(offset)} − ${value(-offset)}) / ${span} ≈ <b>${fmt(component)} V/m</b></div>`
+ return `<h4>${p===f.mid?'中心 B':'所选网格点'}的计算过程　h = ${h} m</h4>
+ <div class="math" style="font-variant-numeric:tabular-nums">${line('x',1,f.ex[p])}${line('y',f.w,f.ey[p])}
+ <div>|<b>E</b>| ≈ √[(${fmt(f.ex[p])})² + (${fmt(f.ey[p])})²] ≈ <b>${fmt(Math.hypot(f.ex[p],f.ey[p]))} V/m</b></div></div>
+ <p class="hint">${p===f.mid?'左右对称，东西两点电势相等，所以 Eₓ = 0。北侧电势更高，所以 Eᵧ 为负，电场竖直向下。':'算式按东减西、北减南的顺序代入邻点电势，计算时保留完整精度。'}</p>`
 }
 function render(){
  clearTimeout(smallTimerJ);clearTimeout(compareTimerJ);clearTimeout(peakTimerFD);clearTimeout(derivationTimerFD);clearTimeout(timer);playing=false;seq++;busy=false;f=null;pick=null;nav();$('err').textContent=''
  if(i===7)return report()
  const [q,s,h,n,ai]=lessons[i],t=task()
- $('main').innerHTML=`${i===4?fieldDirectionIntro():''}${i===3?jacobiPage():i===0?intro3:(i===1||i===2)?(i===1?fdIntro:threeLesson(t))+'<div hidden><canvas id="cv"></canvas><div id="plots"></div><div id="records"></div><div id="stat"></div><div id="cap"></div><div id="extra"></div></div>':`<div class="grid3"><section class="panel"><div class="kicker">${i===0?"对照实验　/　先预测，再验证":"实验三　/　0"+(i+1)+"　"+titles[i]}</div><h2>${q}</h2><p class="sub">${s}</p>${i===0?'<div class="introTrial3">底边为 0 V，顶边为 100 V，高度为 1 m。以米为单位，V(x,y) = 100y。中心 B 位于半高处，所以 <b>V<sub>B</sub> = 100 × 0.5 = 50 V</b>。</div>':''} ${i===0?'<div id="compare3"></div>':''}<div class="plot"><canvas id="cv" aria-label="${q}"></canvas></div><figcaption id="cap"></figcaption><div id="plots"></div><div id="records"></div></section>
+ $('main').innerHTML=`${i===4?fieldLesson(q):i===3?jacobiPage():i===0?intro3:(i===1||i===2)?(i===1?fdIntro:threeLesson(t))+'<div hidden><canvas id="cv"></canvas><div id="plots"></div><div id="records"></div><div id="stat"></div><div id="cap"></div><div id="extra"></div></div>':`<div class="grid3"><section class="panel"><div class="kicker">${i===0?"对照实验　/　先预测，再验证":"实验三　/　0"+(i+1)+"　"+titles[i]}</div><h2>${q}</h2><p class="sub">${s}</p>${i===0?'<div class="introTrial3">底边为 0 V，顶边为 100 V，高度为 1 m。以米为单位，V(x,y) = 100y。中心 B 位于半高处，所以 <b>V<sub>B</sub> = 100 × 0.5 = 50 V</b>。</div>':''} ${i===0?'<div id="compare3"></div>':''}<div class="plot"><canvas id="cv" aria-label="${q}"></canvas></div><figcaption id="cap"></figcaption><div id="plots"></div><div id="records"></div></section>
  <aside class="panel"><h3 id="phase3">${[verified3(t)?'比较两种边界':'你的预测','调节邻点','方程组与手算值','控制迭代','观察方式','选择误差图','上电极形状'][i]}</h3><div id="controls">${controls()}</div><div id="stat" class="stat">正在计算…</div><div id="extra"></div><details><summary>原理与提示</summary><div class="formula">${guide[i]}</div><p>${h}</p></details></aside></div>`}
  ${i===1?'<section class="panel lower"><h3>从一个点到一组未知数</h3><p>刚才我们给定四个邻点的电势，用它们的平均值求出中心电势。回到金属槽，只有边界上的电势已知。</p><p><b>如果四个邻点中也有未知数，该怎样求出中心电势？</b>下一环节只保留三个未知数，试着联立求解。</p></section>':''}
  ${aiStudy3(i)}
@@ -1014,9 +1037,13 @@ function draw(){
    c.className=i===6||mode==='3d'?'drag':''
    let pos='('+((p%f.w)/f.n).toFixed(3)+', '+(Math.floor(p/f.w)/f.n).toFixed(3)+') m'
    summary(f.u[p].toFixed(5)+' V',pos+'<br>Eₓ = '+f.ex[p].toFixed(3)+' V/m　Eᵧ = '+f.ey[p].toFixed(3)+' V/m<br>|E| = '+Math.hypot(f.ex[p],f.ey[p]).toFixed(3)+' V/m')
-   cap=i===6?'橙色控制点为上电极，箭头等长。横向拖动不会改变控制点间距。':mode==='3d'?'拖动曲面旋转，使用缩放滑块调整大小。':'点击内部网格点取样。等势线间隔 10 V，箭头长度不表示场强。'
+   cap=i===6?'橙色控制点为上电极，箭头等长。横向拖动不会改变控制点间距。':mode==='3d'?'拖动曲面旋转，使用缩放滑块调整大小。':mode==='heat'?'颜色表示电势，点击内部网格点取样。':mode==='lines'?'等势线标值的单位为 V，相邻两条线相差 10 V。':'箭头只表示方向。点击内部网格点，下方算式会随之更新。'
    record=(f.w-1)+' × '+f.n+'（每米 '+f.n+' 格），B = '+f.B.toFixed(6)+' V；取样 '+pos+'，V = '+f.u[p].toFixed(6)+' V，E = ('+f.ex[p].toFixed(4)+', '+f.ey[p].toFixed(4)+') V/m'
    if(i===4){
+     if(mode==='lines'||mode==='heat'){
+       summary(f.u[p].toFixed(5)+' V',pos)
+       extra='先判断这个点的电场方向，再点「电场叠加」查看分量和计算过程。'
+     }else rec.innerHTML=fieldSample(f,p)
      let yy=Array.from({length:f.h},(_,j)=>f.u[j*f.w+f.n]);chart(mini(),[['x = 1 m',yy]],'中心线电势 (V) / y (m)',yy.map((_,j)=>j/f.n))
    }else{
      let ref=series(50),b=f.ref
@@ -1075,7 +1102,7 @@ function report(){
 function updateReport(){
  $('body').innerHTML='<h2>实验三　矩形区域电势的有限差分法</h2>'+esc(d.name)+'　已确认 '+d.tasks.filter(t=>t.done).length+' / 7 项\n'+d.tasks.map((t,j)=>'<section><h3><a href="#step'+(j+1)+'">0'+(j+1)+'　'+titles[j]+' · '+(t.done?'已确认':'草稿')+'</a></h3>'+(!j?'初始预测：'+esc(t.pred)+'\n'+(d.bound?'侧边绝缘 / 接地 (V)：'+(d.bound.free??'未计算')+' / '+(d.bound.flat??'未计算')+'\n':''):'')+esc(t.data||'尚未确认实验数据')+'\n'+(j===3?((t.done?'三点迭代'+table(['轮次','A (V)','B (V)','C (V)'],jacobiRows().slice(0,3).map((r,k)=>[k,...r])):'')+'停止阈值对比'+runTable()):'')+(t.img?.startsWith('data:image/')?'<img alt="实验图" src="'+esc(t.img)+'">':'')+(j===3&&d.six?.startsWith('data:image/')?'<p>10⁻¹⁰ V 阈值下的六个时刻</p><img alt="迭代快照" src="'+esc(d.six)+'">':'')+esc(lessons[j][3])+'\n'+esc(t.note||'待填写')+(t.code?'\n选做记录：'+esc(t.code):'')+'</section>').join('')+'<h3>实验结论</h3>'+esc(d.summary||'待填写')
 }
-function go(){let a=Number(location.hash.match(/^#step([1-8])$/)?.[1]);if(a)i=a-1;drag=null;mode='arrows';render();save();scrollTo(0,0)}
+function go(){let a=Number(location.hash.match(/^#step([1-8])$/)?.[1]);if(a)i=a-1;drag=null;mode=i===4?'lines':'arrows';render();save();scrollTo(0,0)}
 onhashchange=go
 $('restart').onclick=()=>$('reset').showModal()
 $('cancel').onclick=()=>$('reset').close()
