@@ -378,7 +378,7 @@ function evidence(j){
   const result=j===4
    ? '第 1 步位置 '+fmt(rows[1][1])+'，第 10 步位置 '+fmt(rows[10][1])+'，第 10 步高度 '+fmt(rows[10][2])+'。'
    : info(j,p,rows)
-  return [label+'　'+setup+'　'+result]
+  return [(j===6?'训练记录':label)+'　'+setup+'　'+result]
  })
 }
 function report(){
@@ -409,10 +409,10 @@ function finalActions(){
  <div class="actions2">${btn('preview','查看实验报告')}<button type="button" data-lab="submit" class="btn btn-primary" ${!ready||submitted?'disabled':''}>${submitted?'本机已保存':'保存报告到本机'}</button>${btn('report',submitted?'下载实验报告':'下载草稿')}${!submitted&&d.final?btn('previous','下载上次保存版'):''}</div>`
 }
 function summary(){
- return `<section class="panel gpanel"><h2>我的实验报告</h2>${aiStudy2(i)}<p>六个必做环节确认完成后，可在本机保存或下载报告。${globalThis.courseAPI?.student ? '正式提交请在上方核对 AI 使用声明，再点「提交报告给教师」。个人观察和选做程序会随报告提交。' : '当前为本地练习，报告仅保存在此浏览器。'}</p>
+ return `<section class="panel gpanel"><h2>我的实验报告</h2>${aiStudy2(i)}<p>六个必做环节确认完成后，可在本机保存或下载报告。${globalThis.courseAPI?.student ? '正式提交请在上方核对 AI 使用声明，再点「提交报告给教师」。已确认环节的个人观察和填写的选做程序会随报告提交。' : '当前为本地练习，报告仅保存在此浏览器。'}</p>
  ${lessons.map((l,j)=>`<div class="row2"><div><b>${j+1}．${titles[j]}</b>　<small class="${done(j)?'ok2':''}">${status(j)}</small>
  ${done(j)?`<p>我的答案　${solution(j)}</p>${j===0?'<p>'+firstRecord()+'</p>':''}<details><summary>操作记录与解析</summary>${evidence(j).map(line=>'<p>'+e(line)+'</p>').join('')}${reviewSlot(j)}</details>`:''}
- ${d.notes[j].trim()?'<p>个人观察　'+e(d.notes[j])+'</p>':''}</div><a class="btn btn-secondary" href="${url(j)}">${done(j)?'查看':j===6?'去体验':'继续'}</a></div>`).join('')} 
+ ${d.notes[j].trim()?'<p>'+(j===6&&!done(j)?'个人观察（仅草稿，确认选做环节后才会写入报告）':'个人观察　')+e(d.notes[j])+'</p>':''}</div><a class="btn btn-secondary" href="${url(j)}">${done(j)?'查看':j===6?'去体验':'继续'}</a></div>`).join('')} 
  <details><summary>选做 · 复现与 AI 使用记录</summary>${field('ai','复现记录','记录 MATLAB 版本、脚本名、提示词和修改依据。')}<small id="save2"></small></details>
  <div id="final2">${finalActions()}</div><pre id="report2" hidden tabindex="-1"></pre></section>`
 }

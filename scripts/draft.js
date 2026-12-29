@@ -63,7 +63,17 @@ export function recordStep(draft, id, now = Date.now()) {
 }
 export function makeSnapshot(draft, identity = null, now = Date.now()) {
   if(draft.receipt) throw new Error('本次实验已提交，请在学习记录中查看。');
-  validateScenarios(draft.aiUsage.ai_usage_scenarios);
+  const {ai_call_count:count,ai_models_used:models,ai_usage_scenarios:scenarios}=draft.aiUsage;
+  validateScenarios(scenarios);
+  if (!Number.isSafeInteger(count)||count<0||count>1000000) throw new Error('请核对 AI 使用次数。');
+  if (!count && (models.length||scenarios.length)) throw new Error('AI 使用次数为 0，请核对模型和场景。');
+  if (count) {
+    if (!models.length) throw new Error('请添加使用过的 AI 模型。');
+    models.forEach((m,i)=>{
+      if (!m.model.trim()||!m.version.trim()) throw new Error('请填写第 '+(i+1)+' 个 AI 模型的名称和版本，版本不详可填“未知”。');
+    });
+    if (!scenarios.length||scenarios.some(s=>!s.trim())) throw new Error('请填写 AI 使用场景。');
+  }
   if (savedCount(draft) !== 4) throw new Error('请先保存四个编程任务的答案。');
   if (STAGE_IDS.some(id => isModified(draft, id))) throw new Error('有修改尚未保存为本题答案，请先保存。');
   return {

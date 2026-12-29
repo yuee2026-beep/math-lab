@@ -1227,10 +1227,11 @@ function render(){
 }
 function request(){
  if(i===1||i===2){draw();return}
+ if(i===4){pick=null;drag=null;$('stat').textContent='正在计算新网格，请稍候…'}
  const msg={i,n:i===6?d.cn:d.n,k:d.k,tol:d.tol,free:d.free!==false||(i===0&&!verified3(task())),id:++seq};busy=true
  if(i===6){msg.depth=d.depth;msg.all=all7;$('stat').textContent='正在计算…';$('extra').textContent='';$('cv').style?.setProperty('opacity','.45')}
  if(!worker&&!fallback){
-   try{worker=new Worker(wk);worker.onmessage=e=>{running=false;if(queued){if(queued.id===seq){running=true;worker.postMessage(queued)}queued=null}receive(e.data)};worker.onerror=()=>{worker.terminate();worker=null;running=false;queued=null;busy=false;$('err').textContent='当前环境不支持后台计算，使用本机同步计算。';fallback=true;request()}}catch{fallback=true}
+   try{worker=new Worker(wk);worker.onmessage=e=>{running=false;if(queued){if(queued.id===seq){running=true;worker.postMessage(queued)}queued=null}receive(e.data)};worker.onerror=()=>{worker.terminate();worker=null;running=false;queued=null;fallback=true;if(!busy)return;busy=false;$('err').textContent='当前环境不支持后台计算，使用本机同步计算。';request()}}catch{fallback=true}
  }
  if(fallback)receive({id:msg.id,data:compute(msg)});else if(running)queued=msg;else {running=true;worker.postMessage(msg)}
 }
@@ -1333,7 +1334,7 @@ function draw(){
 function bindCanvas(){
  let c=$('cv'),xy=e=>{let b=c.getBoundingClientRect();return [(e.clientX-b.left)*760/b.width,(e.clientY-b.top)*420/b.height]}
  c.onpointerdown=e=>{
-   if(!f)return
+   if(busy||!f)return
    let [x,y]=xy(e)
    if(i===4&&mode==='3d')drag={x,angle}
    else if(i===4){
@@ -1466,7 +1467,7 @@ $('main').onclick=async e=>{
  if(/^e[0-2]$/.test(a))idx=+a[1]
 
  $('controls').innerHTML=controls()
- if(i===4&&f&&f.n===d.n||i===5&&f)draw();else request()
+ if(i===4&&!busy&&f&&f.n===d.n||i===5&&f)draw();else request()
  save()
 }
 go()

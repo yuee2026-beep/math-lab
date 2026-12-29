@@ -100,12 +100,12 @@ function connectedPanel() {
 }
 function aiDisclosure() {
   const ai = draft.aiUsage;
-  return `<section class="panel ai-declaration"><h3>本次实验的 AI 使用声明</h3><p>善用 AI 辅助学习、分析问题和完成任务，是一项必备技能。请在使用 AI 的过程中保持独立思考，主动验证其给出的结果。</p><p>请如实记录本次实验中使用的 AI。网站的教学提示和参考图不计作 AI 调用；本网站自身没有调用 AI 模型。</p><label>AI 使用次数<input data-ai="ai_call_count" type="number" min="0" max="1000000" value="${ai.ai_call_count}" /></label>${ai.ai_call_count > 0 ? `${ai.ai_models_used.map((m,i) => `<div class="ai-model-row"><label>模型名称<input data-ai-model="model" data-index="${i}" value="${e(m.model)}" maxlength="100" /></label><label>版本<input data-ai-model="version" data-index="${i}" value="${e(m.version)}" maxlength="100" /></label><label>部署方式<select data-ai-model="deployment" data-index="${i}">${['公有云服务','私有化部署','混合服务','本地运行'].map(v=>`<option ${v === m.deployment ? 'selected' : ''}>${v}</option>`).join('')}</select></label><label>提供方（选填）<input data-ai-model="provider" data-index="${i}" value="${e(m.provider || '')}" maxlength="100" /></label></div>`).join('')}<button class="btn btn-quiet" data-action="add-ai-model">添加使用过的模型</button><label>使用场景（最多 12 行，每行最多 200 字）<textarea data-ai="ai_usage_scenarios">${e(ai.ai_usage_scenarios.join('\n'))}</textarea></label>` : '<p class="muted">次数为 0 表示本次实验未使用 AI。</p>'}<label>补充说明（选填）<textarea data-ai="ai_remark" maxlength="500">${e(ai.ai_remark)}</textarea></label><label class="ai-confirm"><input id="ai-confirmed" data-ai="confirmed" type="checkbox" ${ai.confirmed ? 'checked' : ''} />我确认上述声明真实，并同意将此声明随实验结果提交。</label>${identity ? `<p>服务器记录的学习环节：<strong data-progress-count>${progressCount} / 至少 10</strong>。登录后完成各模型的理解、编程及汇总环节即可积累真实记录。</p>` : ''}</section>`;
+  return `<section class="panel ai-declaration"><h3>本次实验的 AI 使用声明</h3><p>善用 AI 辅助学习、分析问题和完成任务，是一项必备技能。请在使用 AI 的过程中保持独立思考，主动验证其给出的结果。</p><p>请如实记录本次实验中使用的 AI。网站的教学提示和参考图不计作 AI 调用；本网站自身没有调用 AI 模型。</p><label>AI 使用次数<input data-ai="ai_call_count" type="number" min="0" max="1000000" value="${ai.ai_call_count}" /></label>${ai.ai_call_count > 0 ? `${ai.ai_models_used.map((m,i) => `<div class="ai-model-row"><label>模型名称<input data-ai-model="model" data-index="${i}" value="${e(m.model)}" maxlength="100" /></label><label>版本<input data-ai-model="version" data-index="${i}" value="${e(m.version)}" maxlength="100" /></label><label>部署方式<select data-ai-model="deployment" data-index="${i}">${['公有云服务','私有化部署','混合服务','本地运行'].map(v=>`<option ${v === m.deployment ? 'selected' : ''}>${v}</option>`).join('')}</select></label><label>提供方（选填）<input data-ai-model="provider" data-index="${i}" value="${e(m.provider || '')}" maxlength="100" /></label>${ai.ai_models_used.length>1?`<button type="button" class="btn btn-quiet" data-action="remove-ai-model" data-index="${i}" aria-label="删除第 ${i+1} 个模型">删除模型</button>`:''}</div>`).join('')}<button class="btn btn-quiet" data-action="add-ai-model">添加使用过的模型</button><label>使用场景（最多 12 行，每行最多 200 字）<textarea data-ai="ai_usage_scenarios">${e(ai.ai_usage_scenarios.join('\n'))}</textarea></label>` : '<p class="muted">次数为 0 表示本次实验未使用 AI。</p>'}<label>补充说明（选填）<textarea data-ai="ai_remark" maxlength="500">${e(ai.ai_remark)}</textarea></label><label class="ai-confirm"><input id="ai-confirmed" data-ai="confirmed" type="checkbox" ${ai.confirmed ? 'checked' : ''} />我确认上述声明真实，并同意将此声明随实验结果提交。</label>${identity ? `<p>服务器记录的学习环节：<strong data-progress-count>${progressCount} / 至少 10</strong>。登录后完成各模型的理解、编程及汇总环节即可积累真实记录。</p>` : ''}</section>`;
 }
 const syncLabel = state => ({ 'awaiting-review':'待教师评阅', queued:'等待回传', synced:config.environment==='mock'?'本机模拟回执已收到，未上传真实平台':'iLAB 结果与报告均已接收', 'needs-login':'需要从 iLAB 重新进入后回传', unknown:'iLAB 接收状态待核对', conflict:'平台记录冲突，请联系教师', failed:'回传未完成', 'sending-result':'正在回传成绩', 'sending-report':'正在回传报告' }[state] || state);
 function remoteRecordsView() {
   if (!identity) return '';
-  return `<section class="remote-records"><div class="section-heading"><h2>已提交的实验与教师反馈</h2><button class="btn btn-secondary" data-action="refresh-records">刷新批阅结果</button></div>${remoteLoading ? '<p>正在读取记录…</p>' : !remoteSubmissions.length ? '<p>尚无正式提交记录。</p>' : remoteSubmissions.map(s=>`<article class="panel remote-record"><span class="soft-badge">${s.grade ? '已评阅' : '待评阅'}</span><h3>${e(s.title || "人口预测：微分方程模型")}</h3><p>${formatDate(s.submittedAt)} · 回执 ${e(s.id)}</p>${s.grade ? `<strong class="grade-score">${s.grade.score}<small> / 100</small></strong><p class="teacher-feedback">${e(s.grade.feedback)}</p>` : '<p>教师正在等待评阅，成绩暂未产生。</p>'}<p>${e(syncLabel(s.sync.state))}</p>${s.sync.message ? `<p>${e(s.sync.message)}</p>` : ''}<button class="btn btn-secondary" data-action="view-submission" data-id="${e(s.id)}">查看提交内容</button>${s.grade && s.sync.state !== 'synced' && s.sync.state !== 'conflict' ? `<button class="btn btn-quiet" data-action="retry-sync" data-id="${e(s.id)}">核对并重试 iLAB 回传</button>` : ''}</article>`).join('')}<button class="btn btn-quiet" data-action="new-attempt">新建实验记录</button></section>`;
+  return `<section class="remote-records"><div class="section-heading"><h2>已提交的实验与教师反馈</h2><button class="btn btn-secondary" data-action="refresh-records">刷新批阅结果</button></div>${remoteLoading ? '<p>正在读取记录…</p>' : !remoteSubmissions.length ? '<p>尚无正式提交记录。</p>' : remoteSubmissions.map(s=>`<article class="panel remote-record"><span class="soft-badge">${s.grade ? '已评阅' : '待评阅'}</span><h3>${e(s.title || "人口预测：微分方程模型")}</h3><p>${formatDate(s.submittedAt)} · 回执 ${e(s.id)}</p>${s.grade ? `<strong class="grade-score">${s.grade.score}<small> / 100</small></strong><p class="teacher-feedback">${e(s.grade.feedback)}</p>` : '<p>教师正在等待评阅，成绩暂未产生。</p>'}<p>${e(syncLabel(s.sync.state))}</p>${s.sync.message ? `<p>${e(s.sync.message)}</p>` : ''}<button class="btn btn-secondary" data-action="view-submission" data-id="${e(s.id)}">查看提交内容</button>${s.grade && s.sync.state !== 'synced' && s.sync.state !== 'conflict' ? `<button class="btn btn-quiet" data-action="retry-sync" data-id="${e(s.id)}">核对并重试 iLAB 回传</button>` : ''}</article>`).join('')}<button class="btn btn-quiet" data-action="new-attempt">新建实验一记录</button><p class="muted">其他实验请返回对应实验页面新建记录。</p></section>`;
 }
 function scheduleSave() {
   draft.updatedAt = Date.now(); storageState = storage ? 'saving' : 'unavailable'; updateSaveState();
@@ -256,7 +256,7 @@ function render() {
     if(editor)editor.value=invalidCode.get(match[2]);
   }
   if (draft.receipt && match?.[1] === '1') {
-    document.querySelectorAll('#code-editor,#observation,[data-ai],[data-ai-model],[data-action="add-ai-model"],[data-action="save-stage"],[data-action="import-code"],[data-action="reset-code"]').forEach(el=>el.disabled=true);
+    document.querySelectorAll('#code-editor,#observation,[data-ai],[data-ai-model],[data-action="add-ai-model"],[data-action="remove-ai-model"],[data-action="save-stage"],[data-action="import-code"],[data-action="reset-code"]').forEach(el=>el.disabled=true);
   }
   // Lab 2/4 supply hash links in their own navigation and record cards.
   if (globalThis.courseAPI || !entry) {
@@ -313,7 +313,7 @@ document.addEventListener('click', async event => {
   if (action === 'modal-backdrop' && event.target !== el) return;
   if (action === 'edit-answer') { panels[id] = 'code'; return; }
   try {
-    if (draft.receipt && ['save-stage','reset-code','confirm-reset','import-code','add-ai-model','submit-final','confirm-submit'].includes(action)) throw new Error('本次已提交，请在学习记录中查看或新建实验记录。');
+    if (draft.receipt && ['save-stage','reset-code','confirm-reset','import-code','add-ai-model','remove-ai-model','submit-final','confirm-submit'].includes(action)) throw new Error('本次已提交，请在学习记录中查看或新建实验记录。');
     if (action === 'demo-login') {
       if (config.environment !== 'mock') return;
       clearSession(); await persistNow(); identity = await authenticateTicket(config, 'demo:' + el.dataset.user); if(globalThis.courseAPI){location.reload();return} await loadIdentityDraft(); navigate();
@@ -323,8 +323,15 @@ document.addEventListener('click', async event => {
     else if (action === 'show-records') { closeModal(); location.assign(link('/records')); }
     else if (action === 'retry-sync') { el.disabled = true; await retrySync(config, el.dataset.id); await refreshRemoteRecords(); }
     else if (action === 'view-submission') { const s = await getSubmission(config, el.dataset.id); openModal(s.snapshot.title, (s.snapshot.report?'<pre class="modal-code">'+e(s.snapshot.report)+'</pre>':'')+submissionFigures(s.snapshot)+s.snapshot.answers.map(a=>`<h3>${e(a.title)}</h3><pre class="modal-code">${e(a.code)}</pre><p>${e(a.observation)}</p>`).join(''), '', true); }
-    else if (action === 'new-attempt') openModal('新建实验记录？', '<p>当前本地草稿将重新开始。已经提交的代码和教师评阅仍保留在学习记录中。建议先下载当前草稿。</p>', button('取消','close-modal') + button('确认新建','confirm-new-attempt','','primary'));
+    else if (action === 'new-attempt') openModal('重新开始实验一「人口预测」？', '<p>将清空实验一的本机草稿，不影响其他实验。已经提交的代码和教师评阅仍保留在学习记录中。建议先下载当前草稿。</p>', button('取消','close-modal') + button('确认新建','confirm-new-attempt','','primary'));
     else if (action === 'confirm-new-attempt') { await globalThis.courseAPI?.access?.enter(); queueProgress('stop'); await progressWrites; resetAttemptState(); draft = createDraft(); draft.scope = identity ? 'student:' + identity.id : 'guest'; await persistNow(); closeModal(); location.assign(link(stagePath('intro'))); }
+    else if (action === 'remove-ai-model') {
+      const models=draft.aiUsage.ai_models_used, index=Number(el.dataset.index);
+      if (models.length<=1 || !Number.isInteger(index) || !models[index]) return;
+      models.splice(index,1);
+      draft.aiUsage.confirmed=false;
+      scheduleSave(); render();
+    }
     else if (action === 'add-ai-model') { if (draft.aiUsage.ai_models_used.length >= 12) throw new Error('最多记录 12 个模型。'); draft.aiUsage.ai_models_used.push({ model:'', version:'', deployment:'公有云服务', provider:'' }); draft.aiUsage.confirmed = false; scheduleSave(); render(); }
     else if (action === 'skip-main') { event.preventDefault(); document.querySelector('#main-content').focus(); }
     else if (action === 'toggle-nav' || action === 'close-nav') { mobileOpen = action === 'toggle-nav' ? !mobileOpen : false; render(); }
@@ -394,7 +401,7 @@ document.addEventListener('input', event => {
   if (draft.receipt && (el.dataset.ai || el.dataset.aiModel || el.dataset.input)) return;
   if (el.dataset.ai || el.dataset.aiModel) {
     const ai = draft.aiUsage;
-    if (el.dataset.aiModel) ai.ai_models_used[Number(el.dataset.index)][el.dataset.aiModel] = el.value;
+    if (el.dataset.aiModel) ai.ai_models_used[Number(el.dataset.index)][el.dataset.aiModel] = el.dataset.aiModel==='provider'?el.value.trim():el.value;
     else if (el.dataset.ai === 'confirmed') {
       if(countError || scenarioError) {el.checked=false;toast(countError || scenarioError);}
       ai.confirmed = el.checked;

@@ -118,6 +118,8 @@ async function loadQueue() {
     if(version!==queueVersion || !teacher)return;
     submissions=data.submissions;
     total=data.pagination.total;
+    const lastPage=Math.max(1,Math.ceil(total/25));
+    if(page>lastPage){page=lastPage;return loadQueue();}
   } finally {
     if(version===queueVersion){loadingQueue=false;render();}
   }
