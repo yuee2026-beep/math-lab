@@ -610,7 +610,7 @@ function aiStudy2(step){
   "试着向 AI 挑战一个说法：“高度没变，位置就没变。”让它给出一个例子，再用页面上的步长系数检验。",
   "把四次实验的起点和终点交给 AI 整理成表。自己圈出只改变起点的两组对照，比较终点的位置和高度。",
   "选一个离直线较远的点，问 AI 怎样计算这个点的预测误差。训练一次后自己再算一遍，它和整体误差的变化方向相同吗？",
-  '<div class="ai-use-notice"><strong>本次实验的 AI 使用声明</strong><br>善用 AI 辅助学习，同时保持独立思考，主动验证 AI 给出的结果。<br>请如实填写 AI 使用情况，未使用时次数填 0。</div>'
+  '<div class="ai-use-notice"><strong>本次实验的 AI 使用声明</strong><br>善用 AI 辅助学习、分析问题和完成任务，是一项必备技能。请在使用 AI 的过程中保持独立思考，主动验证其给出的结果。<br>请如实填写 AI 使用情况，未使用时次数填 0。</div>'
 ]
  return `<div class="ai-study noprint" style="margin:14px 0 18px;padding:12px 16px;border-left:3px solid #659980;border-radius:0 10px 10px 0;background:#f0f6f2;color:#344e46;font-size:15px;line-height:1.8">${step===tips.length-1?tips[step]:'<span>'+tips[step]+'</span>'}</div>`
 }
