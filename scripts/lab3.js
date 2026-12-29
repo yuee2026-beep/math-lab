@@ -1160,14 +1160,14 @@ function controls(){
 const filesMap=[[],[],[],[],['field'],['grid'],['series']]
 function aiStudy3(step){
  const tips=[
-  "先画出你预想的等势线。若不确定绝缘和接地有何区别，可以请 AI 分别解释侧壁上的约束，再切换边界，看中心电势怎样变化。",
-  "只改变一个邻点的电势，先预测中心电势会改变多少。请 AI 用四点平均公式解释，再用网页中的实验核对。",
-  "把你列的三个方程给 AI 看，请它只检查边界项的符号。把算出的电势代回中间那个方程，左右两边相等吗？",
-  "手算一轮后若和动画不同，请 AI 帮你标出算式里每个数属于哪一轮。检查有没有提前用到刚算出的新值。",
-  "挑一个内部网格点，请 AI 用一句话解释电场公式中的负号。比较箭头两端的电势，判断这个解释能否说通。",
-  "把三组步长和最大误差列给 AI，请它说明如何用误差比估计收敛阶。自己用前两组预测第三组，再和实测值比较。",
-  "先请 AI 预测抛物线电极下凹时 B 点场强怎样变化。固定网格调节下凹深度，再加密网格，检查读数是否支持这个预测。",
-  "请 AI 读一遍你的误差分析，指出哪些句子混淆了迭代误差和网格误差。回到迭代记录和网格对照表，各找一条证据。"
+  "试着请 AI 扮演一位静电学老师，只问你三个问题，帮你判断长金属槽能否简化成二维模型。哪些答案能从题目中找到，哪些还要靠你作出假设？",
+  "请 AI 设计两组电势不同、但中心点电势相同的四邻点数据。先别看它的解释，自己算一算，再用四点平均公式说明其中的规律。",
+  "把你为 A、B、C 列出的方程交给 AI，请它只追问每一项来自哪个邻点。你能对着网格图解释，为什么 A 的方程里没有 C 吗？",
+  "让 AI 从 A、B、C 都为 0 V 开始，按顺序计算一轮，每算出一个新值就立即使用。对照 Jacobi 动画，你能找出第一个结果不同的点吗？",
+  "如果 AI 说“电势越高，电场就越强”，你能在图上找到反例吗？挑两个点，先看等势线的疏密，再打开电场叠加核对读数。",
+  "只把前两组网格的步长和最大误差告诉 AI，让它预测第三组误差。与实测值相差多少？它的预测用到了什么假设？",
+  "把网格设为 20 × 10，将下凹深度从 0 调到 0.05 m。电极动了，读数为什么没变？请 AI 猜一个原因，再换成更细的网格检验。",
+  "试着请 AI 扮演实验报告的审阅人，找出一句缺少数据支持的结论。回到实验记录，你会补上哪两组数据来说明它？"
 ]
  const notice=step===tips.length-1?'<div class="ai-use-notice" style="border-top:1px solid #cbded3;margin-top:10px;padding-top:10px"><strong>本次实验的 AI 使用声明</strong><br>善用 AI 辅助学习、分析问题和完成任务，是一项必备技能。请在使用 AI 的过程中保持独立思考，主动验证其给出的结果。<br>请如实记录使用的工具、用途和核验过程。未使用 AI 时，使用次数填 0。</div>':''
  return `<div class="ai-study noprint" style="margin:14px 0 18px;padding:12px 16px;border-left:3px solid #659980;border-radius:0 10px 10px 0;background:#f0f6f2;color:#344e46;font-size:15px;line-height:1.8"><span>${tips[step]}</span>${notice}</div>`
@@ -1214,11 +1214,10 @@ function render(){
  $('main').innerHTML=`${i===6?curveLesson(q):i===5?gridLesson(t):i===4?fieldLesson(q):i===3?jacobiPage():i===0?intro3:(i===1||i===2)?(i===1?fdIntro:threeLesson(t))+'<div hidden><canvas id="cv"></canvas><div id="plots"></div><div id="records"></div><div id="stat"></div><div id="cap"></div><div id="extra"></div></div>':`<div class="grid3"><section class="panel"><div class="kicker">${i===0?"对照实验　/　先预测，再验证":"实验三　/　0"+(i+1)+"　"+titles[i]}</div><h2>${q}</h2><p class="sub">${s}</p>${i===0?'<div class="introTrial3">底边为 0 V，顶边为 100 V，高度为 1 m。以米为单位，V(x,y) = 100y。中心 B 位于半高处，所以 <b>V<sub>B</sub> = 100 × 0.5 = 50 V</b>。</div>':''} ${i===0?'<div id="compare3"></div>':''}<div class="plot"><canvas id="cv" aria-label="${q}"></canvas></div><figcaption id="cap"></figcaption><div id="plots"></div><div id="records"></div></section>
  <aside class="panel"><h3 id="phase3">${[verified3(t)?'比较两种边界':'你的预测','调节邻点','方程组与手算值','控制迭代','观察方式','选择误差图','上电极形状'][i]}</h3><div id="controls">${controls()}</div><div id="stat" class="stat">正在计算…</div><div id="extra"></div><details><summary>原理与提示</summary><div class="formula">${guide[i]}</div><p>${h}</p></details></aside></div>`}
  ${i===1?'<section class="panel lower"><h3>从一个点到一组未知数</h3><p>刚才我们给定四个邻点的电势，用它们的平均值求出中心电势。回到金属槽，只有边界上的电势已知。</p><p><b>如果四个邻点中也有未知数，该怎样求出中心电势？</b>下一环节只保留三个未知数，试着联立求解。</p></section>':''}
- ${aiStudy3(i)}
  <section class="panel lower"><div class="pair"><div id="check3" ${i===0&&!verified3(t)?"hidden":""}><div class="kicker">随堂检验</div><h3>${quiz[i][0]}</h3><div id="answers">${buttons(quiz[i][1].map((x,j)=>['ans'+j,x]),'ans'+t.ans)}</div><div class="actions">${btn('grade','提交批阅')}${btn('done',t.done?'更新本节记录':'确认完成')}</div><div class="feedback" id="feedback" role="status">${t.done?'已完成，报告中已保存本节记录。':t.pass?'回答正确，请确认完成。':''}</div></div>
  <div><label for="note">实验记录 · ${n}</label><textarea id="note" data-text="note" placeholder="写下推导、观察与解释，自动汇入实验报告。">${esc(t.note)}</textarea></div></div>
  <details><summary>选做 · AI 辅助编程与推导</summary><p>复制下面的问题到你使用的 AI 工具，运行并核对回答。</p><textarea readonly id="prompt">${ai} ${i===5?'区域为 [0,2] × [0,1]，顶边为 100 sin(πx/2) V，其余三边接地。':i===6?'区域为 0 ≤ x ≤ 2、0 ≤ y ≤ g(x)，曲线上电极为 100 V，其余三边接地。':i===0?'顶边 100 V，底边接地，请分别考虑两侧绝缘和两侧接地。':'矩形基准区域为 [0,2] × [0,1]，顶边 100 V，其余三边接地。'}请给出推导、MATLAB 示例和一项独立检验。</textarea><div class="actions">${btn('copy','复制问题')}</div><textarea data-text="code" placeholder="粘贴 MATLAB 代码或记录 AI 建议、修改和验证结果">${esc(t.code)}</textarea></details>
- <div class="actions">${filesMap[i].map(k=>btn('file:'+k,'下载 lab3_'+k+'.m')).join('')}${btn('png','保存当前图像')}</div></section>`
+ <div class="actions">${filesMap[i].map(k=>btn('file:'+k,'下载 lab3_'+k+'.m')).join('')}${btn('png','保存当前图像')}</div></section>`.replace('</h2>',()=>'</h2>'+aiStudy3(i))
  if(i===1)mountFD()
  if(i===2)mountThree(t)
  if(i===3)mountJacobi()
