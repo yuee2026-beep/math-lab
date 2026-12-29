@@ -94,6 +94,77 @@ body:has(:is(#lab2,#lab4,#lab5,#tabs.chapter-nav)) {
   }
 }
 }
+
+.scene3{margin-bottom:20px}.scene3 h2{margin:8px 0 12px}.scene3 .models3{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:15px;margin:21px 0}.scene3 .models3 figure{display:flex;flex-direction:column;margin:0;padding:16px;border-radius:13px;border:1px solid #dce8df;background:linear-gradient(155deg,#fafcf8,#f2f7f4)}
+.scene3 .models3 figcaption{font-size:16px;font-weight:600;color:#214e42}.scene3 figcaption b{color:#537c68;font-size:13px;margin-right:6px}.scene3 .models3 svg{width:100%;max-height:218px;margin:10px auto;fill:#264c43;text-anchor:middle;font:15px 'Segoe UI','Microsoft YaHei',sans-serif}.scene3 .models3 p,.scene3 .math3 p{font-size:14px;line-height:1.8;color:#405f54}.math3{display:grid;grid-template-columns:1.45fr 1fr;gap:22px;align-items:center;background:#eaf3ed;padding:17px 22px;border-radius:12px}.math3>div+div{border-left:1px solid #c1d8ca;padding-left:22px}.eq3{font:21px/1.8 Georgia,serif;color:#165443}.prediction3{margin:12px 0}.prediction3 .actions button{flex:1;white-space:nowrap;padding:9px 6px}.prediction3 textarea{min-height:75px}.prediction3 p{margin:6px 0}.prediction3 .locked3{color:#2b5949;overflow-wrap:anywhere}.prediction3 .hint{margin-top:9px}.prediction3 .verify3{width:100%;background:#176049;color:white;margin-top:8px}.prediction3 .verify3:hover{background:#104936}.prediction3 button[aria-pressed=true]{background:#176049;color:white}.introTrial3{border-left:3px solid #be8146;padding:7px 14px;margin:15px 0;background:#fcf8f1;color:#4c4836}.introTrial3 b{color:#76491e}
+@media(max-width:850px){.scene3 .models3,.math3{grid-template-columns:1fr}.math3>div+div{border:0;border-top:1px solid #c1d8ca;padding:12px 0 0}.scene3 .models3 figure{padding:15px}.scene3 .models3 svg{max-width:340px}.math3{padding:15px;gap:10px}}
+
+#compare3:not(:empty){padding:16px 0;margin-bottom:20px;border-block:1px solid #d1e1d9}#compare3 h3{margin:0 0 8px}.pair3{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,252px),1fr));gap:14px;margin:14px 0}.pair3 figure{margin:0;text-align:center;padding:12px 5px;background:#f7faf8;border-radius:12px;border:1px solid #deebe5}.pair3 svg{display:block;width:100%;margin:8px auto;fill:#203f36;font:600 15px sans-serif;text-anchor:middle}.pair3 figcaption{font-size:15px;color:#284d42}.legend3{display:flex;gap:14px;flex-wrap:wrap;font-size:14px;color:#14604f}.legend3 span:nth-child(2){color:#426a95}.legend3 span:last-child{color:#ac490e}#compare3 small{color:#50695e;line-height:1.6}
+.rays3 path{stroke-dasharray:1 1;animation:traceField3 3s ease-in-out both}.tips3{animation:isoReveal3 .45s 1.85s both}.pair3 .iso3{animation:isoLevels3 1.6s 3s both}
+@keyframes traceField3{from{stroke-dashoffset:1}to{stroke-dashoffset:0}}
+@keyframes isoReveal3{from{opacity:0}to{opacity:1}}
+@keyframes isoLevels3{from{opacity:0}to{opacity:1}}
+
+.fd3 .panel{margin-bottom:20px}.fd3 h3{margin:10px 0;font-size:20px;color:#214e42}.fd3 .duo{display:grid;grid-template-columns:1fr 1fr;gap:26px;align-items:center}.fd3 p{line-height:1.85;margin:12px 0}.fd3 svg{display:block;width:100%;max-width:540px;margin:auto;fill:#225541;text-anchor:middle;font:16px Georgia,serif}.fd3 .math{padding:13px 18px;background:#eff6f1;border-radius:10px;margin:14px 0;font:18px/1.85 Georgia,"Microsoft YaHei",serif;color:#174e40;overflow-wrap:anywhere}.fd3 em,.fd3 .oddFD{color:#aa4b16;font-style:normal}.fd3 .evenFD{color:#165b47}.fd3 input[type=range]{display:block;width:100%;margin:14px 0}.fd3 button[aria-pressed=true]{background:#205942;color:white}.fd3 output{font-weight:650;color:#175a44}#termsFD{overflow-x:auto;margin-top:14px}#termsFD table{width:100%;border-collapse:collapse}#termsFD :is(td,th){padding:8px 4px;text-align:center;border-bottom:1px solid #deebe2;white-space:nowrap;font-size:clamp(12px,1.55vw,17px)}#termsFD td{font-family:Georgia,serif}#termsFD th{background:#eef5f0}.sumFD td:last-child,.enterFD,#fiveFD svg{animation:fdAppear .55s var(--delay,0s) both}.sumFD .oddFD td:nth-child(2),.sumFD .oddFD td:nth-child(3){animation:fdCancel .55s var(--delay) both}.fadeFD{animation:fdFade 2s both}.enterFD{animation-delay:.8s}
+@keyframes fdFade{0%,25%{opacity:1}100%{opacity:0}}@keyframes fdAppear{from{opacity:0}to{opacity:1}}@keyframes fdCancel{to{opacity:.58;text-decoration:line-through}}
+@media(max-width:800px){.fd3 .duo{grid-template-columns:1fr;gap:8px}.fd3 .math{font-size:16px;padding:10px}}@media(prefers-reduced-motion:reduce){.fd3 *{animation-duration:.001s!important;animation-delay:0s!important}}
+
+.fd3 h4{margin:22px 0 6px;font-size:17px;color:#205942}.fd3 .taylorFD{overflow-x:auto;text-align:center}.fd3 .taylorFD math{font-size:1.15em;margin:.4em auto .8em}.fd3 .taylorFD sub{font-size:.75em}
+
+.fd3 .alignedFD{overflow-x:auto;border:1px solid #d6e6dd;border-radius:12px;margin:16px 0}
+.fd3 .alignedFD table{width:100%;margin:0;border-collapse:collapse;table-layout:auto}
+.fd3 .alignedFD td{white-space:nowrap;text-align:center;vertical-align:middle;padding:15px 6px;background:#f1f7f3;color:#174e40;font:clamp(16px,1.5vw,19px)/1.4 Georgia,serif;font-variant-numeric:tabular-nums}
+.fd3 .alignedFD td:first-child{font:600 14px sans-serif;padding-left:14px}
+.fd3 .alignedFD tr+tr td{border-top:1px solid #d6e6dd}
+.fd3 .alignedFD td:is(:nth-child(4),:nth-child(6),:nth-child(8)){background:#fff1e3;color:#a6430b}
+.fd3 .alignedFD b{display:inline-block;width:.85em;color:inherit}
+.fd3 .alignedFD sub{font-size:.74em}
+.fd3 .fracFD{display:inline-grid;text-align:center;vertical-align:middle;line-height:1.16;margin-right:3px}
+.fd3 .fracFD > span:first-child{border-bottom:1px solid;padding:0 2px 2px}
+
+.fd3 .foldFD{padding:12px 16px;border:1px solid #d3e5d9;background:#fcfdfb;border-radius:12px;margin:14px 0 0}
+.fd3 .foldFD>summary{cursor:pointer;color:#205942;font-weight:600}.fd3 .lower .foldFD{margin:0}
+.fd3 .stepsFD{margin:14px 0 20px;display:flex;flex-wrap:wrap}.stepsFD button{flex:1;white-space:nowrap}
+.fd3 .toneX{color:#166348}.fd3 .toneY{color:#265b9b}.fd3 .toneP{color:#aa490d}
+#exprFD{text-align:center;display:grid;place-items:center;min-height:108px;line-height:2.4}#explainFD{min-height:5.6em}
+#exprFD .fracFD{line-height:1.6;white-space:nowrap}#exprFD sub{font-size:.72em}
+.fd3 .nodeFD:not(.fixedFD),.fd3 .revealFD{animation:deriveEnter .48s var(--lag,0s) both}
+@keyframes deriveEnter{from{opacity:.1;transform:translateY(7px)}to{opacity:1;transform:translateY(0)}}
+@media(prefers-reduced-motion:reduce){.fd3 .nodeFD:not(.fixedFD),.fd3 .revealFD{animation:none}}
+
+.fd3 .boundsFD{padding:16px;background:#f4f8f5;border-radius:12px;margin:14px 0}.fd3 #limitsFD{font:600 21px/1.6 Georgia,serif;color:#184c40}.fd3 #boundHintFD{margin:0;font-size:14px}.peakKeyFD{display:flex;align-items:center;justify-content:center;gap:8px;font-size:13px;flex-wrap:wrap}.peakKeyFD i{width:34%;height:9px;border-radius:5px;background:linear-gradient(90deg,#163553,#19607f,#1c9992,#87c890,#eedf7a,#f59240)}.peakKeyFD span{color:#ad393d}#peakHintFD{min-height:4em}#meanFD{text-align:center}
+
+.tri3 .duo>*{min-width:0}.tri3 svg{font:16px Georgia,serif}.tri3 .triaInputs,.tri3 .triK{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px}.triaInputs{margin-bottom:12px}.tri3 input[type=number]{width:100%;min-width:0;text-align:center;box-sizing:border-box;padding:7px 2px;height:38px;appearance:textfield}.tri3 input[type=number]::-webkit-inner-spin-button{appearance:none}
+.tri3 .triSystem{display:flex;justify-content:center;align-items:center;gap:clamp(4px,1.3vw,16px);font:18px Georgia,serif;margin:18px auto}.triK,.triVector{position:relative;padding:4px 9px;text-align:center}.triK{width:min(240px,52%)}.triVector{line-height:44px}.triK:before,.triK:after,.triVector:before,.triVector:after{content:'';position:absolute;top:0;bottom:0;width:6px;border:2px solid #245d48}.triK:before,.triVector:before{left:0;border-right:none}.triK:after,.triVector:after{right:0;border-left:none}.triK input:hover,.triK input:focus,.matchTri{background:#ffdfb6;color:#833d11;outline:2px solid #d38f4e}.selectedTri{background:#d5eade}.triK b{height:38px;line-height:38px;color:#195741}.triK b.flyFromTri{animation:flyTri .55s var(--delay) both}
+#triSource{text-align:center;line-height:2.2}#triSparse{display:block;width:min(100%,314px);height:auto;margin:auto}.tri3 pre{overflow:auto;font:14px/1.7 Consolas,monospace}.tri3 .hint{font-size:14px}.tri3 .swapRight{animation:flipTri 1.6s both;--offset:-200px}.tri3 .swapLeft{animation:flipTri 1.6s both;--offset:200px}.tri3 .shrinkTri{animation:thinTri 1s both}#triMesh g{animation:fdAppear .6s 1.8s both}#triGrid svg{animation:fdAppear .38s both}
+@keyframes flipTri{0%{transform:translateX(0)}50%{opacity:.15}100%{transform:translateX(var(--offset))}}
+@keyframes thinTri{0%,55%{opacity:1}100%{opacity:0}}
+@keyframes flyTri{from{opacity:0;transform:translate(var(--fromX),var(--fromY))}18%{opacity:1;transform:translate(var(--fromX),var(--fromY))}to{opacity:1;transform:none}}
+@media(prefers-reduced-motion:reduce){.tri3 .triK b,#triMesh g,#triGrid svg{animation-duration:.001s!important;animation-delay:0s!important}}
+
+.jacLab .duo>*{min-width:0}.jacLab h4{margin:10px 0}.jacLab .oldJ{color:#185944}.jacLab .newJ{color:#a34f19}.jacLab .math{font-variant-numeric:tabular-nums}
+.jacLab .jEnter{animation:fdAppear .5s both}.jLink{stroke-dasharray:130;animation:drawJ .65s ease both}
+@keyframes drawJ{from{stroke-dashoffset:130}to{stroke-dashoffset:0}}
+#jSync,#jInplace{padding:14px;background:#eff6f1;border-radius:12px;min-height:132px;font:17px/2 Georgia,serif}
+#jInplace{background:#fcf4eb}#jLine svg{max-width:800px}#jLine{margin:18px auto 0}#jRows{margin-top:10px}#jRows table{width:100%;font-variant-numeric:tabular-nums}
+#jRows :is(th,td){padding:6px 8px;text-align:right}
+#jRows :is(th,td):first-child{text-align:center}
+#jRows tr:has([aria-current]) td{background:#e0f0e8;color:#164e3c;font-weight:700}
+#jRows tr:has([aria-current]) td:first-child{box-shadow:inset 3px 0 #247359}
+#jRows tr:last-child td{border-top:2px solid #c6d9cf;color:#1b5142;font-weight:600}
+@media(max-width:560px){#jRows :is(th,td){padding:5px 3px;font-size:13px}#jRows td:first-child{white-space:normal;max-width:5em}}
+.jacLab pre{white-space:pre;overflow:auto;background:#163e36;color:#eff9f3;padding:18px;font:14px/1.65 Consolas,monospace;border-radius:12px}.jacLab mark{background:#f9df99;color:#163d30}
+.jacLab #plots{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}.jacLab #plots canvas{width:100%;height:auto}.jacLab #plots canvas:nth-child(3){grid-column:1/-1}
+.jacLab #extra{font-size:14px;color:#245c49;padding-top:10px}.jacLab .hint{font-size:14px}
+@media(max-width:850px){.jacLab #plots,.jacLab .duo{grid-template-columns:1fr}.jacLab #jLine{overflow:auto}.jacLab #jLine svg{min-width:550px}}
+.jacLab .raceJ{max-width:800px;margin:16px auto;padding:16px;border:1px solid #d7e4dc;border-radius:14px;background:#fafcfb}
+.jacLab .raceJ svg{max-width:720px;margin:auto}
+.jacLab .raceJ svg text{font-size:15px;text-anchor:middle;fill:#35574d}
+.jacLab .raceJ label{display:flex;align-items:center;gap:6px;flex:1;min-width:155px;margin:0;white-space:nowrap}
+.jacLab #jScrub{flex:1;min-width:75px;width:auto;margin:0 6px;accent-color:#22604d}
+.jacLab #jReadout table{width:100%;font-variant-numeric:tabular-nums}
+.jacLab #jRaceResult{color:#205943;margin-bottom:0}
+@media(max-width:560px){.jacLab .raceJ{padding:8px}.jacLab .raceJ svg text{font-size:19px}.jacLab #jReadout :is(td,th){font-size:12px;padding:6px 3px}}
 </style>
 <header><div class="wrap"><div class="row"><span class="logo">ƒ</span><strong>工程建模与优化实验室</strong><small>虚拟仿真实验系统</small></div><div class="row"><span id="save">本地实验</span><button class="text" id="restart">重新开始实验</button></div></div></header>
 <div class="wrap"><div class="heading bar"><div><span class="pill">实验三</span><small>静电场 · 数值计算 · MATLAB</small><h1>矩形区域电势的有限差分法</h1><div class="sub">从一个中心点的预测出发，计算整个区域的电势与电场。</div></div><div id="progress"></div></div>
