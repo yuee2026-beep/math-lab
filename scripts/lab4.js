@@ -251,7 +251,7 @@ export function optics(page){
 }
 function progress(){
  $('#count4').textContent=count()+' / 6 已确认';$('#bar4').style.width=count()/6*100+'%'
- $('.chapter-nav').innerHTML=titles.map((t,j)=>`<a class="chapter ${j===i?'current':''} ${d.done[j]?'done':''}" href="${url(j)}" ${j===i?'aria-current="step"':''}>${j===6?'':`<span>${d.done[j]?'✓':'0'+(j+1)}</span>`}${t}</a>`).join('')
+ $('.chapter-nav').innerHTML=titles.map((t,j)=>`<a class="chapter ${j===i?'current':''} ${d.done[j]?'done':''}" href="${url(j)}" ${j===i?'aria-current="step"':''}>${j===6?'':`<span>${'0'+(j+1)}</span>`}${t}${j!==6&&d.done[j]?' ✓':''}</a>`).join('')
  const nav=$('.chapter-nav');nav.scrollLeft=Math.max(0,nav.querySelector('.current').offsetLeft-nav.offsetLeft-nav.clientWidth/2)
 }
 function aiStudy4(step){
