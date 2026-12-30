@@ -1,36 +1,99 @@
 const bridge=globalThis.courseAPI;
 const localStorage=bridge.store;
-import {samples as data, checks} from './gratingData.js';
+import {samples as data, checks} from './gratingData.js?v=pdl4-1';
 import {escapeHTML as e, downloadFile as dl} from './utils.js';
 import {icon} from './visuals.js';
 const ids=['intro','data','a','b','c','d','summary'], titles=['认识光通信','搭建光栅','评价性能','探索高度','AI 辅助设计','独立验证','实验报告']
 const questions=[
 ['一根光纤，怎样把多路信号分开？','光栅在接收端起什么作用？',['放大所有信号','把不同波长的光分向不同通道','让所有光沿同一方向传播'],1,'不同波长的光经光栅后沿不同方向传播，接收器分别收集。'],
 ['哪些尺寸可以改变？','其他参数不变时，底角接近 90°，横截面更接近什么形状？',['矩形','三角形','圆形'],0,'侧壁逐渐竖直，顶宽接近底宽。'],
-['平均效率高，就一定合格吗？','初始结构的平均效率超过 90%，能否通过基本验收？',['可以，平均值已足够','可以，只要一种偏振合格','不能，最低效率和最大偏振差都要检查'],2,'TE 和 TM 的最低效率都不足 90%，最大偏振差也超过了 3 个百分点。'],
-['中间层越高，效率就越高吗？','平均效率最高和偏振差最小出现在同一高度吗？',['相同','不同'],1,'在这次扫描中，平均效率在 1205 nm 最高，偏振差在 1125 nm 最小。'],
+['平均效率高，就一定合格吗？','初始结构的平均效率超过 90%，能否通过基本验收？',['可以，平均值已足够','可以，只要一种偏振合格','不能，每个工况的两种效率和 PDL 都要达标'],2,'初始结构有低效率区域，最大 PDL 也超过 0.15 dB。'],
+['中间层越高，效率就越高吗？','平均效率最高和最大 PDL 最小出现在同一高度吗？',['相同','不同'],1,'平均效率在 1205 nm 最高，最大 PDL 在 1130 nm 最小。'],
 ['怎样把设计要求说给 AI？','每个参数取 20 个值，五个参数共有多少种组合（暂不排除无效结构）？',['100','100 000','3 200 000'],2,'五个选择相互独立，20 的五次方是 320 万。搜索算法可以减少试算次数。'],
 ['换一组更密的工况，还能达标吗？','9 个工况都合格，可以直接认定设计通过吗？',['不可以，采样点之间仍可能超限','可以，已覆盖两端'],0,'需要固定尺寸，在更密的独立网格上重新计算。有限个点也不能保证连续范围的每一点。']]
 const key='mojing.grating.design.v2',start=[790,180,1100,220,82.7],labels=['底宽 w','底层 h₁','中层 h₂','顶层 h₃','底角 β'],limits=[[500,1000],[50,500],[600,1800],[50,500],[75,90]]
 const modes={A:'均衡设计',B:'效率优先',C:'偏振一致性优先'},colors=['#116960','#bf602c','#5058a0','#aa4169']
-const prompt='请帮我设计用于光通信的三层梯形透射光栅。空气侧入射，周期 1064 nm，半无限 SiO₂ 基底，脊从下到上为 SiO₂、TiO₂、SiO₂。波长 1525–1570 nm，角度 47°–55°，独立组合。调整底宽、三层高度与底角，使 TE 和 TM 正一级最低透射效率都达到 90%，最大偏振差不超过 3 个百分点。请建议搜索策略，说明如何验证，并区分推测和计算结果。'
+const prompt='请帮我设计用于波分解复用的三层梯形透射光栅。空气侧入射，周期 1064 nm，半无限 SiO₂ 基底，脊从下到上为 SiO₂、TiO₂、SiO₂。波长 1525–1570 nm，入射角 47°–55°，独立组合。调整底宽、三层高度与底角，顶宽至少 100 nm。每个工况下 TE 和 TM 正一级透射效率均 ≥ 90%，PDL = 10 |log₁₀(ηTE/ηTM)| ≤ 0.15 dB。进阶挑战为两者均 ≥ 95%，PDL ≤ 0.05 dB。请建议搜索策略和独立验证方案，说明如何检查达标率是否为 100%，区分推测与计算结果。'
 let d={x:[...start],wave:1547.5,h:1100,trials:[],weight:'A',prompt,ai:'',answer:[],done:[],note:'',last:0}
 try{Object.assign(d,JSON.parse(localStorage.getItem(key)))}catch{}
+if(!d.pdlVersion){
+ if(d.prompt==="请帮我设计用于光通信的三层梯形透射光栅。空气侧入射，周期 1064 nm，半无限 SiO₂ 基底，脊从下到上为 SiO₂、TiO₂、SiO₂。波长 1525–1570 nm，角度 47°–55°，独立组合。调整底宽、三层高度与底角，使 TE 和 TM 正一级最低透射效率都达到 90%，最大偏振差不超过 3 个百分点。请建议搜索策略，说明如何验证，并区分推测和计算结果。")d.prompt=prompt
+ // Keep historical dimensions, answers and dense raw efficiencies, never reinterpret old absolute differences as dB.
+ if(d.run){d.legacyRun=true;d.previousSource=d.source;d.source='旧版方案'}
+ if(d.trial){d.legacyTrial=d.trial;delete d.trial}
+ d.pdlVersion=1
+}
 let i=0,pending='',message='',clock,feedback='',notify
 const $=s=>document.querySelector('#lab4 '+s),url=j=>'#/experiment/4/'+ids[j],count=()=>d.done.filter(Boolean).length
 const fmt=x=>x.toFixed(2),pct=x=>fmt(100*x),dimensions=x=>x.map((v,j)=>v.toFixed(j===4?5:3)+(j===4?'°':' nm')).join(' · ')
 const top=x=>x[0]-2*(x[1]+x[2]+x[3])/Math.tan(x[4]*Math.PI/180)
-const metrics=rows=>[0,1].map(j=>Math.min(...rows.map(r=>r[j]))).concat(rows.reduce((a,r)=>a+r[0]+r[1],0)/(2*rows.length),Math.max(...rows.map(r=>Math.abs(r[0]-r[1]))))
-const grade=([a,b,,g])=>Math.min(a,b)>=.95&&g<=.01?'进阶达标':Math.min(a,b)>=.9&&g<=.03?'基本达标':'未达标'
-const summary=s=>s.map((v,k)=>pct(v)+(k===3?' 个百分点':'%')).join(' / ')+' · '+grade(s)
+const pdl4=(p,q)=>p>0&&q>0?10*Math.abs(Math.log10(p/q)):Infinity
+const db4=v=>Number.isFinite(v)?v.toFixed(3):'∞'
+const qualifies4=(p,q,advanced=false)=>Math.min(p,q)>=(advanced ? .95:.90)&&pdl4(p,q)<=(advanced ? .05:.15)
+function coverage4(rows,advanced=false){
+ const n=rows.filter(([p,q])=>qualifies4(p,q,advanced)).length
+ return {n,total:rows.length,rate:pct(n/rows.length)+'%'}
+}
+const coverageText4=rows=>[false,true].map(a=>{const c=coverage4(rows,a);return (a?'进阶':'基本')+'达标率 '+c.rate+'（'+c.n+'/'+c.total+'）'}).join('　')
+const metrics=rows=>[0,1].map(j=>Math.min(...rows.map(r=>r[j]))).concat(rows.reduce((a,r)=>a+r[0]+r[1],0)/(2*rows.length),Math.max(...rows.map(([p,q])=>pdl4(p,q))))
+const grade=([a,b,,g])=>Math.min(a,b)>=.95&&g<=.05?'进阶达标':Math.min(a,b)>=.9&&g<=.15?'基本达标':'未达标'
+const summary=s=>s.map((v,k)=>k===3?db4(v)+' dB':pct(v)+'%').join(' / ')+' · '+grade(s)
+function task4(fold=false){
+ const content=`<p>为波分解复用系统设计一块三层梯形透射光栅，让不同波长的光高效进入各自的接收通道，尽量降低偏振变化对接收功率的影响。</p>
+ ${table(['设计项目','设计要求'],[['结构','三层梯形，周期 1064 nm'],['入射方向','从空气侧照向光栅'],['工作波长','1525–1570 nm'],['入射角','47°–55°'],['工作级次','正一级透射（+1）'],['TE 和 TM 效率','各自 ≥ 90%'],['偏振相关损耗 PDL','≤ 0.15 dB']])}
+ <div class="gn"><b>每个工况都要同时达标。</b> 在任意波长与入射角组合下，两种效率都要达到要求，PDL 也不能超限。采样验收要求达标率为 100%。</div>
+ <details class="opt-read"><summary style="cursor:pointer;font-weight:600">选做 · 进阶设计挑战</summary><p>尝试使所有工况下 TE、TM 效率均 ≥ 95%，PDL ≤ 0.05 dB。先预测哪个指标最难，再请 AI 建议调整方向，最后用第 06 步的数据检验。</p></details>`
+ return fold?`<details style="border:1px solid #c8ded6;background:#f6faf7;border-radius:12px;padding:12px 16px;margin-bottom:20px"><summary style="cursor:pointer;color:#18574a;font-weight:600">查看设计任务书</summary>${content}</details>`:content
+}
+function pdlLesson4(){
+ return `<h2>3.3　怎样评价光栅对偏振的敏感程度？</h2>
+ <p>同样的入射功率，换一种偏振，接收功率会变多少？偏振相关损耗（PDL）用分贝（dB）表示最大与最小透射效率之比。在本实验中，入射面垂直于刻线，TE 和 TM 不发生交叉耦合，可直接比较这两种偏振。</p>
+ <div class="gn"><b>PDL = 10 |log₁₀(η<sub>TE</sub> / η<sub>TM</sub>)| dB</b><br>两种效率相等时 PDL 为 0 dB。PDL 越小，输出功率对偏振变化越不敏感。</div>
+ <div class="scene"><b>试一试</b>　把两种效率都调到 85%。PDL 为零时，设计一定合格吗？
+ ${['TE','TM'].map((pol,j)=>`<label>${pol} 效率　<output id="val${pol}4">${j?92:95}%</output><input type="range" style="width:100%;accent-color:#116960" min="10" max="100" step="0.1" id="demo${pol}4" value="${j?92:95}" aria-label="${pol} 示例效率"></label>`).join('')}
+ <div id="pdlDemo4" role="status"></div><small>示例仅用于理解指标，不会改变光栅参数或验收数据。</small></div>
+ <details><summary>选读 · 什么是分贝？</summary><p>两个正功率之比可写为 10 log₁₀(P₁/P₂) dB。功率相同为 0 dB，比值为 2 时约为 3.01 dB。PDL 取较大功率与较小功率之比。它衡量相对变化，不能把效率相减后直接换成 dB。</p></details>`
+}
+function bindPdl4(){
+ const fields=['TE','TM'].map(pol=>$('#demo'+pol+'4'))
+ if(!fields[0]?.addEventListener)return
+ function update(){
+  const [p,q]=fields.map(f=>{f.previousElementSibling.textContent=f.value+'%';return +f.value/100})
+  const db=pdl4(p,q)
+  $('#pdlDemo4').textContent='PDL '+db4(db)+' dB　·　'+(qualifies4(p,q)?'该工况通过基本验收':[(Math.min(p,q)<.9?'效率不足':''),(db>.15?'PDL 超限':'')].filter(Boolean).join('，'))
+ }
+ fields.forEach(f=>f.oninput=ev=>{ev.stopPropagation();update()})
+ update()
+}
+function limits4(ctx,v,j){
+ // Interpolate threshold crossings between neighbouring sample centres.
+ const limit=j===2 ? .15:90
+ ctx.beginPath()
+ for(let y=0;y<32;y++)for(let x=0;x<90;x++){
+  const k=91*y+x,z=[v[k],v[k+1],v[k+92],v[k+91]],pts=[]
+  for(let a=0;a<4;a++){
+   const b=(a+1)%4
+   if((z[a]<limit)===(z[b]<limit))continue
+   const t=(limit-z[a])/(z[b]-z[a])
+   pts.push([2+4*(x+[t,1,1-t,0][a]),130-4*(y+[0,t,1,1-t][a])])
+  }
+  if(pts.length===4&&(z[0]<limit)===(z.reduce((a,b)=>a+b,0)/4<limit))pts.push(pts.shift())
+  for(let n=1;n<pts.length;n+=2){ctx.moveTo(...pts[n-1]);ctx.lineTo(...pts[n])}
+ }
+ ctx.strokeStyle='#29324f';ctx.lineWidth=2.5;ctx.stroke()
+ ctx.strokeStyle='#ffe266';ctx.lineWidth=1.25;ctx.stroke()
+}
+
+
+
 const button=(id,t,second=false)=>['trial','custom'].includes(id)?'':`<button class="btn btn-${second?'secondary':'primary'}" data-g="${id}" ${pending?'disabled':''}>${t}</button>`
 function save(){
  try{localStorage.setItem(key,JSON.stringify(d));return true}catch{notify?.('本地存储不足，请及时下载备份');return false}
 }
 function invalidate(...steps){for(const j of steps)d.done[j]=false;delete d.final;feedback=''}
 function table(head,rows){return `<div class="gt"><table><thead><tr>${head.map(t=>`<th>${t}</th>`).join('')}</tr></thead><tbody>${rows.map(r=>'<tr>'+r.map(t=>`<td>${t}</td>`).join('')+'</tr>').join('')}</tbody></table></div>`}
-function comparison(rows){return table(['方案','TE 最低','TM 最低','平均效率','最大差（百分点）','判断'],rows.map(([name,s])=>[name,...s.map((v,k)=>pct(v)+(k===3?'':'%')),grade(s)]))}
-const rules=`<div class="gn">基本目标　TE、TM 最低效率均 ≥ 90%，最大偏振差 ≤ 3 个百分点。<br>进阶目标　两者均 ≥ 95%，最大偏振差 ≤ 1 个百分点。</div>`
+function comparison(rows){return table(['方案','TE 最低','TM 最低','平均效率','最大 PDL（dB）','判断'],rows.map(([name,s])=>[name,...s.map((v,k)=>k===3?db4(v):pct(v)+'%'),grade(s)]))}
+const rules=`<div class="gn">基本目标　TE、TM 最低效率均 ≥ 90%，最大 PDL ≤ 0.15 dB。<br>进阶目标　两者均 ≥ 95%，最大 PDL ≤ 0.05 dB。两档目标都要求全部工况通过。</div>`
 function beam(){
  const y=52+136*(d.wave-1525)/45
  const angle=Math.asin((Math.sin(51*Math.PI/180)-d.wave/1064)/1.4484)*180/Math.PI
@@ -51,24 +114,25 @@ function shape(x){
 }
 function controls(){return labels.map((l,j)=>`<label>${l}（${j===4?'°':'nm'}）<span class="grow"><input type="range" data-x="${j}" aria-label="${l}" min="${limits[j][0]}" max="${limits[j][1]}" step="${j===4?.1:1}" value="${d.x[j]}"><output>${d.x[j]}</output></span></label>`).join('')}
 function maps(rows){
- return `<div class="maps">${['TE 正一级效率','TM 正一级效率','偏振绝对差'].map((title,j)=>{
- const vals=rows.map(r=>100*(j===2?Math.abs(r[0]-r[1]):r[j])),a=j===2?0:i===2?85:Math.floor(Math.min(...vals)),b=j===2?Math.max(1,Math.ceil(Math.max(...vals))):100
+ return `<div class="maps">${['TE 正一级效率','TM 正一级效率','偏振相关损耗 PDL'].map((title,j)=>{
+ const vals=rows.map(r=>j===2?pdl4(...r):100*r[j]),a=j===2?0:i===2?85:Math.floor(Math.min(...vals)),b=j===2?Math.max(.05,Math.ceil(Math.max(...vals)*20)/20):100
  const extreme=j===2?Math.max(...vals):Math.min(...vals),k=vals.indexOf(extreme)
- return `<div><b>${title}${j===2?'（百分点）':'（%）'}</b><div class="heat"><span><small>55°</small><small>47°</small></span><canvas width="364" height="132" data-map="${j}" aria-label="${title}热力图"></canvas></div><div class="grow"><small>1525 nm</small><small>1570 nm</small></div><div class="grow">${a}<i style="background:linear-gradient(90deg,#f9f4d5,${j===2?'#a63943':'#06565e'})"></i>${b}</div><p>${j===2?'最大':'最低'} ${fmt(extreme)}　·　${1525+k%91*.5} nm / ${47+Math.floor(k/91)*.25}°</p></div>`
+ return `<div><b>${title}${j===2?'（dB）':'（%）'}</b><div class="heat"><span><small>55°</small><small>47°</small></span><canvas width="364" height="132" data-map="${j}" aria-label="${title}热力图"></canvas></div><div class="grow"><small>1525 nm</small><small>1570 nm</small></div><div class="grow">${a}<i style="background:linear-gradient(90deg,#f9f4d5,${j===2?'#a63943':'#06565e'})"></i>${b}</div><p>${j===2?'最大':'最低'} ${j===2?db4(extreme):fmt(extreme)}　·　${1525+k%91*.5} nm / ${47+Math.floor(k/91)*.25}°</p></div>`
  }).join('')}</div><p id="read4">横轴为波长，纵轴为入射角。移动指针或点按色块可查看同一工况下的三个数值。</p>`
 }
 function paint(rows){
  document.querySelectorAll('#lab4 canvas').forEach((c,j)=>{
- const ctx=c.getContext('2d'),v=rows.map(r=>100*(j===2?Math.abs(r[0]-r[1]):r[j])),a=j===2?0:i===2?85:Math.floor(Math.min(...v)),b=j===2?Math.max(1,Math.ceil(Math.max(...v))):100
+ const ctx=c.getContext("2d"),v=rows.map(r=>j===2?pdl4(...r):100*r[j]),a=j===2?0:i===2?85:Math.floor(Math.min(...v)),b=j===2?Math.max(.05,Math.ceil(Math.max(...v)*20)/20):100
  v.forEach((s,k)=>{const t=(s-a)/(b-a);ctx.fillStyle='rgb('+[249,244,213].map((u,l)=>Math.round(u+( (j===2?[166,57,67]:[6,86,94])[l]-u)*t)).join(',')+')';ctx.fillRect(k%91*4,(32-Math.floor(k/91))*4,4,4)})
- c.onpointermove=c.onpointerdown=ev=>{const x=Math.min(90,Math.max(0,Math.floor(ev.offsetX/c.clientWidth*91))),y=32-Math.min(32,Math.max(0,Math.floor(ev.offsetY/c.clientHeight*33))),[p,q]=rows[91*y+x];$('#read4').textContent=`${1525+x*.5} nm · ${47+y*.25}°　TE ${pct(p)}%　TM ${pct(q)}%　偏振差 ${pct(Math.abs(p-q))} 个百分点`}
+ if(i===2)limits4(ctx,v,j)
+ c.onpointermove=c.onpointerdown=ev=>{const x=Math.min(90,Math.max(0,Math.floor(ev.offsetX/c.clientWidth*91))),y=32-Math.min(32,Math.max(0,Math.floor(ev.offsetY/c.clientHeight*33))),[p,q]=rows[91*y+x];$('#read4').textContent=`${1525+x*.5} nm · ${47+y*.25}°　TE ${pct(p)}%　TM ${pct(q)}%　PDL ${db4(pdl4(p,q))} dB`}
  })
 }
 function curves(series,axis){
- const captions=['TE 最低','TM 最低','双偏振平均','最大偏振差']
+ const captions=['TE 最低','TM 最低','双偏振平均','最大 PDL']
  return `<div class="plots">${[[0,1,2],[3]].map(keys=>{
- const vals=series.flatMap(r=>keys.map(k=>100*r[1+k])),lo=Math.floor(Math.min(...vals)),hi=Math.max(lo+1,Math.ceil(Math.max(...vals)))
- return `<div><div>${keys.map(k=>`<b style="color:${colors[k]}">━ ${captions[k]} </b>`).join('')}${keys.length===1?'（百分点）':'（%）'}</div><svg viewBox="0 0 420 216">${[0,.25,.5,.75,1].map(t=>`<path d="M48 ${170-t*150}H395" stroke="#dce4dc"/><text x="40" y="${175-t*150}" text-anchor="end">${+(lo+t*(hi-lo)).toFixed(1)}</text>`).join('')}${keys.map(k=>`<polyline fill="none" stroke="${colors[k]}" stroke-width="2.6" points="${series.map((r,j)=>[48+347*j/Math.max(1,series.length-1),170-150*(r[k+1]*100-lo)/(hi-lo)].join(',')).join(' ')}"/>`).join('')}<text x="48" y="198">${series[0][0]}</text><text x="222" y="198" text-anchor="middle">${axis}</text><text x="395" y="198" text-anchor="end">${series.at(-1)[0]}</text></svg></div>`
+ const unit=keys.length===1?1:100,step=unit===1 ? .01:1,vals=series.flatMap(r=>keys.map(k=>unit*r[1+k])),lo=step*Math.floor(Math.min(...vals)/step),hi=Math.max(lo+step,step*Math.ceil(Math.max(...vals)/step))
+ return `<div><div>${keys.map(k=>`<b style="color:${colors[k]}">━ ${captions[k]} </b>`).join('')}${keys.length===1?'（dB）':'（%）'}</div><svg viewBox="0 0 420 216">${[0,.25,.5,.75,1].map(t=>`<path d="M48 ${170-t*150}H395" stroke="#dce4dc"/><text x="40" y="${175-t*150}" text-anchor="end">${+(lo+t*(hi-lo)).toFixed(unit===1?3:1)}</text>`).join('')}${keys.map(k=>`<polyline fill="none" stroke="${colors[k]}" stroke-width="2.6" points="${series.map((r,j)=>[48+347*j/Math.max(1,series.length-1),170-150*(r[k+1]*unit-lo)/(hi-lo)].join(',')).join(' ')}"/>`).join('')}<text x="48" y="198">${series[0][0]}</text><text x="222" y="198" text-anchor="middle">${axis}</text><text x="395" y="198" text-anchor="end">${series.at(-1)[0]}</text></svg></div>`
  }).join('')}</div>`
 }
 // Experiment 4, 1.1. Keep the demonstration independent of quiz and report data.
@@ -180,11 +244,11 @@ function introPath(){
  <div class="power4" aria-hidden="true"><div id="powerFill4" style="width:50%"></div></div>
  <output for="eff4" id="powerOut4">效率 50%　正一级透射功率 0.50 mW</output>
  <small>这里演示功率换算。实际效率由光栅结构和入射条件决定。</small></div>
- <h2 class="ps-next">1.5　怎样判断光栅设计是否合格？</h2>
- <p>不同通道的波长不同，入射角和光的偏振也可能变化。我们希望即使在最不利的条件下，目标方向仍能得到足够的光，且切换偏振时功率变化很小。</p>
- <div class="gn"><b>基本目标</b>　在 1525–1570 nm 和 47°–55° 的任意组合下，TE、TM 两种偏振的正一级透射效率都要达到 <b>90%</b>，同一工况下两者相差不超过 <b>3 个百分点</b>。</div>
- <details class="opt-read"><summary>选读 · TE 和 TM 是什么？为什么两项指标都要看？</summary><p>入射光的传播方向和光栅表面法线确定入射面。TE 的电场垂直于入射面，TM 的电场平行于入射面。光栅对二者的响应可能不同。例如，同一工况下 TE 为 96%、TM 为 91%，两者都超过 90%，但相差 5 个百分点，仍未达标。</p></details>
- <details class="opt-read"><summary>选读 · 进阶挑战</summary><p>在相同工作范围内，把两种偏振的最低效率都提高到至少 95%，并把最大偏振差控制在 1 个百分点以内。</p></details>
+ <h2 class="ps-next">1.5　我们的设计任务是什么？</h2>
+ <p>你是一名光通信器件设计工程师。请先读任务书，明确工作范围、接收方向和验收指标。PDL 越小，改变偏振时接收功率越稳定。第 03 步将介绍它的计算方法。</p>
+ <h3>设计任务书</h3>${task4()}
+ <p><b>设计流程</b>　建立模型 → 评价初始性能 → 探索高度 → AI 辅助优化 → 独立验证</p>
+
  <p><b>下一步</b>　固定光栅周期为 1064 nm，搭建三层梯形结构，看看底宽、三层高度和底角如何影响设计。</p>`
 }
 function bindPower4(){
@@ -272,9 +336,10 @@ function liveUnit4(x){
 }
 function assess4(){
  const rows=data.initial,[te,tm,avg,gap]=metrics(rows)
- const tests=[['TE 最低效率',pct(te)+'%','≥ 90%',te>=.9],['TM 最低效率',pct(tm)+'%','≥ 90%',tm>=.9],['双偏振平均效率',pct(avg)+'%','参考指标',null],['最大偏振差',pct(gap)+' 个百分点','≤ 3 个百分点',gap<=.03]]
+ const coverage=coverage4(rows),fail=[rows.filter(r=>r[0]<.9).length,rows.filter(r=>r[1]<.9).length,rows.filter(r=>pdl4(...r)>.15).length]
+ const tests=[['TE 最低效率',pct(te)+'%','≥ 90%',te>=.9,'低于要求 '+pct(.9-te)+' 个百分点，'+fail[0]+' 个工况不足'],['TM 最低效率',pct(tm)+'%','≥ 90%',tm>=.9,'低于要求 '+pct(.9-tm)+' 个百分点，'+fail[1]+' 个工况不足'],['平均效率',pct(avg)+'%','参考指标',null,'平均值不能代替逐点验收'],['最大 PDL',db4(gap)+' dB','≤ 0.15 dB',gap<=.15,'超出 '+db4(gap-.15)+' dB，'+fail[2]+' 个工况超限'],['基本达标率',coverage.rate,'100%',coverage.n===rows.length,'还有 '+(rows.length-coverage.n)+' 个工况未通过']]
  const pass=tests.every(t=>t[3]!==false)
- const k=rows.findIndex(([p,q])=>p===te&&q===tm&&Math.abs(p-q)===gap)
+ const k=rows.findIndex(([p,q])=>p===te&&q===tm&&pdl4(p,q)===gap)
  return `<div class="assess4"><style>
  #lab4 .assess4 h2{font-size:clamp(19px,2vw,23px);line-height:1.5;margin:26px 0 10px}
  #lab4 .assess4 h2:first-of-type{margin-top:0}
@@ -298,8 +363,8 @@ function assess4(){
  #lab4 .assess4 .miss{color:#a13c22;font-weight:bold}
  @media(max-width:540px){#lab4 .assess4 .scene{padding:6px}#lab4 .assess4 table{font-size:13px}#lab4 .assess4 th,#lab4 .assess4 td{padding:8px 3px}}
  </style>
- <h2>3.1　怎样计算光栅的衍射效率？</h2>
- <p>上一步检查了光栅的形状。现在让一束光从空气侧斜射到光栅上，看看有多少光进入我们需要的方向。</p>
+ <h2>3.1　为什么要提高正一级衍射效率？</h2>
+ <p>零级透射光沿普通折射方向传播。对本实验的周期和入射角，正一级透射光能在基底中传播，且不同波长的出射方向不同。我们把接收通道布置在这些方向上，所以希望更多光功率进入<b>正一级透射方向</b>。</p>
  <div class="scene"><svg viewBox="0 0 520 242" role="img" aria-label="入射光从左上方射到光栅，部分反射，透射光分向左下方的正一级和右下方的零级">
  <rect x="12" y="107" width="496" height="130" rx="7" fill="#deedf1"/>
  <text x="25" y="93">空气</text><text x="25" y="138">SiO₂ 基底</text>
@@ -309,11 +374,13 @@ function assess4(){
  <path d="M151 12L260 100m-17 -2l17 2 -5 -15" stroke="#234d67"/>
  <path d="M260 100L369 12m-17 2l17 -2 -5 15M260 100L328 205m-15 -8l15 8 -1 -17" stroke="#819197"/>
  <path d="M260 100L204 205m-1 -17l1 17 15 -9" stroke="#c2551f" stroke-width="5"/></g>
- <text x="78" y="32">入射光</text><text x="382" y="32">反射光</text><text x="341" y="211">零级透射</text><text x="55" y="211" fill="#a64013" font-weight="bold">正一级透射</text>
+ <text x="78" y="32">入射光</text><text x="382" y="32">反射光</text><text x="341" y="211">零级透射（非目标）</text><text x="22" y="211" fill="#a64013" font-weight="bold">正一级透射（目标）</text>
  </svg><small>示意图只画出部分光路，箭头粗细不表示功率大小。</small></div>
  <div class="gn"><b>正一级透射效率</b> = 正一级透射光功率 ÷ 入射光功率 × 100%</div>
  <details><summary>选读 · RCWA 怎样算出这些功率？</summary><p>严格耦合波分析（RCWA）把梯形沿高度分成许多薄层，在每层用一组空间谐波表示光场，再让相邻层交界处的切向电场和磁场连续。由此求出各衍射级次的光场，再计算各自携带的功率。TE 和 TM 的电场分别垂直、平行于入射面，需要分别计算。</p></details>
- <h2>3.2　为什么要检查 3003 个工况？</h2>
+ <details><summary>选读 · 为什么不用更高的透射级次？</summary><p>能否形成向远处传播的衍射光，取决于波长、周期、入射角和材料折射率。按本实验的级次约定和工作范围，基底中只有零级和正一级可以传播。更高的级次在离开光栅后迅速衰减，无法把信号送到远处的接收器。</p></details>
+ <h2>3.2　怎样评价整个工作范围内的性能？</h2>
+ <p>如果光栅在 1550 nm、51° 时效率达到 99%，其他波长和角度也能达标吗？</p>
  <p>一个波长和一个入射角组成一个工况。波长从 1525 到 1570 nm，每隔 0.5 nm 取一点。入射角从 47° 到 55°，每隔 0.25° 取一点。两两组合，共有 <b>91 × 33 = 3003</b> 个工况，每个工况都检查 TE 和 TM。</p>
  <div class="scene"><svg viewBox="0 0 536 224" role="img" aria-label="横向 91 个波长，纵向 33 个入射角。从左下角的单点开始，先扫一行，再逐行覆盖全部工况">
  <defs><pattern id="dots4" width="5" height="5" patternUnits="userSpaceOnUse"><circle cx="2.5" cy="2.5" r="1.8" fill="#b6d2c8"/></pattern><pattern id="scanDots4" width="5" height="5" patternUnits="userSpaceOnUse"><circle cx="2.5" cy="2.5" r="2" fill="#126c62"/></pattern></defs>
@@ -324,27 +391,28 @@ function assess4(){
  <text x="17" y="22">55°</text><text x="17" y="175">47°</text><text transform="translate(33 118) rotate(-90)">入射角</text>
  <text x="60" y="202">1525 nm</text><text x="287" y="202" text-anchor="middle">波长</text><text x="515" y="202" text-anchor="end">1570 nm</text></svg>
  <div class="sampleBar"><button class="btn btn-secondary" type="button" id="scanDemo4">播放采样过程</button><output id="gridText4">单点 · 1 / 3003</output></div></div>
- <p>本页使用统一的初始结构。点击下方按钮，读取预先用 RCWA 算好的数据，生成热力图和验收表。</p>
+ <div class="gn"><b>每一个工况</b>都必须同时满足 TE、TM 效率均 ≥ 90%，PDL ≤ 0.15 dB。任何一项在任一点超限，基本验收就不能通过。</div>
  <details><summary>选读 · 查看初始尺寸与采样精度</summary><p>周期 1064 nm，底宽 790 nm，三层高度从下到上为 180、1100、220 nm，底角 82.7°。上一环节调节的尺寸不影响本次对照。采样结果反映网格点上的表现，若要排查点与点之间的窄峰或低谷，还需进一步加密采样。</p></details>
- <div class="actions">${button('base',d.base?'重新评价初始结构':'评价初始结构')}</div>
- ${d.base?`<h2>3.3　怎样读懂三张热力图？</h2>
- <p>横轴是波长，纵轴是入射角。前两张图共用色标，绿色越深，效率越高。第三张图红色越深，偏振差越大。</p>
- <p><b>试一试</b>　移动指针或点按任一张图，比较左下角和右上角。两种偏振的效率在哪里最低？那里的偏振差有多大？</p>
+ ${pdlLesson4()}<p>点击下方按钮，读取初始结构的 RCWA 预计算数据，逐点计算 PDL，生成热力图和验收表。</p><div class="actions">${button("base",d.base?"重新评价初始结构":"评价初始结构")}</div>
+ ${d.base?`<h2>3.4　怎样读懂三张热力图？</h2>
+ <p>横轴是波长，纵轴是入射角。绿色越深，效率越高。红色越深，PDL 越大。金色线标出基本目标的边界，前两张为 90%，第三张为 0.15 dB。</p>
+ <p><b>试一试</b>　移动指针或点按任一张图，比较左下角和右上角。两种偏振的效率在哪里最低？那里的 PDL 有多大？</p>
  ${maps(rows)}
  <div class="actions"><button type="button" class="btn btn-secondary" id="cornerLo4">查看左下角</button><button type="button" class="btn btn-secondary" id="cornerHi4">查看右上角</button></div>
- <h2>3.4　平均效率高，就一定合格吗？</h2>
+ <div class="gn"><b>基本达标率　${coverage.rate}</b>（${coverage.n} / ${coverage.total}）<progress aria-label="基本达标工况数" style="display:block;width:100%;accent-color:#176e61" max="${coverage.total}" value="${coverage.n}"></progress>目标为 100%。同一工况即使有多项不合格，也只记一次。</div><h2>3.5　初始结构为什么没有通过验收？</h2>
  <p>初始结构的平均效率为 <b>${pct(avg)}%</b>。验收时，每一种偏振都要在全部采样点上达标，还要逐点比较两种偏振的效率。</p>
- <div class="results4"><table aria-label="初始结构基本目标验收表"><thead><tr><th>评价指标</th><th>初始结构</th><th>基本要求</th><th>判断</th></tr></thead><tbody>
- ${tests.map(([label,value,limit,ok])=>`<tr><td>${label}</td><td>${value}</td><td>${limit}</td><td class="${ok===false?'miss':''}">${ok===null?'—':ok?'达标':'未达标'}</td></tr>`).join('')}</tbody></table></div>
- <p><b>${pass?'通过':'未通过'}基本验收。</b>${k<0?'请分别查看各图的极值位置。':'两种偏振的最低效率和最大偏振差都出现在 '+(1525+k%91*.5)+' nm、'+(47+Math.floor(k/91)*.25)+'°。'}</p>
- <details><summary>选读 · 四项指标怎样统计？</summary><p>设第 j 个工况的效率分别为 Tⱼ 和 Mⱼ，均取 0 到 1 之间的小数。TE 和 TM 最低效率分别取各自的最小值。平均效率是全部 6006 个效率值的算术平均。最大偏振差为 100 × maxⱼ |Tⱼ − Mⱼ|，单位是百分点。先在同一点相减，再找最大值。</p>${aiStudy4(2)}</details>
- <details><summary>选读 · 进阶目标</summary><p>两种偏振的最低效率均达到 95%，最大偏振差不超过 1 个百分点。</p></details>
- <h2>3.5　怎样改善光栅性能？</h2>
- <p>如果只改变中间层高度 h₂，最低效率能提高吗？偏振差会同时减小吗？下一步保持其余四个尺寸不变，沿高度逐点扫描，比较两项指标的变化。</p>`:''}</div>`
+ <div class="results4"><table aria-label="初始结构基本目标验收表"><thead><tr><th>评价指标</th><th>初始结构</th><th>基本要求</th><th>判断依据</th></tr></thead><tbody>
+ ${tests.map(([label,value,limit,ok,why])=>`<tr><td>${label}</td><td>${value}</td><td>${limit}</td><td class="${ok===false?'miss':''}">${ok?"达标":why}</td></tr>`).join("")}</tbody></table></div>
+ <p><b>${pass?'通过':'未通过'}基本验收。</b>${k<0?'请分别查看各图的极值位置。':'两种偏振的最低效率和最大 PDL 都出现在 '+(1525+k%91*.5)+' nm、'+(47+Math.floor(k/91)*.25)+'°。'}</p>
+ <details><summary>选读 · 验收指标怎样统计？</summary><p>分别取 TE、TM 在全部工况中的最小值。平均效率是全部 6006 个效率值的算术平均。逐点计算两种效率之比对应的 PDL，再取最大值。达标率是三项同时合格的工况数除以工况总数。判断时采用显示前的数值。</p>${aiStudy4(2)}</details>
+
+ <h2>3.6　怎样进一步改善光栅性能？</h2>${rules}<details><summary>选做 · 你能挑战进阶目标吗？</summary><p>先自己选一个尺寸、预测调整方向，并写下理由。把初始尺寸、验收表和最不利工况提供给 AI，比较它的判断与你的预测。</p><div class="gn"><b>AI 提示</b>　请扮演光通信器件设计工程师，判断最需要改善的指标，分析哪些尺寸可能影响它。如果先改一个尺寸，建议改哪个，为什么？请给出可验证的预测。</div><p>在第 04、05 步尝试方案，在第 06 步核对进阶达标率。把预测、验证结果和下一步改进写入报告。</p></details>
+ <p>如果只改变中间层高度 h₂，最低效率能提高吗？PDL 会同时减小吗？下一步保持其余四个尺寸不变，沿高度逐点扫描，比较两项指标的变化。</p>`:''}</div>`
 }
 function bindAssess4(){
  const btn=$('#scanDemo4')
  if(!btn?.addEventListener)return
+ bindPdl4()
  let frame=0
  function drawGrid(n){
   const y=Math.floor((n-1)/91),x=(n-1)%91
@@ -376,7 +444,7 @@ function bindAssess4(){
  function pick(col,row){
   x=Math.min(90,Math.max(0,col));y=Math.min(32,Math.max(0,row))
   const [p,q]=data.initial[91*y+x]
-  $('#read4').textContent=(1525+.5*x)+' nm · '+(47+.25*y)+'°　TE '+pct(p)+'%　TM '+pct(q)+'%　偏振差 '+pct(Math.abs(p-q))+' 个百分点'
+  $('#read4').textContent=(1525+.5*x)+' nm · '+(47+.25*y)+'°　TE '+pct(p)+'%　TM '+pct(q)+'%　PDL '+db4(pdl4(p,q))+' dB　'+(qualifies4(p,q)?'基本达标':'未达标')
   panels.forEach((c,j)=>{
    const ctx=c.getContext('2d'),u=4*x+2,v=4*(32-y)+2
    ctx.putImageData(base[j],0,0)
@@ -409,19 +477,21 @@ function step(){
  case 3:return `<p>保持底宽 790 nm、底层 180 nm、顶层 220 nm 和底角 82.7°。先选两个不同高度试算，再看完整曲线。预测一下，最高的梯形会表现最好吗？</p>
  <div class="gn"><label>中层高度 h₂　<output id="hv">${d.h} nm</output><input id="height" type="range" min="900" max="1450" step="5" value="${d.h}"></label><div class="actions">${[1000,1100,1200,1300].map(h=>button(h,h+' nm',true)).join('')}${button('add','记录本次试算')}${button('scan','扫描参数')}</div></div>
  ${d.trials.length?comparison(d.trials.map(h=>[h+' nm',data.scan.find(r=>r[0]===h).slice(1)])):''}
- ${d.scan?curves(data.scan,'中层高度（nm）')+'<div id="current4">'+comparison([['当前 '+d.h+' nm',data.scan.find(r=>r[0]===d.h).slice(1)]])+`</div><p>绿色与橙色曲线都不低于 90%，且右图最大差不超过 3 个百分点时，才满足基本目标。拖动滑块核对具体读数。</p>`:''}
+ ${d.scan?curves(data.scan,'中层高度（nm）')+'<div id="current4">'+comparison([['当前 '+d.h+' nm',data.scan.find(r=>r[0]===d.h).slice(1)]])+`</div><p>绿色与橙色曲线都不低于 90%，且右图最大 PDL 不超过 0.15 dB 时，才满足基本目标。拖动滑块核对具体读数。</p>`:''}
  <small>预计算扫描 · 900–1450 nm，间隔 5 nm，每个高度取 9 × 7 个工况。第 6 步在密网格上复核。</small>`
  case 4:return `<p>每个尺寸只选 20 个值，全部组合也很难逐一试算。先向 AI 说明目标，再用物理计算检验建议。</p><label>可编辑的提问模板<textarea id="prompt" rows="4">${e(d.prompt)}</textarea></label>${button('copy','复制提问',true)} <small>粘贴到你使用的 AI 工具中。网页不会自动发送内容。</small><label>记录 AI 建议与自己的选择理由<textarea id="ai" placeholder="AI 建议优先改善哪项指标？如何验证该建议？">${e(d.ai)}</textarea></label>
- <h3>选择设计策略</h3><div class="actions">${Object.entries(modes).map(([k,t])=>button(k,t,d.weight!==k)).join('')}</div><p>${{A:'兼顾最低效率、平均效率与偏振差。',B:'给两种偏振中较低的效率更大权重。',C:'给同一工况下的偏振差更大权重。'}[d.weight]}权重表达偏好，实际结果仍要验证。</p>
+ <h3>选择设计策略</h3><div class="actions">${Object.entries(modes).map(([k,t])=>button(k,t,d.weight!==k)).join('')}</div><p>${{A:'兼顾最低效率、平均效率与最大 PDL。',B:'给两种偏振中较低的效率更大权重。',C:'给全工况的最大 PDL 更大权重。'}[d.weight]}权重表达偏好，实际结果仍要验证。</p><details><summary style="cursor:pointer">选读 · 优化器怎样比较两个方案？</summary><p>每次用 9 个工况计算最低效率、平均效率和最大 PDL。把效率写成 0 到 1 的小数，最小化 a(1 − 最低效率) + b(1 − 平均效率) + c × 最大 PDL / (5 dB)。5 dB 是评分尺度，不是验收上限。三种策略的权重 (a, b, c) 分别为 A (0.5, 0.2, 0.3)、B (0.7, 0.2, 0.1)、C (0.3, 0.2, 0.5)。各自从已有候选结构附近开始搜索，权重较大不保证该指标最终最优。</p></details>
  <div class="actions">${button('play','回放 30 代联合搜索') }${button('custom','从第 2 步尺寸实时优化',true)}</div><small>网页回放使用差分进化的预计算记录，每次用 9 个工况筛选。</small><div id="history">${historyView()}</div>`
- case 5:return !d.run?`<p>先在第 5 步完成一次搜索，选定要验证的结构。</p><a class="btn btn-primary" href="${url(4)}">去做联合设计</a>`:`<p>锁定五个尺寸，关闭优化器。按 0.5 nm 和 0.25° 的间隔检查 91 × 33 个工况，检验粗搜索是否漏掉了低效率区域。${d.source==='差分进化回放'?'回放方案使用独立预计算数据。':'自定义方案由本机实时复算。'}</p>${rules}<p>${modes[d.weight]}　${dimensions(d.run.at(-1).slice(1,6))}</p>${button('verify','验证 3003 个工况')}${d.verified?comparison(results())+maps(d.verified)+button('csv','下载逐点数据',true):''}<p>单参数对照固定为扫描中平均效率最高的高度。全域验证采用同一精度，未达标的设计也可以提交，请说明限制因素。</p>`
+ case 5:return !d.run?`<p>先在第 5 步完成一次搜索，选定要验证的结构。</p><a class="btn btn-primary" href="${url(4)}">去做联合设计</a>`:`<p>锁定五个尺寸，关闭优化器。按 0.5 nm 和 0.25° 的间隔检查 91 × 33 个工况，检验粗搜索是否漏掉了低效率区域。${d.legacyRun?'旧方案按原有逐点数据重新评价 PDL。':d.source==='差分进化回放'?'回放方案使用独立预计算数据。':'自定义方案由本机实时复算。'}</p>${rules}<p>${modes[d.weight]}　${dimensions(d.run.at(-1).slice(1,6))}</p>${button('verify','验证 3003 个工况')}${d.verified?comparison(results())+rates4()+maps(d.verified)+button('csv','下载逐点数据',true):''}<p>单参数对照固定为扫描中平均效率最高的高度。全域验证采用同一精度，未达标的设计也可以提交，请说明限制因素。</p>`
  }
 }
 function results(){return [['初始',metrics(data.initial)],['仅调 h₂ · 1205 nm',metrics(data.single)],['我的联合设计',metrics(d.verified)]]}
+function rates4(){return table(["方案","基本达标率","进阶达标率"],[data.initial,data.single,d.verified].map((rows,j)=>[results()[j][0],...[false,true].map(a=>{const c=coverage4(rows,a);return c.rate+" ("+c.n+"/"+c.total+")"})]))}
 function historyView(n=d.run?.length){
  if(!d.run)return ''
+ if(d.legacyRun)return '<div class="gn">保留了旧版方案的尺寸和已有验证数据。旧搜索记录不含逐点 PDL，请重新回放以查看新版搜索曲线。</div>'
  const rows=d.run.slice(0,n),r=rows.at(-1)
- return `<div class="split"><div id="profile">${shape(r.slice(1,6))}</div><div><h3>${d.source} · 第 ${r[0]} 轮</h3><p>${dimensions(r.slice(1,6))}</p><div class="gn">TE 最低 ${pct(r[6])}%　TM 最低 ${pct(r[7])}%<br>平均效率 ${pct(r[8])}%　最大差 ${pct(r[9])} 个百分点</div><p>以上为粗网格结果，最终结论见独立验证。</p></div></div>${curves(rows.map(r=>[r[0],...r.slice(6,10)]),'搜索轮次')}`
+ return `<div class="split"><div id="profile">${shape(r.slice(1,6))}</div><div><h3>${d.source} · 第 ${r[0]} 轮</h3><p>${dimensions(r.slice(1,6))}</p><div class="gn">TE 最低 ${pct(r[6])}%　TM 最低 ${pct(r[7])}%<br>平均效率 ${pct(r[8])}%　最大 PDL ${db4(r[9])} dB</div><p>以上为粗网格结果，最终结论见独立验证。</p></div></div>${curves(rows.map(r=>[r[0],...r.slice(6,10)]),'搜索轮次')}`
 }
 function responses(){
  return questions.map((q,j)=>d.done[j]?q[2][d.answer[j]]:'待确认')
@@ -439,11 +509,11 @@ function report(){
  '参数顺序　w / h₁ / h₂ / h₃ / β','初始　'+dimensions(start),'第 2 步探索　'+dimensions(d.x),'记录高度（nm）　'+d.trials.join('、'),
  '波长探索　'+d.wave+' nm',...(d.trial?['第 2 步 63 点试算　'+summary(d.trial)]:[]),
  'AI 提问　'+d.prompt,'建议与判断　'+d.ai,'策略　'+modes[d.weight]+'　'+(d.source||''),'我的方案　'+(d.run?dimensions(d.run.at(-1).slice(1,6)):'待设计'),
- '独立验证　TE 最低 / TM 最低 / 平均效率 / 最大偏振差',...(d.verified?results().map(([k,v])=>k+'　'+summary(v)):['待验证']),
+ '基本目标　各工况 TE、TM ≥ 90%，PDL ≤ 0.15 dB。进阶目标　各工况 TE、TM ≥ 95%，PDL ≤ 0.05 dB。','独立验证　TE 最低 / TM 最低 / 平均效率 / 最大 PDL（dB）',...(d.verified?results().map(([k,v],j)=>k+'　'+summary(v)+'　'+coverageText4([data.initial,data.single,d.verified][j])):['待验证']),
  ...responses().map((answer,j)=>titles[j]+'　'+answer),'设计评价与心得　'+d.note].join('\n')
 }
 function finalView(){
- return `<p>已确认 ${count()} / 6 个环节。${questions.map((_,j)=>d.done[j]?'':`<a href="${url(j)}">补做「${titles[j]}」 </a>`).join('')}</p><label>设计评价与心得<textarea id="note" placeholder="比较初始结构和优化方案。最难满足的条件是什么？下一次会怎样调整？">${e(d.note)}</textarea></label><pre id="report">${e(report())}</pre>${d.verified?maps(d.verified):''}<div class="actions">${button('submit','保存报告到本机')}${button('download','下载文字报告',true)}${button('print','打印 / 保存 PDF',true)}</div><p>${globalThis.courseAPI?.student?'正式提交请使用页面上方的「提交报告给教师」。本机保存不会发送给教师。':''}</p><p id="receipt">${d.final?'报告已保存到本机 · '+new Date(d.final).toLocaleString()+'。教师参考设计通过进阶目标，双偏振最低约 95.92%，最大差约 0.54 个百分点。':'本地报告仅保存在当前浏览器。'}</p>`
+ return `<p>已确认 ${count()} / 6 个环节。${questions.map((_,j)=>d.done[j]?'':`<a href="${url(j)}">补做「${titles[j]}」 </a>`).join('')}</p><label>设计评价与心得<textarea id="note" placeholder="比较初始结构和优化方案。最难满足的条件是什么？下一次会怎样调整？">${e(d.note)}</textarea></label><pre id="report">${e(report())}</pre>${d.verified?rates4()+maps(d.verified):''}<div class="actions">${button('submit','保存报告到本机')}${button('download','下载文字报告',true)}${button('print','打印 / 保存 PDF',true)}</div><p>${globalThis.courseAPI?.student?'正式提交请使用页面上方的「提交报告给教师」。本机保存不会发送给教师。':''}</p><p id="receipt">${d.final?'报告已保存到本机 · '+new Date(d.final).toLocaleString()+'。':'本地报告仅保存在当前浏览器。'}</p>`
 }
 function quiz(){
  const q=questions[i]
@@ -463,10 +533,10 @@ function aiStudy4(step){
   "如果 AI 把光栅比作分拣器，你会怎样解释它按什么来分？让 AI 补全这个比喻，再拖动波长滑块，观察光束落在哪个接收位置。",
   "从截面图里找出两侧的小直角三角形。可以请 AI 提醒你底角的对边和邻边分别是哪一段，再自己算顶宽，与图中数值核对。",
   "给 AI 出一道题，让它编两组平均效率相同、最低效率不同的数据。再看自己的 TE、TM 结果，哪项指标最值得警惕？",
-  "把扫描结果中的几个高度和对应指标列给 AI，请它分别按平均效率和偏振差排序。回到曲线上找出两个最优点，位置重合吗？",
+  "把扫描结果中的几个高度和对应指标列给 AI，请它分别按平均效率和最大 PDL 排序。回到曲线上找出两个最优点，位置重合吗？",
   "先自己写一版设计要求，让 AI 扮演接手任务的工程师，只追问还缺哪些参数范围、单位和验收条件。补齐后再运行设计。",
   "把粗采样和加密采样的结果并排列出。请 AI 解释最差效率为什么可能改变，再核对两次验证使用的结构尺寸是否一致。",
-  "请 AI 扮演验收人员，找出报告中缺少依据的一项判断。用独立验证得到的最低效率和最大偏振差回应它。"
+  "请 AI 扮演验收人员，找出报告中缺少依据的一项判断。用独立验证得到的最低效率、最大 PDL 和工况达标率回应它。"
 ]
  const notice=step===tips.length-1?'<div class="ai-use-notice" style="border-top:1px solid #cbded3;margin-top:10px;padding-top:10px"><strong>本次实验的 AI 使用声明</strong><br>善用 AI 辅助学习、分析问题和完成任务，是一项必备技能。请在使用 AI 的过程中保持独立思考，主动验证其给出的结果。<br>请如实记录使用的工具、用途和核验过程。未使用 AI 时，使用次数填 0。</div>':''
  return `<div class="ai-study noprint" style="margin:14px 0 18px;padding:12px 16px;border-left:3px solid #659980;border-radius:0 10px 10px 0;background:#f0f6f2;color:#344e46;font-size:15px;line-height:1.8"><span>${tips[step]}</span>${notice}</div>`
@@ -474,17 +544,18 @@ function aiStudy4(step){
 function show(){
  if(!$('#work4'))return
  progress()
- $('#work4').innerHTML=`${i===0?pulseLesson():i<=2?'':'<h2>'+(i===6?'光栅设计实验报告':questions[i][0])+'</h2>'}${i<3?'':aiStudy4(i)}${i===6?finalView():step()}<p class="${pending?'gn':'bad'}" role="status" id="msg4">${pending||message}</p>${i===6?'':quiz()}`
+ $('#work4').innerHTML=`${i>=1&&i<=5?task4(true):''}${i===0?pulseLesson():i<=2?'':'<h2>'+(i===6?'光栅设计实验报告':questions[i][0])+'</h2>'}${i<3?'':aiStudy4(i)}${i===6?finalView():step()}<p class="${pending?'gn':'bad'}" role="status" id="msg4">${pending||message}</p>${i===6?'':quiz()}`
  if(i===0){bindPulse();bindPower4()}
  paint(i===2?data.initial:d.verified)
  if(i===2)bindAssess4()
  if(document.querySelector('#lab4')?.hasAttribute?.('data-submitted'))globalThis.courseAPI?.lockOptics?.()
 }
-function resetRun(){delete d.run;delete d.verified;delete d.source;invalidate(4,5)}
+function resetRun(){delete d.legacyRun;delete d.run;delete d.verified;delete d.source;invalidate(4,5)}
 function ready(){
  return [true,top(d.x)>=100,d.base,d.scan&&d.trials.length>=2,d.run&&d.ai.trim()&&d.prompt.trim(),d.verified][i]
 }
 async function compute(action){
+ if(action==='verify'&&d.legacyRun){message='当前是旧版方案。请在第 05 步重新搜索，再验证新方案。';show();return}
  if(action==='verify'&&d.source==='差分进化回放'){
    d.verified=checks[d.weight];invalidate(5);save();show();return
  }
@@ -522,7 +593,7 @@ export function bindOptics(render,toast){
  const root=document.querySelector('#lab4')
  const locked=()=>root.hasAttribute?.('data-submitted')
  root.oninput=ev=>{
- if(ev.target.id==='pulseBits')return
+ if(ev.target.id==='pulseBits'||ev.target.id==='demoTE4'||ev.target.id==='demoTM4')return
  const t=ev.target
  if(locked())return
  if(pending){show();return}
@@ -557,7 +628,7 @@ export function bindOptics(render,toast){
  const q=questions[i]
  if(d.answer[i]==null)feedback='请先选择一项。'
  else if(d.answer[i]!==q[3])feedback='还需修改。正确答案为「'+q[2][q[3]]+'」。'+q[4]+' 请改选后重新提交。'
- else if(!ready())feedback='回答正确。'+['','请先调整为有效结构。','请先计算初始结构。','请先记录两个高度并扫描。','请填写提问和 AI 建议，并完成一次搜索。','请先完成独立验证。'][i]
+ else if(!ready())feedback='回答正确。'+['','请先调整为有效结构。','请先评价初始结构。','请先记录两个高度并扫描。','请填写提问和 AI 建议，并完成一次搜索。','请先完成独立验证。'][i]
  else if(i===4&&d.prompt.length+d.ai.length+1>50000)feedback='请将提问与建议缩短至合计 49999 个字符以内。'
  else {
    d.done[i]=true
@@ -570,7 +641,7 @@ export function bindOptics(render,toast){
  }
  if(k==='download')return dl('实验四光栅设计.txt',report())
  if(k==='print')return window.print()
- if(k==='csv')return dl('实验四验证.csv','nm,deg,TE,TM,gap\n'+d.verified.map(([a,b],j)=>[1525+j%91*.5,47+Math.floor(j/91)*.25,a,b,Math.abs(a-b)].join(',')).join('\n'),'text/csv')
+ if(k==='csv')return dl('实验四验证.csv','nm,deg,TE_fraction,TM_fraction,PDL_dB,basic_pass,advanced_pass\n'+d.verified.map(([a,b],j)=>[1525+j%91*.5,47+Math.floor(j/91)*.25,a,b,pdl4(a,b),+qualifies4(a,b),+qualifies4(a,b,true)].join(',')).join('\n'),'text/csv')
  save();show()
  if(k==='submit'&&d.final)$('#receipt').scrollIntoView({block:'nearest'})
  if(k==='check')$('#feedback').scrollIntoView({block:'nearest'})
