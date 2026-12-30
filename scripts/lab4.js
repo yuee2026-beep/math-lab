@@ -392,7 +392,7 @@ function assess4(){
  <text x="17" y="22">55°</text><text x="17" y="175">47°</text><text transform="translate(33 118) rotate(-90)">入射角</text>
  <text x="60" y="202">1525 nm</text><text x="287" y="202" text-anchor="middle">波长</text><text x="515" y="202" text-anchor="end">1570 nm</text></svg>
  <div class="sampleBar"><button class="btn btn-secondary" type="button" id="scanDemo4">播放采样过程</button><output id="gridText4">单点 · 1 / 3003</output></div></div>
- <div class="gn"><b>每一个工况</b>都必须同时满足 TE、TM 效率均 ≥ 90%，PDL ≤ 0.15 dB。任何一项在任一点超限，基本验收就不能通过。</div>
+ <div class="gn">按照第 1.5 节的设计要求，<b>每一个工况</b>都必须同时满足 TE、TM 衍射效率均不低于 90%，PDL 不超过 0.15 dB。只要有一个工况未满足上述任一指标，设计就不能通过基本验收。</div>
  <details><summary>选读 · 查看初始尺寸与采样精度</summary><p>周期 1064 nm，底宽 790 nm，三层高度从下到上为 180、1100、220 nm，底角 82.7°。上一环节调节的尺寸不影响本次对照。采样结果反映网格点上的表现，若要排查点与点之间的窄峰或低谷，还需进一步加密采样。</p></details>
  ${pdlLesson4()}<p>点击下方按钮，读取初始结构的 RCWA 预计算数据，逐点计算 PDL，生成热力图和验收表。</p><div class="actions">${button("base",d.base?"重新评价初始结构":"评价初始结构")}</div>
  ${d.base?`<h2>3.4　怎样读懂三张热力图？</h2>
