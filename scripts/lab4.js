@@ -52,14 +52,14 @@ function shape(x){
 function controls(){return labels.map((l,j)=>`<label>${l}（${j===4?'°':'nm'}）<span class="grow"><input type="range" data-x="${j}" aria-label="${l}" min="${limits[j][0]}" max="${limits[j][1]}" step="${j===4?.1:1}" value="${d.x[j]}"><output>${d.x[j]}</output></span></label>`).join('')}
 function maps(rows){
  return `<div class="maps">${['TE 正一级效率','TM 正一级效率','偏振绝对差'].map((title,j)=>{
- const vals=rows.map(r=>100*(j===2?Math.abs(r[0]-r[1]):r[j])),a=j===2?0:Math.floor(Math.min(...vals)),b=j===2?Math.max(1,Math.ceil(Math.max(...vals))):100
+ const vals=rows.map(r=>100*(j===2?Math.abs(r[0]-r[1]):r[j])),a=j===2?0:i===2?85:Math.floor(Math.min(...vals)),b=j===2?Math.max(1,Math.ceil(Math.max(...vals))):100
  const extreme=j===2?Math.max(...vals):Math.min(...vals),k=vals.indexOf(extreme)
  return `<div><b>${title}${j===2?'（百分点）':'（%）'}</b><div class="heat"><span><small>55°</small><small>47°</small></span><canvas width="364" height="132" data-map="${j}" aria-label="${title}热力图"></canvas></div><div class="grow"><small>1525 nm</small><small>1570 nm</small></div><div class="grow">${a}<i style="background:linear-gradient(90deg,#f9f4d5,${j===2?'#a63943':'#06565e'})"></i>${b}</div><p>${j===2?'最大':'最低'} ${fmt(extreme)}　·　${1525+k%91*.5} nm / ${47+Math.floor(k/91)*.25}°</p></div>`
  }).join('')}</div><p id="read4">横轴为波长，纵轴为入射角。移动指针或点按色块可查看同一工况下的三个数值。</p>`
 }
 function paint(rows){
  document.querySelectorAll('#lab4 canvas').forEach((c,j)=>{
- const ctx=c.getContext('2d'),v=rows.map(r=>100*(j===2?Math.abs(r[0]-r[1]):r[j])),a=j===2?0:Math.floor(Math.min(...v)),b=j===2?Math.max(1,Math.ceil(Math.max(...v))):100
+ const ctx=c.getContext('2d'),v=rows.map(r=>100*(j===2?Math.abs(r[0]-r[1]):r[j])),a=j===2?0:i===2?85:Math.floor(Math.min(...v)),b=j===2?Math.max(1,Math.ceil(Math.max(...v))):100
  v.forEach((s,k)=>{const t=(s-a)/(b-a);ctx.fillStyle='rgb('+[249,244,213].map((u,l)=>Math.round(u+( (j===2?[166,57,67]:[6,86,94])[l]-u)*t)).join(',')+')';ctx.fillRect(k%91*4,(32-Math.floor(k/91))*4,4,4)})
  c.onpointermove=c.onpointerdown=ev=>{const x=Math.min(90,Math.max(0,Math.floor(ev.offsetX/c.clientWidth*91))),y=32-Math.min(32,Math.max(0,Math.floor(ev.offsetY/c.clientHeight*33))),[p,q]=rows[91*y+x];$('#read4').textContent=`${1525+x*.5} nm · ${47+y*.25}°　TE ${pct(p)}%　TM ${pct(q)}%　偏振差 ${pct(Math.abs(p-q))} 个百分点`}
  })
@@ -270,11 +270,142 @@ function buildLesson4(){
 function liveUnit4(x){
  return unitDrawing(x)+'<p class="'+(top(x)<100?'bad':'gn')+'">'+(top(x)<=0?'侧壁相交，请调整尺寸':top(x)<100?'顶宽不足 100 nm':'顶宽满足要求')+'</p>'
 }
+function assess4(){
+ const rows=data.initial,[te,tm,avg,gap]=metrics(rows)
+ const tests=[['TE 最低效率',pct(te)+'%','≥ 90%',te>=.9],['TM 最低效率',pct(tm)+'%','≥ 90%',tm>=.9],['双偏振平均效率',pct(avg)+'%','参考指标',null],['最大偏振差',pct(gap)+' 个百分点','≤ 3 个百分点',gap<=.03]]
+ const pass=tests.every(t=>t[3]!==false)
+ const k=rows.findIndex(([p,q])=>p===te&&q===tm&&Math.abs(p-q)===gap)
+ return `<div class="assess4"><style>
+ #lab4 .assess4 h2{font-size:clamp(19px,2vw,23px);line-height:1.5;margin:26px 0 10px}
+ #lab4 .assess4 h2:first-of-type{margin-top:0}
+ #lab4 .assess4 details{border-bottom:1px solid #dce7df;padding:10px 0}
+ #lab4 .assess4 summary{font-weight:600;color:#235d50;cursor:pointer}
+ #lab4 .assess4 .scene{max-width:680px;margin:14px auto;padding:12px}
+ #lab4 .assess4 .scene svg{font-size:17px;max-height:260px;display:block;width:100%}
+ #lab4 .assess4 .scene small{display:block;text-align:center}
+ #lab4 .assess4 .sampleBar{display:flex;align-items:center;justify-content:center;gap:10px;flex-wrap:wrap}
+ #lab4 .assess4 .sampleBar output{font-variant-numeric:tabular-nums;font-size:15px}
+ #lab4 .assess4 .maps{align-items:start;gap:16px;margin-bottom:10px;grid-template-columns:repeat(auto-fit,minmax(min(100%,255px),1fr))}
+ #lab4 .assess4 .maps p{font-size:14px;margin:5px 0;line-height:1.5}
+ #lab4 .assess4 .heat canvas{height:auto;aspect-ratio:91/38;min-height:108px;max-height:185px}
+ #lab4 .assess4 .heat+div,#lab4 .assess4 .heat+div+div{margin-left:30px}
+ #lab4 .assess4 .heat span{width:24px}
+ #lab4 .assess4 #read4{margin:8px 0;padding:10px 14px;border-left:3px solid #22796d;background:#edf6f2;font-variant-numeric:tabular-nums}
+ #lab4 .assess4 .results4{overflow:auto}
+ #lab4 .assess4 table{white-space:normal;font-size:15px}
+ #lab4 .assess4 th,#lab4 .assess4 td{padding:10px 7px;text-align:left}
+ #lab4 .assess4 thead{background:#edf5f1}
+ #lab4 .assess4 .miss{color:#a13c22;font-weight:bold}
+ @media(max-width:540px){#lab4 .assess4 .scene{padding:6px}#lab4 .assess4 table{font-size:13px}#lab4 .assess4 th,#lab4 .assess4 td{padding:8px 3px}}
+ </style>
+ <h2>3.1　怎样计算光栅的衍射效率？</h2>
+ <p>上一步检查了光栅的形状。现在让一束光从空气侧斜射到光栅上，看看有多少光进入我们需要的方向。</p>
+ <div class="scene"><svg viewBox="0 0 520 242" role="img" aria-label="入射光从左上方射到光栅，部分反射，透射光分向左下方的正一级和右下方的零级">
+ <rect x="12" y="107" width="496" height="130" rx="7" fill="#deedf1"/>
+ <text x="25" y="93">空气</text><text x="25" y="138">SiO₂ 基底</text>
+ ${Array.from({length:15},(_,n)=>'<path d="M'+(25+n*32)+' 107l3 -14h16l3 14Z" fill="#619e9a"/>').join('')}
+ <path d="M260 5V231" stroke="#7f938e" stroke-dasharray="4 5"/><text x="270" y="28">法线</text>
+ <g fill="none" stroke-width="3.5" stroke-linejoin="round" stroke-linecap="round">
+ <path d="M151 12L260 100m-17 -2l17 2 -5 -15" stroke="#234d67"/>
+ <path d="M260 100L369 12m-17 2l17 -2 -5 15M260 100L328 205m-15 -8l15 8 -1 -17" stroke="#819197"/>
+ <path d="M260 100L204 205m-1 -17l1 17 15 -9" stroke="#c2551f" stroke-width="5"/></g>
+ <text x="78" y="32">入射光</text><text x="382" y="32">反射光</text><text x="341" y="211">零级透射</text><text x="55" y="211" fill="#a64013" font-weight="bold">正一级透射</text>
+ </svg><small>示意图只画出部分光路，箭头粗细不表示功率大小。</small></div>
+ <div class="gn"><b>正一级透射效率</b> = 正一级透射光功率 ÷ 入射光功率 × 100%</div>
+ <details><summary>选读 · RCWA 怎样算出这些功率？</summary><p>严格耦合波分析（RCWA）把梯形沿高度分成许多薄层，在每层用一组空间谐波表示光场，再让相邻层交界处的切向电场和磁场连续。由此求出各衍射级次的光场，再计算各自携带的功率。TE 和 TM 的电场分别垂直、平行于入射面，需要分别计算。</p></details>
+ <h2>3.2　为什么要检查 3003 个工况？</h2>
+ <p>一个波长和一个入射角组成一个工况。波长从 1525 到 1570 nm，每隔 0.5 nm 取一点。入射角从 47° 到 55°，每隔 0.25° 取一点。两两组合，共有 <b>91 × 33 = 3003</b> 个工况，每个工况都检查 TE 和 TM。</p>
+ <div class="scene"><svg viewBox="0 0 536 224" role="img" aria-label="横向 91 个波长，纵向 33 个入射角。从左下角的单点开始，先扫一行，再逐行覆盖全部工况">
+ <defs><pattern id="dots4" width="5" height="5" patternUnits="userSpaceOnUse"><circle cx="2.5" cy="2.5" r="1.8" fill="#b6d2c8"/></pattern><pattern id="scanDots4" width="5" height="5" patternUnits="userSpaceOnUse"><circle cx="2.5" cy="2.5" r="2" fill="#126c62"/></pattern></defs>
+ <rect x="60" y="10" width="455" height="165" fill="url(#dots4)"/>
+ <rect id="gridFull4" x="60" y="175" width="455" height="0" fill="url(#scanDots4)"/>
+ <rect id="gridRow4" x="60" y="170" width="5" height="5" fill="url(#scanDots4)"/>
+ <circle id="gridPoint4" cx="62.5" cy="172.5" r="4" fill="#d05e24"/>
+ <text x="17" y="22">55°</text><text x="17" y="175">47°</text><text transform="translate(33 118) rotate(-90)">入射角</text>
+ <text x="60" y="202">1525 nm</text><text x="287" y="202" text-anchor="middle">波长</text><text x="515" y="202" text-anchor="end">1570 nm</text></svg>
+ <div class="sampleBar"><button class="btn btn-secondary" type="button" id="scanDemo4">播放采样过程</button><output id="gridText4">单点 · 1 / 3003</output></div></div>
+ <p>本页使用统一的初始结构。点击下方按钮，读取预先用 RCWA 算好的数据，生成热力图和验收表。</p>
+ <details><summary>选读 · 查看初始尺寸与采样精度</summary><p>周期 1064 nm，底宽 790 nm，三层高度从下到上为 180、1100、220 nm，底角 82.7°。上一环节调节的尺寸不影响本次对照。采样结果反映网格点上的表现，若要排查点与点之间的窄峰或低谷，还需进一步加密采样。</p></details>
+ <div class="actions">${button('base',d.base?'重新评价初始结构':'评价初始结构')}</div>
+ ${d.base?`<h2>3.3　怎样读懂三张热力图？</h2>
+ <p>横轴是波长，纵轴是入射角。前两张图共用色标，绿色越深，效率越高。第三张图红色越深，偏振差越大。</p>
+ <p><b>试一试</b>　移动指针或点按任一张图，比较左下角和右上角。两种偏振的效率在哪里最低？那里的偏振差有多大？</p>
+ ${maps(rows)}
+ <div class="actions"><button type="button" class="btn btn-secondary" id="cornerLo4">查看左下角</button><button type="button" class="btn btn-secondary" id="cornerHi4">查看右上角</button></div>
+ <h2>3.4　平均效率高，就一定合格吗？</h2>
+ <p>初始结构的平均效率为 <b>${pct(avg)}%</b>。验收时，每一种偏振都要在全部采样点上达标，还要逐点比较两种偏振的效率。</p>
+ <div class="results4"><table aria-label="初始结构基本目标验收表"><thead><tr><th>评价指标</th><th>初始结构</th><th>基本要求</th><th>判断</th></tr></thead><tbody>
+ ${tests.map(([label,value,limit,ok])=>`<tr><td>${label}</td><td>${value}</td><td>${limit}</td><td class="${ok===false?'miss':''}">${ok===null?'—':ok?'达标':'未达标'}</td></tr>`).join('')}</tbody></table></div>
+ <p><b>${pass?'通过':'未通过'}基本验收。</b>${k<0?'请分别查看各图的极值位置。':'两种偏振的最低效率和最大偏振差都出现在 '+(1525+k%91*.5)+' nm、'+(47+Math.floor(k/91)*.25)+'°。'}</p>
+ <details><summary>选读 · 四项指标怎样统计？</summary><p>设第 j 个工况的效率分别为 Tⱼ 和 Mⱼ，均取 0 到 1 之间的小数。TE 和 TM 最低效率分别取各自的最小值。平均效率是全部 6006 个效率值的算术平均。最大偏振差为 100 × maxⱼ |Tⱼ − Mⱼ|，单位是百分点。先在同一点相减，再找最大值。</p>${aiStudy4(2)}</details>
+ <details><summary>选读 · 进阶目标</summary><p>两种偏振的最低效率均达到 95%，最大偏振差不超过 1 个百分点。</p></details>
+ <h2>3.5　怎样改善光栅性能？</h2>
+ <p>如果只改变中间层高度 h₂，最低效率能提高吗？偏振差会同时减小吗？下一步保持其余四个尺寸不变，沿高度逐点扫描，比较两项指标的变化。</p>`:''}</div>`
+}
+function bindAssess4(){
+ const btn=$('#scanDemo4')
+ if(!btn?.addEventListener)return
+ let frame=0
+ function drawGrid(n){
+  const y=Math.floor((n-1)/91),x=(n-1)%91
+  $('#gridFull4').setAttribute('height',5*y)
+  $('#gridFull4').setAttribute('y',175-5*y)
+  $('#gridRow4').setAttribute('y',170-5*y)
+  $('#gridRow4').setAttribute('width',5*(x+1))
+  $('#gridPoint4').setAttribute('cx',62.5+5*x)
+  $('#gridPoint4').setAttribute('cy',172.5-5*y)
+  $('#gridText4').textContent=(n===1?'单点':n===3003?'扫描完成':n<=91?'固定 47° 扫描波长':'逐行改变入射角')+' · '+n+' / 3003'
+ }
+ btn.onclick=()=>{
+  cancelAnimationFrame(frame)
+  const begin=performance.now()
+  btn.textContent='重新播放'
+  function tick(now){
+   if(!btn.isConnected)return
+   const t=Math.max(0,now-begin)
+   const n=t<550?1:t<2050?1+Math.floor((t-550)*90/1500):t<2700?91:Math.min(3003,91+Math.floor((t-2700)*2912/3400))
+   drawGrid(n)
+   if(n<3003)frame=requestAnimationFrame(tick)
+  }
+  tick(begin)
+ }
+ const panels=Array.from(document.querySelectorAll('#lab4 .assess4 canvas[data-map]'))
+ if(panels.length!==3)return
+ const base=panels.map(c=>c.getContext('2d').getImageData(0,0,c.width,c.height))
+ let x=45,y=16
+ function pick(col,row){
+  x=Math.min(90,Math.max(0,col));y=Math.min(32,Math.max(0,row))
+  const [p,q]=data.initial[91*y+x]
+  $('#read4').textContent=(1525+.5*x)+' nm · '+(47+.25*y)+'°　TE '+pct(p)+'%　TM '+pct(q)+'%　偏振差 '+pct(Math.abs(p-q))+' 个百分点'
+  panels.forEach((c,j)=>{
+   const ctx=c.getContext('2d'),u=4*x+2,v=4*(32-y)+2
+   ctx.putImageData(base[j],0,0)
+   for(const [color,width] of [['#fff',3],['#142f41',1]]){
+    ctx.beginPath();ctx.strokeStyle=color;ctx.lineWidth=width
+    ctx.moveTo(u+.5,0);ctx.lineTo(u+.5,132);ctx.moveTo(0,v+.5);ctx.lineTo(364,v+.5);ctx.stroke()
+   }
+  })
+ }
+ panels.forEach(c=>{
+  c.tabIndex=0;c.setAttribute('aria-describedby','read4')
+  c.onpointermove=c.onpointerdown=ev=>{
+   const rect=c.getBoundingClientRect()
+   pick(Math.floor((ev.clientX-rect.left)*91/rect.width),32-Math.floor((ev.clientY-rect.top)*33/rect.height))
+  }
+  c.onkeydown=ev=>{
+   const dir={ArrowRight:[1,0],ArrowLeft:[-1,0],ArrowUp:[0,1],ArrowDown:[0,-1]}[ev.key]
+   if(dir){ev.preventDefault();pick(x+dir[0],y+dir[1])}
+  }
+ })
+ $('#cornerLo4').onclick=()=>pick(0,0)
+ $('#cornerHi4').onclick=()=>pick(90,32)
+ pick(x,y)
+}
 function step(){
  switch(i){
  case 0:return introPath()
  case 1:return buildLesson4()
- case 2:return `<p>波长 1525–1570 nm，入射角 47°–55°，任意组合。TE 的电场垂直于入射面，TM 的电场平行于入射面。光栅把光分到多个方向，零级沿普通折射方向，本实验只统计进入<b>正一级透射方向</b>的功率占比。</p>${rules}<p>初始尺寸（w、h₁、h₂、h₃、β）　${dimensions(start)}</p>${button('base','计算初始结构')}${d.base?comparison([['初始',metrics(data.initial)]])+maps(data.initial):''}<p>读取预先用 RCWA 电磁场求解器计算的 3003 个工况，现场统计各项指标。偏振差取同一工况下两种效率之差的绝对值，再找最大值。</p>`
+ case 2:return assess4()
  case 3:return `<p>保持底宽 790 nm、底层 180 nm、顶层 220 nm 和底角 82.7°。先选两个不同高度试算，再看完整曲线。预测一下，最高的梯形会表现最好吗？</p>
  <div class="gn"><label>中层高度 h₂　<output id="hv">${d.h} nm</output><input id="height" type="range" min="900" max="1450" step="5" value="${d.h}"></label><div class="actions">${[1000,1100,1200,1300].map(h=>button(h,h+' nm',true)).join('')}${button('add','记录本次试算')}${button('scan','扫描参数')}</div></div>
  ${d.trials.length?comparison(d.trials.map(h=>[h+' nm',data.scan.find(r=>r[0]===h).slice(1)])):''}
@@ -343,9 +474,10 @@ function aiStudy4(step){
 function show(){
  if(!$('#work4'))return
  progress()
- $('#work4').innerHTML=`${i===0?pulseLesson():i===1?'':'<h2>'+(i===6?'光栅设计实验报告':questions[i][0])+'</h2>'}${i<2?'':aiStudy4(i)}${i===6?finalView():step()}<p class="${pending?'gn':'bad'}" role="status" id="msg4">${pending||message}</p>${i===6?'':quiz()}`
+ $('#work4').innerHTML=`${i===0?pulseLesson():i<=2?'':'<h2>'+(i===6?'光栅设计实验报告':questions[i][0])+'</h2>'}${i<3?'':aiStudy4(i)}${i===6?finalView():step()}<p class="${pending?'gn':'bad'}" role="status" id="msg4">${pending||message}</p>${i===6?'':quiz()}`
  if(i===0){bindPulse();bindPower4()}
  paint(i===2?data.initial:d.verified)
+ if(i===2)bindAssess4()
  if(document.querySelector('#lab4')?.hasAttribute?.('data-submitted'))globalThis.courseAPI?.lockOptics?.()
 }
 function resetRun(){delete d.run;delete d.verified;delete d.source;invalidate(4,5)}
