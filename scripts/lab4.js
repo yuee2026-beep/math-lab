@@ -3,7 +3,7 @@ const localStorage=bridge.store;
 import {samples as data, checks} from './gratingData.js?v=pdl4-1';
 import {escapeHTML as e, downloadFile as dl} from './utils.js';
 import {icon} from './visuals.js';
-const ids=['intro','data','a','b','c','d','summary'], titles=['认识光通信','搭建光栅','评价性能','探索高度','AI 辅助设计','独立验证','实验报告']
+const ids=['intro','data','a','b','c','d','summary'], titles=['认识光通信','搭建光栅','评价性能','单参数优化','AI 辅助联合优化','独立验证','实验报告']
 const questions=[
 ['一根光纤，怎样把多路信号分开？','光栅在接收端起什么作用？',['放大所有信号','把不同波长的光分向不同通道','让所有光沿同一方向传播'],1,'不同波长的光经光栅后沿不同方向传播，接收器分别收集。'],
 ['哪些尺寸可以改变？','其他参数不变时，底角接近 90°，横截面更接近什么形状？',['矩形','三角形','圆形'],0,'侧壁逐渐竖直，顶宽接近底宽。'],
@@ -247,7 +247,7 @@ function introPath(){
  <h2 class="ps-next">1.5　我们的设计任务是什么？</h2>
  <p>你是一名光通信器件设计工程师。请先读任务书，明确工作范围、接收方向和验收指标。PDL 越小，改变偏振时接收功率越稳定。第 03 步将介绍它的计算方法。</p>
  <h3>设计任务书</h3>${task4()}
- <p><b>设计流程</b>　建立模型 → 评价初始性能 → 探索高度 → AI 辅助优化 → 独立验证</p>
+ <p><b>设计流程</b>　建立模型 → 评价初始性能 → 单参数优化 → AI 辅助联合优化 → 独立验证</p>
 
  <p><b>下一步</b>　固定光栅周期为 1064 nm，搭建三层梯形结构，看看底宽、三层高度和底角如何影响设计。</p>`
 }
@@ -470,16 +470,172 @@ function bindAssess4(){
  $('#cornerHi4').onclick=()=>pick(90,32)
  pick(x,y)
 }
+const heightPredictions=['不断提高','不断降低','先提高后降低','暂时无法判断']
+const heightRows=data.scan
+const rowAt4=h=>heightRows[(h-900)/5]
+const bestMean4=heightRows.reduce((a,b)=>a[3]>=b[3]?a:b)
+const bestLoss4=heightRows.reduce((a,b)=>a[4]<=b[4]?a:b)
+const basicH4=heightRows.filter(r=>grade(r.slice(1))!=='未达标')
+const advancedH4=heightRows.filter(r=>grade(r.slice(1))==='进阶达标')
+function heightFigure4(h){
+ const width=z=>(790-2*z/Math.tan(82.7*Math.PI/180))*.082,y=z=>174-z*.082
+ const z=[0,180,180+h,400+h]
+ return `<svg viewBox="0 0 264 205" role="img" aria-label="中间层高度 ${h} nm 的三层截面">
+ <rect x="9" y="174" width="246" height="25" rx="3" fill="#d2e5eb"/>
+ ${[0,1,2].map(j=>{const a=z[j],b=z[j+1];return `<path d="M${96-width(a)} ${y(a)} H${96+width(a)} L${96+width(b)} ${y(b)} H${96-width(b)} Z" fill="${j===1?'#16786e':'#a0c8d4'}" stroke="white"/>`}).join('')}
+ <path d="M124 ${y(z[2])} H156m-6 0V${y(180)}m-12 0h18" stroke="#a45222" stroke-width="1.5" fill="none"/>
+ <text x="161" y="${y(180+h/2)-4}" fill="#97461d">h₂ · TiO₂</text>
+ <text x="161" y="${y(180+h/2)+15}">${h} nm</text>
+ <text x="96" y="191" text-anchor="middle">SiO₂ 基底</text></svg>`
+}
+function heightRead4(h){
+ const [,te,tm,avg,pdl]=rowAt4(h)
+ return `<div class="hvals">${[['TE 最低',pct(te)+'%'],['TM 最低',pct(tm)+'%'],['平均效率',pct(avg)+'%'],['最大 PDL',db4(pdl)+' dB']].map(([l,v])=>`<div>${l}<b>${v}</b></div>`).join('')}</div><p>63 个工况初筛　<b>${grade([te,tm,avg,pdl])}</b></p>`
+}
+function heightPlot4(index,n,loss){
+ const xs=j=>52+408*j/110,ys=v=>173-142*(v-(loss?0:60))/(loss?1.3:40)
+ const keys=loss?[4]:[1,2,3],value=(r,k)=>r[k]*(loss?1:100),limit=loss ? .15:90
+ const best=loss?bestLoss4:bestMean4, bx=xs((best[0]-900)/5),by=ys(value(best,loss?4:3)),cx=xs(index)
+ const lines=keys.map(k=>`<polyline fill="none" stroke="${colors[k-1]}" stroke-width="2.4" points="${heightRows.slice(0,n).map((r,j)=>xs(j)+','+ys(value(r,k))).join(' ')}"/><circle cx="${cx}" cy="${ys(value(heightRows[index],k))}" r="4" stroke="white" fill="${colors[k-1]}"/>`).join('')
+ return `<div class="hplot"><div>${keys.map(k=>`<b style="color:${colors[k-1]}">━ ${['TE 最低','TM 最低','平均效率','最大 PDL'][k-1]}</b>`).join('　')} ${loss?'（dB）':'（%）'}</div>
+ <svg viewBox="0 0 482 222" role="img" aria-label="${loss?'最大 PDL':'衍射效率'}随中层高度的变化，当前高度 ${heightRows[index][0]} nm">
+ ${n===111?basicH4.map(r=>`<rect x="${xs((r[0]-900)/5)-1.86}" y="30" width="3.74" height="144" fill="#d5f0dc"/>`).join(''):''}
+ ${(loss?[0,.3,.6,.9,1.2]:[60,70,80,90,100]).map(t=>`<path d="M52 ${ys(t)}H460" stroke="#dae4df"/><text x="44" y="${ys(t)+5}" text-anchor="end">${t}</text>`).join('')}
+ <path d="M52 ${ys(limit)}H460" stroke="#a34a22" stroke-width="1.7" stroke-dasharray="6 4"/>
+ <text x="459" y="${ys(limit)-5}" text-anchor="end" fill="#953c17" stroke="white" stroke-width="3" paint-order="stroke">${loss?'0.15 dB':'90%'}</text>
+ <path d="M${cx} 29V174" stroke="#223d4a" stroke-width="1.6"/>${lines}
+ ${n===111?`<circle cx="${bx}" cy="${by}" r="6" fill="none" stroke="#233e39" stroke-width="1.5"/><text x="${bx}" y="${loss?by-14:20}" text-anchor="middle" stroke="white" stroke-width="4" paint-order="stroke">${loss?'PDL 最小':'平均最高'} · ${best[0]} nm</text>`:''}
+ ${[900,1000,1100,1200,1300,1450].map(t=>`<text x="${xs((t-900)/5)}" y="193" text-anchor="middle">${t}</text>`).join('')}
+ <text x="256" y="217" text-anchor="middle">中间层高度 h₂（nm）</text></svg></div>`
+}
+function heightLesson4(){
+ const left=Math.max(0,3-d.trials.length)
+ return `<div class="height4"><style>
+ #lab4 .height4 h2{font-size:clamp(19px,2vw,23px);line-height:1.5;margin:26px 0 12px}
+ #lab4 .height4 h2:first-child{margin-top:0}
+ #lab4 .height4 details{border-bottom:1px solid #dae8de;padding:11px 0}
+ #lab4 .height4 summary{cursor:pointer;color:#235d50;font-weight:600}
+ #lab4 .height4 .hshell{border:1px solid #d4e5db;border-radius:14px;background:#f5f9f6;padding:16px;margin:14px 0}
+ #lab4 .height4 .hpair{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.6fr);gap:16px;align-items:center}
+ #lab4 .height4 .hpair svg{max-height:190px;width:100%;height:auto;font-size:15px}
+ #lab4 .height4 .hvals{display:grid;grid-template-columns:1fr 1fr;gap:10px;font-size:14px}
+ #lab4 .height4 .hvals b{display:block;color:#14554d;font-size:clamp(16px,1.65vw,21px);font-variant-numeric:tabular-nums}
+ #lab4 .height4 input[type=range]{width:100%;display:block;accent-color:#116960;margin:12px 0}
+ #lab4 .height4 .hchoices,#lab4 .height4 .actions{display:flex;flex-wrap:wrap;gap:8px 14px;justify-content:flex-start}
+ #lab4 .height4 .hchoices label{display:inline-flex;gap:5px;align-items:center;margin:4px 0}
+ #lab4 .height4 .hchoices input{width:auto;accent-color:#146f69}
+ #lab4 .height4 .hplots{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,375px),1fr));gap:12px;margin-top:12px}
+ #lab4 .height4 .hplot{background:white;border-radius:10px;font-size:13px;padding:8px}
+ #lab4 .height4 .hplot svg{width:100%;height:auto;font-size:15px}
+ #lab4 .height4 [hidden]{display:none!important}
+ #lab4 .height4 button:disabled{opacity:.5;cursor:default}
+ @media(max-width:560px){#lab4 .height4 .hpair{grid-template-columns:1fr;gap:4px}#lab4 .height4 .hshell{padding:10px}#lab4 .height4 .hpair svg{max-height:140px}}
+ </style>
+ <h2>4.1　为什么先改变一个参数？</h2>
+ <p>初始结构的最低效率偏低，最大 PDL 也超过了 0.15 dB。我们先用<b>控制变量法</b>，只改变中间层高度 h₂，观察性能怎样变化。</p>
+ <p>固定底宽 790 nm、底层高度 180 nm、顶层高度 220 nm 和底角 82.7°。周期仍为 1064 nm。</p>
+ <details><summary>选读 · 为什么先看中间层？</summary><p>中间层是折射率较高的 TiO₂。改变它的高度会改变光在结构中积累的相位，影响不同方向的能量分配。由于侧壁倾斜，顶宽也会随高度变化。先看这一层，便于观察两种偏振是否同步改善。</p></details>
+ <h2>4.2　中间层越高，衍射效率就越高吗？</h2>
+ <p>先预测平均效率随高度变化的趋势。再拖动滑块，至少记录三个不同高度，比较你的预测和试算结果。</p>
+ <div class="hchoices" role="radiogroup" aria-label="平均效率变化预测">${heightPredictions.map((p,j)=>`<label><input type="radio" name="predict4" value="${j}" ${d.prediction===j?'checked':''}>${p}</label>`).join('')}</div>
+ <div class="hshell"><div class="hpair"><div id="manualShape">${heightFigure4(d.h)}</div><div id="manualRead">${heightRead4(d.h)}</div></div>
+ <label>中间层高度 h₂　<output id="hv">${d.h} nm</output><input id="height" type="range" min="900" max="1450" step="5" value="${d.h}"></label>
+ <div class="actions">${[1000,1100,1200,1300].map(h=>button(h,h+' nm',true)).join('')}${button('add','记录本次试算')}</div>
+ <small id="trialHint4" role="status">${trialHint4()}</small></div>
+ ${d.trials.length?comparison(d.trials.map(h=>[h+' nm',rowAt4(h).slice(1)])):''}
+ <h2>4.3　怎样系统地寻找合适的高度？</h2>
+ <p>从 900 nm 开始，每次增加 5 nm，直到 1450 nm，共检查 <b>111 个高度</b>。播放时依次读取每个高度的 RCWA 预计算结果，观察截面和曲线怎样一起变化。</p>
+ <details><summary>选读 · 为什么先用 63 个工况？</summary><p>每个高度先取 9 个波长、7 个入射角，共 63 个工况，便于快速比较。第 03 步用了 3003 个工况，平均值可能略有不同。粗网格也可能漏掉局部低谷，第 06 步还要在密网格上复核。</p></details>
+ <div class="actions">${button('scan',d.scan?'重新播放扫描':'开始扫描')}<span id="heightHint" role="status">${left&&!d.scan?'还需记录 '+left+' 个不同高度。':''}</span></div>
+ <div id="heightStage" class="hshell" ${d.scan?'':'hidden'}>
+ <div class="hpair"><div id="scanShape"></div><div id="scanRead"></div></div>
+ <div class="actions"><button type="button" class="btn btn-secondary" id="hPause" hidden>暂停</button><button type="button" class="btn btn-secondary" id="hFinish" hidden>显示完整曲线</button><b id="hCount"></b></div>
+ <label>联动游标　<output id="hValue"></output><input id="hCursor" type="range" min="900" max="1450" step="5" value="${d.h}"></label>
+ <div class="hplots" id="scanPlots"></div>
+ <small>虚线表示 90% 效率下限和 0.15 dB 的 PDL 上限。扫描完成后，浅绿色标出同时满足三项基本要求的采样点。拖动游标可比较同一高度的读数。</small></div>
+ <div id="heightDiscussion" ${d.scan?'':'hidden'}>${d.scan?heightDiscussion4():''}</div></div>`
+}
+function trialHint4(){
+ return '已记录 '+d.trials.length+' 个不同高度。'+(d.trials.includes(d.h)?'当前高度已记录，换一个高度试试。':'')
+}
+function heightDiscussion4(){
+ return `<h2>4.4　哪一个高度最好？</h2>
+ <p>拖动联动游标，或直接跳到下列高度。比较平均效率最高点与最大 PDL 最小点，再看它们是否通过初筛。</p>
+ <div class="actions">${[1100,bestLoss4[0],bestMean4[0],1300].map(h=>`<button type="button" class="btn btn-secondary" data-jump-height="${h}">${h} nm</button>`).join('')}</div>
+ ${comparison([1100,bestLoss4[0],bestMean4[0],1300].map(h=>[h+' nm',rowAt4(h).slice(1)]))}
+ <div class="gn">平均效率在 <b>${bestMean4[0]} nm</b> 最高。最大 PDL 在 <b>${bestLoss4[0]} nm</b> 最小，但此时 TE 最低效率为 ${pct(bestLoss4[1])}%，仍低于 90%。<br>在本次扫描中，${basicH4[0][0]}–${basicH4.at(-1)[0]} nm 之间的 ${basicH4.length} 个采样高度通过基本初筛，达到进阶目标的有 ${advancedH4.length} 个。</div>
+ <details><summary>AI 辅助思考 · 换一个目标，选择会变吗？</summary><p>把上表交给 AI，请它分别以平均效率最高、最大 PDL 最小和满足全部基本要求为目标推荐高度。用游标核对它推荐的高度，找出它有没有忽略某一项指标。</p></details>
+ <h2>4.5　只改变一个参数够吗？</h2>
+ <p>以平均效率最高的高度作为单参数方案。把它和初始高度放在同一组 63 个工况下，逐项对照进阶目标。</p>
+ ${table(['评价指标','初始 1100 nm','单参数 '+bestMean4[0]+' nm','进阶目标'],[['TE 最低效率',pct(rowAt4(1100)[1])+'%',pct(bestMean4[1])+'%','≥ 95%'],['TM 最低效率',pct(rowAt4(1100)[2])+'%',pct(bestMean4[2])+'%','≥ 95%'],['最大 PDL',db4(rowAt4(1100)[4])+' dB',db4(bestMean4[4])+' dB','≤ 0.05 dB']])}
+ <p>只改变 h₂ 就能明显改善性能，但在当前范围和步长下，还没有找到满足进阶目标的高度。如果同时调整底宽、三层高度和底角，能否进一步提高最低效率并降低最大 PDL？</p>
+ <details><summary>数学联系 · 从一元函数到多元函数</summary><p>固定其他尺寸后，平均效率可以写成一元函数 f(h₂)。五个尺寸都可变时，它就变成多元函数 F(w, h₁, h₂, h₃, β)。回顾实验二的梯度下降法，怎样选择搜索方向？怎样检查新方案满足几何约束和性能要求？</p></details>
+ <p><b>下一步</b>　借助 AI 制订五参数联合优化方案，再用独立验证判断能否通过验收。</p>`
+}
+function manualHeight4(){
+ $('#height').value=d.h
+ $('#hv').textContent=d.h+' nm'
+ $('#manualShape').innerHTML=heightFigure4(d.h)
+ $('#manualRead').innerHTML=heightRead4(d.h)
+ $('#trialHint4').textContent=trialHint4()
+}
+let heightTimer4
+function stopHeight4(){clearInterval(heightTimer4);heightTimer4=undefined}
+function drawHeight4(index,n=111){
+ const h=heightRows[index][0]
+ $('#scanShape').innerHTML=heightFigure4(h)
+ $('#scanRead').innerHTML=heightRead4(h)
+ $('#hValue').textContent=h+' nm'
+ $('#hCursor').value=h
+ $('#hCount').textContent=n+' / 111'
+ $('#scanPlots').innerHTML=heightPlot4(index,n,false)+heightPlot4(index,n,true)
+}
+function bindHeight4(){
+ if(d.scan)drawHeight4((d.h-900)/5)
+ const cursor=$('#hCursor')
+ cursor.oninput=ev=>{ev.stopPropagation();if(!cursor.disabled)drawHeight4((+cursor.value-900)/5)}
+ $('#heightDiscussion').onclick=ev=>{
+  const h=ev.target.closest('[data-jump-height]')?.dataset.jumpHeight
+  if(h){drawHeight4((+h-900)/5);$('#heightStage').scrollIntoView({block:'center'})}
+ }
+}
+function startHeight4(){
+ if(!d.scan&&d.trials.length<3){$('#heightHint').textContent='请先记录三个不同的高度，还差 '+(3-d.trials.length)+' 个。';return}
+ stopHeight4()
+ const stage=$('#heightStage'),discussion=$('#heightDiscussion'),pause=$('#hPause'),finish=$('#hFinish'),cursor=$('#hCursor')
+ let j=0
+ stage.hidden=false;discussion.hidden=true;pause.hidden=false;finish.hidden=false;cursor.disabled=true
+ pause.textContent='暂停'
+ $('#heightHint').textContent='正在播放预计算数据'
+ const end=()=>{
+  stopHeight4();d.scan=true;save()
+  pause.hidden=true;finish.hidden=true;cursor.disabled=false
+  drawHeight4(110)
+  discussion.innerHTML=heightDiscussion4();discussion.hidden=false
+  $('#heightHint').textContent='扫描完成，拖动游标比较不同高度。'
+  const scan=$('[data-g="scan"]')
+  if(scan)scan.textContent='重新播放扫描'
+ }
+ const advance=()=>{
+  if(i!==3||stage.isConnected===false){stopHeight4();return}
+  if(++j>=110)end();else drawHeight4(j,j+1)
+ }
+ pause.onclick=()=>{
+  if(heightTimer4!==undefined){stopHeight4();pause.textContent='继续';$('#heightHint').textContent='已暂停'}
+  else{heightTimer4=setInterval(advance,75);pause.textContent='暂停';$('#heightHint').textContent='正在播放预计算数据'}
+ }
+ finish.onclick=end
+ drawHeight4(0,1)
+ stage.scrollIntoView?.({block:'center'})
+ if(globalThis.matchMedia?.('(prefers-reduced-motion: reduce)').matches)end()
+ else heightTimer4=setInterval(advance,75)
+}
 function step(){
  switch(i){
  case 0:return introPath()
  case 1:return buildLesson4()
  case 2:return assess4()
- case 3:return `<p>保持底宽 790 nm、底层 180 nm、顶层 220 nm 和底角 82.7°。先选两个不同高度试算，再看完整曲线。预测一下，最高的梯形会表现最好吗？</p>
- <div class="gn"><label>中层高度 h₂　<output id="hv">${d.h} nm</output><input id="height" type="range" min="900" max="1450" step="5" value="${d.h}"></label><div class="actions">${[1000,1100,1200,1300].map(h=>button(h,h+' nm',true)).join('')}${button('add','记录本次试算')}${button('scan','扫描参数')}</div></div>
- ${d.trials.length?comparison(d.trials.map(h=>[h+' nm',data.scan.find(r=>r[0]===h).slice(1)])):''}
- ${d.scan?curves(data.scan,'中层高度（nm）')+'<div id="current4">'+comparison([['当前 '+d.h+' nm',data.scan.find(r=>r[0]===d.h).slice(1)]])+`</div><p>绿色与橙色曲线都不低于 90%，且右图最大 PDL 不超过 0.15 dB 时，才满足基本目标。拖动滑块核对具体读数。</p>`:''}
- <small>预计算扫描 · 900–1450 nm，间隔 5 nm，每个高度取 9 × 7 个工况。第 6 步在密网格上复核。</small>`
+ case 3:return heightLesson4()
  case 4:return `<p>每个尺寸只选 20 个值，全部组合也很难逐一试算。先向 AI 说明目标，再用物理计算检验建议。</p><label>可编辑的提问模板<textarea id="prompt" rows="4">${e(d.prompt)}</textarea></label>${button('copy','复制提问',true)} <small>粘贴到你使用的 AI 工具中。网页不会自动发送内容。</small><label>记录 AI 建议与自己的选择理由<textarea id="ai" placeholder="AI 建议优先改善哪项指标？如何验证该建议？">${e(d.ai)}</textarea></label>
  <h3>选择设计策略</h3><div class="actions">${Object.entries(modes).map(([k,t])=>button(k,t,d.weight!==k)).join('')}</div><p>${{A:'兼顾最低效率、平均效率与最大 PDL。',B:'给两种偏振中较低的效率更大权重。',C:'给全工况的最大 PDL 更大权重。'}[d.weight]}权重表达偏好，实际结果仍要验证。</p><details><summary style="cursor:pointer">选读 · 优化器怎样比较两个方案？</summary><p>每次用 9 个工况计算最低效率、平均效率和最大 PDL。把效率写成 0 到 1 的小数，最小化 a(1 − 最低效率) + b(1 − 平均效率) + c × 最大 PDL / (5 dB)。5 dB 是评分尺度，不是验收上限。三种策略的权重 (a, b, c) 分别为 A (0.5, 0.2, 0.3)、B (0.7, 0.2, 0.1)、C (0.3, 0.2, 0.5)。各自从已有候选结构附近开始搜索，权重较大不保证该指标最终最优。</p></details>
  <div class="actions">${button('play','回放 30 代联合搜索') }${button('custom','从第 2 步尺寸实时优化',true)}</div><small>网页回放使用差分进化的预计算记录，每次用 9 个工况筛选。</small><div id="history">${historyView()}</div>`
@@ -507,7 +663,8 @@ function reportIssue(){
 }
 function report(){
  return ['实验四　人工智能辅助光栅设计','周期 1064 nm | 1525–1570 nm × 47°–55° | 空气侧正一级透射',
- '参数顺序　w / h₁ / h₂ / h₃ / β','初始　'+dimensions(start),'第 2 步探索　'+dimensions(d.x),'记录高度（nm）　'+d.trials.join('、'),
+ '参数顺序　w / h₁ / h₂ / h₃ / β','初始　'+dimensions(start),'第 2 步探索　'+dimensions(d.x),'平均效率趋势预测　'+(heightPredictions[d.prediction]||'未填写'),'记录高度（nm）　'+d.trials.join('、'),
+ ...d.trials.map(h=>'试算 '+h+' nm（63 个工况，TE 最低 / TM 最低 / 平均 / 最大 PDL）　'+summary(rowAt4(h).slice(1))),
  '波长探索　'+d.wave+' nm',...(d.trial?['第 2 步 63 点试算　'+summary(d.trial)]:[]),
  'AI 提问　'+d.prompt,'建议与判断　'+d.ai,'策略　'+modes[d.weight]+'　'+(d.source||''),'我的方案　'+(d.run?dimensions(d.run.at(-1).slice(1,6)):'待设计'),
  '基本目标　各工况 TE、TM ≥ 90%，PDL ≤ 0.15 dB。进阶目标　各工况 TE、TM ≥ 95%，PDL ≤ 0.05 dB。','独立验证　TE 最低 / TM 最低 / 平均效率 / 最大 PDL（dB）',...(d.verified?results().map(([k,v],j)=>k+'　'+summary(v)+'　'+coverageText4([data.initial,data.single,d.verified][j])):['待验证']),
@@ -543,17 +700,19 @@ function aiStudy4(step){
  return `<div class="ai-study noprint" style="margin:14px 0 18px;padding:12px 16px;border-left:3px solid #659980;border-radius:0 10px 10px 0;background:#f0f6f2;color:#344e46;font-size:15px;line-height:1.8"><span>${tips[step]}</span>${notice}</div>`
 }
 function show(){
+ stopHeight4()
  if(!$('#work4'))return
  progress()
- $('#work4').innerHTML=`${i>=1&&i<=5?task4(true):''}${i===0?pulseLesson():i<=2?'':'<h2>'+(i===6?'光栅设计实验报告':questions[i][0])+'</h2>'}${i<3?'':aiStudy4(i)}${i===6?finalView():step()}<p class="${pending?'gn':'bad'}" role="status" id="msg4">${pending||message}</p>${i===6?'':quiz()}`
+ $('#work4').innerHTML=`${i>=1&&i<=5?task4(true):''}${i===0?pulseLesson():i<=3?'':'<h2>'+(i===6?'光栅设计实验报告':questions[i][0])+'</h2>'}${i<4?'':aiStudy4(i)}${i===6?finalView():step()}<p class="${pending?'gn':'bad'}" role="status" id="msg4">${pending||message}</p>${i===6?'':quiz()}`
  if(i===0){bindPulse();bindPower4()}
  paint(i===2?data.initial:d.verified)
  if(i===2)bindAssess4()
+ if(i===3)bindHeight4()
  if(document.querySelector('#lab4')?.hasAttribute?.('data-submitted'))globalThis.courseAPI?.lockOptics?.()
 }
 function resetRun(){delete d.legacyRun;delete d.run;delete d.verified;delete d.source;invalidate(4,5)}
 function ready(){
- return [true,top(d.x)>=100,d.base,d.scan&&d.trials.length>=2,d.run&&d.ai.trim()&&d.prompt.trim(),d.verified][i]
+ return [true,top(d.x)>=100,d.base,d.scan&&(d.trials.length>=3||d.done[3]),d.run&&d.ai.trim()&&d.prompt.trim(),d.verified][i]
 }
 async function compute(action){
  if(action==='verify'&&d.legacyRun){message='当前是旧版方案。请在第 05 步重新搜索，再验证新方案。';show();return}
@@ -601,7 +760,8 @@ export function bindOptics(render,toast){
  if(t.name==='g4'){d.answer[i]=+t.value;invalidate(i);$('#feedback').textContent='';progress()}
  if(t.id==='wave'){d.wave=+t.value;$('#beam').innerHTML=beam()}
  if(t.dataset.x!=null){d.x[+t.dataset.x]=+t.value;t.nextElementSibling.textContent=t.value;$('#shape').innerHTML=liveUnit4(d.x);$('#checkWidth4').innerHTML=geometry4(d.x);delete d.trial;$('#trial').textContent='';invalidate(1);if(d.source==='实时优化')resetRun();progress();$('#feedback').textContent=''}
- if(t.id==='height'){d.h=+t.value;$('#hv').textContent=t.value+' nm';if(d.scan)$('#current4').innerHTML=comparison([['当前 '+d.h+' nm',data.scan.find(r=>r[0]===d.h).slice(1)]])}
+ if(t.id==='height'){d.h=+t.value;manualHeight4()}
+ if(t.name==='predict4'){d.prediction=+t.value;delete d.final}
  if(['ai','prompt','note'].includes(t.id)){
  if(t.id==='note'){
    const check=$('.course-link input[type=checkbox]')
@@ -619,9 +779,9 @@ export function bindOptics(render,toast){
  if(['trial','optimize','verify','custom'].includes(k))return compute(k==='custom'?'optimize':k)
  if(k==='restore'){d.x=[...start];delete d.trial;invalidate(1);if(d.source==='实时优化')resetRun()}
  if(k==='base')d.base=true
- if(/^\d+$/.test(k))d.h=+k
+ if(/^\d+$/.test(k)){d.h=+k;manualHeight4();save();return}
  if(k==='add'&&!d.trials.includes(d.h)){d.trials.push(d.h);invalidate(3)}
- if(k==='scan'){if(d.trials.length<2)message='请先记录两个不同的高度，再进行扫描。';else d.scan=true}
+ if(k==='scan')return startHeight4()
  if(k==='copy'){try{await navigator.clipboard.writeText(d.prompt);toast('提问已复制')}catch{$('#prompt').select();toast('请手动复制选中的文字')}return}
  if(k in modes&&k!==d.weight){d.weight=k;resetRun()}
  if(k==='play')return play()
@@ -629,7 +789,7 @@ export function bindOptics(render,toast){
  const q=questions[i]
  if(d.answer[i]==null)feedback='请先选择一项。'
  else if(d.answer[i]!==q[3])feedback='还需修改。正确答案为「'+q[2][q[3]]+'」。'+q[4]+' 请改选后重新提交。'
- else if(!ready())feedback='回答正确。'+['','请先调整为有效结构。','请先评价初始结构。','请先记录两个高度并扫描。','请填写提问和 AI 建议，并完成一次搜索。','请先完成独立验证。'][i]
+ else if(!ready())feedback='回答正确。'+['','请先调整为有效结构。','请先评价初始结构。','请先记录三个不同高度并完成扫描。','请填写提问和 AI 建议，并完成一次搜索。','请先完成独立验证。'][i]
  else if(i===4&&d.prompt.length+d.ai.length+1>50000)feedback='请将提问与建议缩短至合计 49999 个字符以内。'
  else {
    d.done[i]=true
