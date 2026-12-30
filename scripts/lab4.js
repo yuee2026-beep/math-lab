@@ -197,10 +197,83 @@ function bindPower4(){
   document.querySelector('#powerOut4').textContent='效率 '+n+'%　正一级透射功率 '+(n/100).toFixed(2)+' mW'
  }
 }
+function unitDrawing(x,array=false,annotate=false){
+ const [w,h1,h2,h3,beta]=x,H=h1+h2+h3,k=beta===90?0:1/Math.tan(beta*Math.PI/180)
+ const scale=array ? .069:Math.min(.205,240/H),cx=array?210:169,base=array?207:292
+ const a=z=>Math.max(0,w/2-z*k)*scale,y=z=>base-z*scale
+ const tip=k?w/(2*k):Infinity,end=Math.min(H,tip)
+ const ridge=[0,h1,h1+h2].map((z,j)=>{
+  if(z>=end)return ''
+  const t=Math.min(end,z+x[j+1])
+  return `<path d="M${-a(z)} ${y(z)}H${a(z)}L${a(t)} ${y(t)}H${-a(t)}Z" fill="${['#88b6c6','#146f69','#b2dce3'][j]}" stroke="#fff" stroke-width="${array ? .55:1}"/>`
+ }).join('')
+ const sub=`<rect x="12" y="${base}" width="396" height="38" rx="3" fill="#d4e6ed"/><text x="210" y="${base+25}" text-anchor="middle">半无限 SiO₂ 基底</text>`
+ const teeth=(array?[-2,-1,0,1,2]:[0]).map(j=>`<g transform="translate(${cx+j*1064*scale},0)" opacity="${j ? .65:1}">${ridge}</g>`).join('')
+ if(array)return `<svg viewBox="0 0 420 275" role="img" aria-label="五个周期的光栅截面，虚线框标出中间一个周期">${sub}${teeth}
+ <rect x="173.292" y="77" width="73.416" height="133" fill="none" rx="3" stroke="#b75022" stroke-width="2" stroke-dasharray="5 3"/>
+ <path d="M173.292 70V53m0 9h73.416m0 8V53" stroke="#b75022" fill="none" stroke-width="2"/>
+ <text x="210" y="39" text-anchor="middle" fill="#a3441d">一个周期 Λ = 1064 nm</text>
+ <text x="210" y="269" text-anchor="middle">虚线框内包含一条光栅脊和两侧的半个沟槽</text></svg>`
+ const l=cx-w*scale/2,r=cx+w*scale/2,theta=beta*Math.PI/180
+ const labels4=[0,h1,h1+h2].map((z,j)=>{
+  if(z>=end)return ''
+  const mid=(z+Math.min(z+x[j+1],end))/2,yy=[271,177,91][j]
+  return `<path d="M${cx+a(mid)} ${y(mid)} L303 ${yy}h12" fill="none" stroke="#53776c"/><text x="320" y="${yy+5}">${['h₁  SiO₂','h₂  TiO₂','h₃  SiO₂'][j]}</text>`
+ }).join('')
+ const info=annotate?`<path d="M22 15L108 85m-16 -2l16 2 -5 -15" stroke="#c45825" fill="none" stroke-width="3"/><text x="85" y="20">空气侧入射</text><text x="20" y="190">空气</text>
+ <path d="M${cx-532*scale} 42V292 M${cx+532*scale} 42V292" stroke="#ad4f24" stroke-dasharray="5 4" fill="none"/>`:
+ `<path d="M${l+21} 292 A21 21 0 0 0 ${l+21*Math.cos(theta)} ${292-21*Math.sin(theta)}" stroke="#984317" stroke-width="2" fill="none"/>
+ <text x="${l+23}" y="283" fill="#64300c">β</text>
+ <path d="M${l} 302v12m0 -6H${r}m0 -6v12" stroke="#245e58" fill="none"/><text x="${cx}" y="325" text-anchor="middle">w</text>
+ ${tip<=H?`<circle cx="${cx}" cy="${y(end)}" r="5" fill="#af411c"/><text x="${cx}" y="${y(end)-13}" text-anchor="middle" fill="#af411c">侧壁相交</text>`:`<path d="M${cx-a(H)} ${y(H)-6}v-10m0 5h${2*a(H)}m0 5v-10" fill="none" stroke="#99501f"/><text x="${cx}" y="${y(H)-22}" text-anchor="middle">顶宽 ${fmt(top(x))} nm</text>`}`
+ return `<svg viewBox="0 0 420 336" role="img" aria-label="${annotate?'从空气侧入射的单周期三层光栅':'当前尺寸对应的梯形光栅截面'}">${annotate?sub:'<rect x="12" y="292" width="396" height="41" fill="#d4e6ed"/>'}${teeth}${labels4}${info}</svg>`
+}
+function geometry4(x){
+ const width=top(x)
+ return `<div class="${width<100?'bad':'gn'}">${width<=0?'侧壁已相交，无法形成完整的梯形。':'当前顶宽 <b>'+fmt(width)+' nm</b>，'+(width<100?'小于 100 nm，未通过几何检查。':'满足顶宽 ≥ 100 nm 的要求。')}${width<100?'请增大底角或底宽，或减小总高度。':''}</div>`
+}
+function buildLesson4(){
+ return `<style>
+ #lab4 .build4 h2{font-size:clamp(19px,2vw,23px);line-height:1.45;margin:0 0 12px}
+ #lab4 .build4 .pair4{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:20px}
+ #lab4 .build4 .pair4 section{display:flex;flex-direction:column;min-width:0}
+ #lab4 .build4 .pair4 .scene{margin:auto 0 0;min-height:0;display:grid;align-items:center;padding:10px;aspect-ratio:1.25}
+ #lab4 .build4 .scene svg{font-size:16px;max-height:340px;width:100%;display:block}
+ #lab4 .build4 details{padding:10px 0;border-bottom:1px solid #dbe7de}
+ #lab4 .build4 summary{color:#265e50;font-weight:600;cursor:pointer}
+ #lab4 .build4 .part4{margin-top:24px}
+ #lab4 .build4 #shape{padding:12px;margin:0}
+ #lab4 .build4 #shape p{margin:5px 0;text-align:center}
+ #lab4 .build4 .split{grid-template-columns:minmax(0,1.1fr) minmax(0,1fr);gap:24px}
+ #lab4 .build4 .grow input{min-width:0;flex:1}
+ #lab4 .build4 .grow output{min-width:5ch;text-align:right}
+ @media(max-width:850px){#lab4 .build4 .pair4,#lab4 .build4 .split{grid-template-columns:minmax(0,1fr);gap:16px}#lab4 .build4 .pair4 .scene{aspect-ratio:auto}}
+ </style><div class="build4"><div class="pair4">
+ <section><h2>2.1　光栅长什么样？</h2>
+ <p>把上一环节用来分光的光栅沿垂直于刻线的方向切开，就能看到一排重复的凸起。相邻两个凸起中心之间的距离叫<b>周期</b>，本实验固定为 1064 nm。</p>
+ <div class="scene">${unitDrawing(start,true)}</div></section>
+ <section><h2>2.2　怎样建立光栅模型？</h2>
+ <p>放大虚线框。光从空气侧斜入射，沟槽中也是空气。基底上方的梯形从下往上依次是二氧化硅、二氧化钛和二氧化硅。</p>
+ <div class="scene">${unitDrawing(start,false,true)}</div></section></div>
+ <details><summary>选读 · 为什么只建一个周期？</summary><p>模型假设光栅沿横向无限重复，并用平面波照明。相邻周期内的光场只相差一个由入射方向决定的相位。计算时在单元两侧施加相应的周期边界条件，就能计入相邻单元的影响。有限光栅边缘的效应不在这个模型内。</p></details>
+ <details><summary>选读 · 为什么选这两种材料？半无限基底是什么意思？</summary><p>在本实验的波段，二氧化钛（TiO₂）的折射率高于二氧化硅（SiO₂）。光在不同材料中积累的相位不同，调节各层厚度可以改变光在各衍射方向上的功率分配。半无限表示把基底看作向下无限延伸，不考虑背面的反射。</p></details>
+ <h2 class="part4">2.3　哪些尺寸可以改变？</h2>
+ <p>上图保留初始结构作对照。下图可以调节<b>底宽 w、三层高度 h₁、h₂、h₃ 和底角 β</b>。先把底角调到 90°，观察侧壁和顶宽。恢复初始尺寸后，只增加中层高度，顶宽怎样变化？</p>
+ <div class="split"><div class="scene" id="shape">${liveUnit4(d.x)}</div><div>${controls()}<div class="actions">${button('restore','恢复初始尺寸',true)}${button('trial','试算我的结构')}</div><div id="trial">${d.trial?'63 点试算　'+summary(d.trial):''}</div></div></div>
+ <h2 class="part4">2.4　怎样判断结构是否合理？</h2>
+ <p>顶端太窄会增加加工难度。本实验规定顶宽至少为 <b>100 nm</b>。从初始尺寸出发，只把底角减到 75°，再尝试让结构重新满足要求。</p>
+ <div id="checkWidth4" role="status">${geometry4(d.x)}</div>
+ <details><summary>选读 · 顶宽是怎么算出来的？</summary><p>设总高度 H = h₁ + h₂ + h₃。每侧向内收缩的距离为 H / tan β，所以<b>顶宽 = w − 2H / tan β</b>。当 β = 90° 时，侧壁竖直，顶宽等于底宽。</p>${aiStudy4(1)}</details>
+ <p>通过几何检查后，还要看光能否高效地进入正一级透射方向。下一步将用初始结构评价光学性能。</p>
+ <details><summary>选读 · 当前尺寸如何用于后续计算？</summary><p>网页版可调节尺寸、观察顶宽。后续采用预计算数据，从初始结构出发。自定义尺寸实时优化请使用本机计算版。</p></details></div>`
+}
+function liveUnit4(x){
+ return unitDrawing(x)+'<p class="'+(top(x)<100?'bad':'gn')+'">'+(top(x)<=0?'侧壁相交，请调整尺寸':top(x)<100?'顶宽不足 100 nm':'顶宽满足要求')+'</p>'
+}
 function step(){
  switch(i){
  case 0:return introPath()
- case 1:return `<p>光从空气一侧照向光栅。每隔 1064 nm 重复一个三层梯形，沟槽中是空气。底层和顶层是二氧化硅（SiO₂），中层是二氧化钛（TiO₂）。先调底角，再改变高度，观察顶宽。</p><div class="split"><div class="scene" id="shape">${shape(d.x)}</div><div>${controls()}<div class="actions">${button('restore','恢复初始尺寸',true)}${button('trial','试算我的结构')}</div><div id="trial">${d.trial?'63 点试算　'+summary(d.trial):''}</div></div></div><p>网页版可调节尺寸、观察顶宽。后续采用预计算数据，从初始结构出发。自定义尺寸实时优化请使用本机计算版。</p>`
+ case 1:return buildLesson4()
  case 2:return `<p>波长 1525–1570 nm，入射角 47°–55°，任意组合。TE 的电场垂直于入射面，TM 的电场平行于入射面。光栅把光分到多个方向，零级沿普通折射方向，本实验只统计进入<b>正一级透射方向</b>的功率占比。</p>${rules}<p>初始尺寸（w、h₁、h₂、h₃、β）　${dimensions(start)}</p>${button('base','计算初始结构')}${d.base?comparison([['初始',metrics(data.initial)]])+maps(data.initial):''}<p>读取预先用 RCWA 电磁场求解器计算的 3003 个工况，现场统计各项指标。偏振差取同一工况下两种效率之差的绝对值，再找最大值。</p>`
  case 3:return `<p>保持底宽 790 nm、底层 180 nm、顶层 220 nm 和底角 82.7°。先选两个不同高度试算，再看完整曲线。预测一下，最高的梯形会表现最好吗？</p>
  <div class="gn"><label>中层高度 h₂　<output id="hv">${d.h} nm</output><input id="height" type="range" min="900" max="1450" step="5" value="${d.h}"></label><div class="actions">${[1000,1100,1200,1300].map(h=>button(h,h+' nm',true)).join('')}${button('add','记录本次试算')}${button('scan','扫描参数')}</div></div>
@@ -270,7 +343,7 @@ function aiStudy4(step){
 function show(){
  if(!$('#work4'))return
  progress()
- $('#work4').innerHTML=`${i===0?pulseLesson():'<h2>'+(i===6?'光栅设计实验报告':questions[i][0])+'</h2>'}${i===0?'':aiStudy4(i)}${i===6?finalView():step()}<p class="${pending?'gn':'bad'}" role="status" id="msg4">${pending||message}</p>${i===6?'':quiz()}`
+ $('#work4').innerHTML=`${i===0?pulseLesson():i===1?'':'<h2>'+(i===6?'光栅设计实验报告':questions[i][0])+'</h2>'}${i<2?'':aiStudy4(i)}${i===6?finalView():step()}<p class="${pending?'gn':'bad'}" role="status" id="msg4">${pending||message}</p>${i===6?'':quiz()}`
  if(i===0){bindPulse();bindPower4()}
  paint(i===2?data.initial:d.verified)
  if(document.querySelector('#lab4')?.hasAttribute?.('data-submitted'))globalThis.courseAPI?.lockOptics?.()
@@ -323,7 +396,7 @@ export function bindOptics(render,toast){
  if(pending){show();return}
  if(t.name==='g4'){d.answer[i]=+t.value;invalidate(i);$('#feedback').textContent='';progress()}
  if(t.id==='wave'){d.wave=+t.value;$('#beam').innerHTML=beam()}
- if(t.dataset.x!=null){d.x[+t.dataset.x]=+t.value;t.nextElementSibling.textContent=t.value;$('#shape').innerHTML=shape(d.x);delete d.trial;$('#trial').textContent='';invalidate(1);if(d.source==='实时优化')resetRun();progress();$('#feedback').textContent=''}
+ if(t.dataset.x!=null){d.x[+t.dataset.x]=+t.value;t.nextElementSibling.textContent=t.value;$('#shape').innerHTML=liveUnit4(d.x);$('#checkWidth4').innerHTML=geometry4(d.x);delete d.trial;$('#trial').textContent='';invalidate(1);if(d.source==='实时优化')resetRun();progress();$('#feedback').textContent=''}
  if(t.id==='height'){d.h=+t.value;$('#hv').textContent=t.value+' nm';if(d.scan)$('#current4').innerHTML=comparison([['当前 '+d.h+' nm',data.scan.find(r=>r[0]===d.h).slice(1)]])}
  if(['ai','prompt','note'].includes(t.id)){
  if(t.id==='note'){
