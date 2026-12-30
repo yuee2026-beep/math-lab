@@ -3,7 +3,7 @@ const localStorage=bridge.store;
 import {samples as data, checks} from './gratingData.js?v=pdl4-1';
 import {escapeHTML as e, downloadFile as dl} from './utils.js';
 import {icon} from './visuals.js';
-const ids=['intro','data','a','b','c','d','summary'], titles=['认识光通信','搭建光栅','评价性能','单参数优化','AI 辅助联合优化','独立验证','实验报告']
+const ids=['intro','data','a','b','c','d','summary'], titles=['认识光通信','搭建光栅','性能评价与分析','单参数优化','AI 辅助联合优化','独立验证','实验报告']
 const questions=[
 ['一根光纤，怎样把多路信号分开？','光栅在接收端起什么作用？',['放大所有信号','把不同波长的光分向不同通道','让所有光沿同一方向传播'],1,'不同波长的光经光栅后沿不同方向传播，接收器分别收集。'],
 ['哪些尺寸可以改变？','其他参数不变时，底角接近 90°，横截面更接近什么形状？',['矩形','三角形','圆形'],0,'侧壁逐渐竖直，顶宽接近底宽。'],
