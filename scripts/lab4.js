@@ -71,6 +71,78 @@ function curves(series,axis){
  return `<div><div>${keys.map(k=>`<b style="color:${colors[k]}">━ ${captions[k]} </b>`).join('')}${keys.length===1?'（百分点）':'（%）'}</div><svg viewBox="0 0 420 216">${[0,.25,.5,.75,1].map(t=>`<path d="M48 ${170-t*150}H395" stroke="#dce4dc"/><text x="40" y="${175-t*150}" text-anchor="end">${+(lo+t*(hi-lo)).toFixed(1)}</text>`).join('')}${keys.map(k=>`<polyline fill="none" stroke="${colors[k]}" stroke-width="2.6" points="${series.map((r,j)=>[48+347*j/Math.max(1,series.length-1),170-150*(r[k+1]*100-lo)/(hi-lo)].join(',')).join(' ')}"/>`).join('')}<text x="48" y="198">${series[0][0]}</text><text x="222" y="198" text-anchor="middle">${axis}</text><text x="395" y="198" text-anchor="end">${series.at(-1)[0]}</text></svg></div>`
  }).join('')}</div>`
 }
+// Experiment 4, 1.1. Keep the demonstration independent of quiz and report data.
+let pulseDraft='1011001', lastPulse='', pulseFrame=0
+function pulseLesson(){
+ return `<h2>1.1　光是怎样传递信息的？</h2>
+ <p>视频通话时，你的声音和画面会被编码成一串 0 和 1。它们怎样通过一根光纤到达对方？</p>
+ <p>试试最简单的办法。把时间分成等长的小段，每段传一位。<b>有光表示 1，无光表示 0</b>。接收器按相同的节拍读出数字。</p>
+ <section id="pulse4" aria-label="光脉冲传输演示">
+ <style>
+ #pulse4{background:#f2f7f3;border:1px solid #d6e6db;border-radius:14px;padding:clamp(12px,2vw,22px);margin:16px 0}
+ #pulse4 .ps-tools,#pulse4 .ps-read{display:flex;gap:10px;align-items:center;flex-wrap:wrap}
+ #pulse4 .ps-tools label{margin:0;font-weight:600}
+ #pulse4 input{width:15ch;max-width:100%;font:600 18px monospace;letter-spacing:.09em;color:#194e42;background:white;padding:9px;border:1px solid #97b6a8;border-radius:7px}
+ #pulse4 .ps-read{justify-content:space-between;font-size:14px}
+ #pulse4 .ps-read b{font:600 17px monospace;letter-spacing:.08em}
+ #pulse4 .ps-track{display:grid;grid-template-columns:auto 1fr auto;align-items:center;margin:12px 0 16px}
+ #pulse4 .ps-track span{padding:9px 8px;background:#1b514b;color:white;font-size:14px;border-radius:7px;white-space:nowrap}
+ #pulse4 .ps-fiber{position:relative;overflow:hidden;height:32px;background:#153a42;border-block:4px solid #8bbdb8}
+ #pulse4 .ps-fiber i{position:absolute;top:4px;height:16px;border:1px dashed #96b4b8;border-radius:4px}
+ #pulse4 .ps-fiber i.on{background:#ffd677;border:1px solid #fff6b3;box-shadow:0 0 9px #ffdf82}
+ #pulse4 .ps-fiber i[hidden]{display:none}
+ #pulse4 .ps-caption{text-align:center;font-size:13px;color:#46685e;margin-top:16px}
+ #pulse4 .ps-msg{font-size:14px;color:#225e4e;min-height:1.7em;margin-top:10px}
+ #pulse4 button:disabled{cursor:default}
+ #lab4 .opt-read{padding:11px 0;border-bottom:1px solid #e1eae4}
+ #lab4 .opt-read summary{color:#275c50;cursor:pointer;font-weight:600}
+ #lab4 .opt-read p{margin-bottom:0}
+ #lab4 .ps-next{margin-top:28px;padding-top:20px;border-top:1px solid #d6e6db}
+ @media(max-width:540px){#pulse4 .ps-track span{font-size:12px;padding:7px 4px}#pulse4 .ps-read{display:grid}}
+ </style>
+ <div class="ps-tools"><label for="pulseBits">数字信号</label><input id="pulseBits" type="text" inputmode="numeric" autocomplete="off" spellcheck="false" aria-describedby="pulseHint" value="${e(pulseDraft)}"><button class="btn btn-primary" type="button" id="pulseGo">发送信号</button><button class="btn btn-secondary" type="button" id="pulseReplay" ${lastPulse?'':'disabled'}>重新播放</button></div>
+ <small id="pulseHint">输入 1–12 位数字，只能使用 0 和 1。重新播放会重发上一次的序列。</small>
+ <div class="ps-caption">光纤传输　→　亮块表示有光，虚框表示无光的时间段</div>
+ <div class="ps-track" aria-hidden="true"><span>光发射器</span><div class="ps-fiber"></div><span>光接收器</span></div>
+ <div class="ps-read"><span>已发出　<b id="pulseTx">—</b></span><span>已接收　<b id="pulseRx">—</b></span></div>
+ <div class="ps-msg" role="status">点击「发送信号」，观察第一位数字何时到达接收端。</div>
+ </section>
+ <p><strong>观察与思考</strong>　把示例 1011001 中相邻的两个 0 改成 1，再发送一次。光脉冲怎样变化？接收器怎样区分连续两个 1？</p>
+ <details class="opt-read"><summary>选读 · 光纤通信系统由哪些部分组成？</summary><p><b>光发射器</b>按数字信号控制光的强弱。<b>光纤</b>引导光向远处传播。<b>光接收器</b>利用光电探测器把光信号转换成电信号，再按节拍判读每一位。</p></details>
+ <details class="opt-read"><summary>选读 · 实际光通信只用有光和无光表示信息吗？</summary><p>这里用亮和暗演示最简单的光强调制。实际系统中，暗的时候也可能有微弱的光。接收器可以根据强度阈值区分 0 和 1。更复杂的系统还会利用光的相位和偏振传递信息。</p></details>
+ <h2 class="ps-next">一根光纤，怎样把多路信号分开？</h2>`
+}
+function bindPulse(){
+ const block=document.querySelector('#pulse4')
+ if(!block?.querySelector)return
+ const get=s=>block.querySelector(s), input=get('#pulseBits'), replay=get('#pulseReplay'), msg=get('.ps-msg'), fiber=get('.ps-fiber'), tx=get('#pulseTx'), rx=get('#pulseRx')
+ input.oninput=()=>{pulseDraft=input.value;input.removeAttribute('aria-invalid')}
+ function send(bits){
+  cancelAnimationFrame(pulseFrame)
+  fiber.replaceChildren();tx.textContent=rx.textContent='—'
+  if(!/^[01]{1,12}$/.test(bits)){
+   msg.textContent='请只输入 0 和 1，长度为 1–12 位。';input.setAttribute('aria-invalid','true');input.focus();return
+  }
+  input.removeAttribute('aria-invalid');input.value=pulseDraft=lastPulse=bits;replay.disabled=false
+  const slots=6, period=470, ticks=Array.from(bits,b=>{const el=document.createElement('i');el.className=b==='1'?'on':'';el.hidden=true;el.style.width=(82/slots)+'%';fiber.appendChild(el);return el})
+  msg.textContent='正在传输，接收端会按发送顺序逐位读出。'
+  const start=performance.now()
+  function draw(now){
+   if(!block.isConnected)return
+   const t=Math.max(0,(now-start)/period)
+   ticks.forEach((node,j)=>{const x=t-j;node.hidden=x<0||x>=slots+1;node.style.left=((x-.91)*100/slots)+'%'})
+   const sent=Math.min(bits.length,Math.floor(t)+1), received=Math.max(0,Math.min(bits.length,Math.floor(t-slots)))
+   tx.textContent=bits.slice(0,sent)||'—';rx.textContent=bits.slice(0,received)||'—'
+   if(received===bits.length){msg.textContent='传输完成。接收端恢复了 '+received+' 位数字，与发送序列一致。';return}
+   pulseFrame=requestAnimationFrame(draw)
+  }
+  draw(start)
+ }
+ get('#pulseGo').onclick=()=>send(input.value.trim())
+ replay.onclick=()=>send(lastPulse)
+ input.onkeydown=ev=>{if(ev.key==='Enter'){ev.preventDefault();send(input.value.trim())}}
+}
+
 function step(){
  switch(i){
  case 0:return `<p>一根光纤可以同时传送多路信号，每一路使用不同的波长。接收端用光栅把它们分开，这叫波分解复用。</p><div class="split"><div class="scene"><div id="beam">${beam()}</div><label>拖动波长，观察虚线和接收位置<input type="range" min="1525" max="1570" step=".5" value="${d.wave}" id="wave"></label><small>入射角固定为 51°。示意图放大了方向差异，颜色用来区分红外波长。角度相对基底法线，负号表示偏向另一侧。</small></div><div><h3>设计要求</h3><p>让尽可能多的光进入指定的透射方向。假设光纤送来 1 mW 光功率，效率为 50% 时，目标方向只得到 0.5 mW。</p><div class="gn"><b>希望同时做到</b><p>① 更多光到达目标通道。<br>② 波长和角度改变时仍然高效。<br>③ 偏振改变时功率尽量稳定。</p></div><p>接下来先搭建结构，再用计算结果判断它能否胜任。</p></div></div>`
@@ -144,7 +216,8 @@ function aiStudy4(step){
 function show(){
  if(!$('#work4'))return
  progress()
- $('#work4').innerHTML=`<h2>${i===6?'光栅设计实验报告':questions[i][0]}</h2>${aiStudy4(i)}${i===6?finalView():step()}<p class="${pending?'gn':'bad'}" role="status" id="msg4">${pending||message}</p>${i===6?'':quiz()}`
+ $('#work4').innerHTML=`${i===0?pulseLesson():'<h2>'+(i===6?'光栅设计实验报告':questions[i][0])+'</h2>'}${aiStudy4(i)}${i===6?finalView():step()}<p class="${pending?'gn':'bad'}" role="status" id="msg4">${pending||message}</p>${i===6?'':quiz()}`
+ if(i===0)bindPulse()
  paint(i===2?data.initial:d.verified)
  if(document.querySelector('#lab4')?.hasAttribute?.('data-submitted'))globalThis.courseAPI?.lockOptics?.()
 }
@@ -190,6 +263,7 @@ export function bindOptics(render,toast){
  const root=document.querySelector('#lab4')
  const locked=()=>root.hasAttribute?.('data-submitted')
  root.oninput=ev=>{
+ if(ev.target.id==='pulseBits')return
  const t=ev.target
  if(locked())return
  if(pending){show();return}
