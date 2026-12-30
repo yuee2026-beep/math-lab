@@ -363,8 +363,9 @@ function assess4(){
  #lab4 .assess4 .miss{color:#a13c22;font-weight:bold}
  @media(max-width:540px){#lab4 .assess4 .scene{padding:6px}#lab4 .assess4 table{font-size:13px}#lab4 .assess4 th,#lab4 .assess4 td{padding:8px 3px}}
  </style>
- <h2>3.1　为什么要提高正一级衍射效率？</h2>
- <p>零级透射光沿普通折射方向传播。对本实验的周期和入射角，正一级透射光能在基底中传播，且不同波长的出射方向不同。我们把接收通道布置在这些方向上，所以希望更多光功率进入<b>正一级透射方向</b>。</p>
+ <h2>3.1　怎样让更多的光进入目标通道</h2>
+ <p>当光照射到光栅上时，光能量会分配到不同的衍射级次。零级透射光沿普通折射方向传播，而正一级透射光的传播方向随波长变化，使不同波长的光能够在空间上分离。</p>
+ <p>在本实验设计的波分解复用系统中，我们利用正一级透射光实现不同波长信号的分离与接收。因此，光栅设计的目标之一是<strong>使尽可能多的入射光能量集中到正一级透射方向，从而提高光信号的利用率，降低系统的插入损耗。</strong></p>
  <div class="scene"><svg viewBox="0 0 520 242" role="img" aria-label="入射光从左上方射到光栅，部分反射，透射光分向左下方的正一级和右下方的零级">
  <rect x="12" y="107" width="496" height="130" rx="7" fill="#deedf1"/>
  <text x="25" y="93">空气</text><text x="25" y="138">SiO₂ 基底</text>
