@@ -1,4 +1,5 @@
-import { mkdir, copyFile, readFile } from 'node:fs/promises'
+import { createHash } from 'node:crypto'
+import { writeFile, mkdir, copyFile, readFile } from 'node:fs/promises'
 import { dirname, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 const here = fileURLToPath(new URL('.',import.meta.url))
@@ -68,6 +69,12 @@ for(const path of ['config.json','assets/favicon.svg','assets/.nojekyll']){
 }
 await copyFile(join(dist,'assets/favicon.svg'),join(dist,'favicon.svg'))
 await copyFile(join(dist,'assets/.nojekyll'),join(dist,'.nojekyll'))
+// Refresh only the experiment 4 module when its contents change.
+const lessonPage = join(dist,'lab4.html')
+const lessonVersion = createHash('sha256').update(await readFile(join(dist,'src/lab4.js'))).digest('hex').slice(0,12)
+const lessonMap = JSON.stringify({imports:{'./src/lab4.js':'./src/lab4.js?v='+lessonVersion}})
+const lessonHTML = await readFile(lessonPage,'utf8')
+await writeFile(lessonPage,lessonHTML.replace('</head>','<script type="importmap">'+lessonMap+'</script></head>'))
 for(const path of Object.values(files)){
   if(!path.endsWith('.js')&&!path.endsWith('.html'))continue
   const file=join(dist,path)
