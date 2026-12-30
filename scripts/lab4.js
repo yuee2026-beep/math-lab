@@ -110,7 +110,7 @@ function pulseLesson(){
  <p><strong>观察与思考</strong>　把示例 1011001 中相邻的两个 0 改成 1，再发送一次。光脉冲怎样变化？接收器怎样区分连续两个 1？</p>
  <details class="opt-read"><summary>选读 · 光纤通信系统由哪些部分组成？</summary><p><b>光发射器</b>按数字信号控制光的强弱。<b>光纤</b>引导光向远处传播。<b>光接收器</b>利用光电探测器把光信号转换成电信号，再按节拍判读每一位。</p></details>
  <details class="opt-read"><summary>选读 · 实际光通信只用有光和无光表示信息吗？</summary><p>这里用亮和暗演示最简单的光强调制。实际系统中，暗的时候也可能有微弱的光。接收器可以根据强度阈值区分 0 和 1。更复杂的系统还会利用光的相位和偏振传递信息。</p></details>
- <h2 class="ps-next">一根光纤，怎样把多路信号分开？</h2>`
+ `
 }
 function bindPulse(){
  const block=document.querySelector('#pulse4')
@@ -143,9 +143,63 @@ function bindPulse(){
  input.onkeydown=ev=>{if(ev.key==='Enter'){ev.preventDefault();send(input.value.trim())}}
 }
 
+function introPath(){
+ return `<style>
+ #lab4 .path4{max-width:780px;margin:16px auto;padding:16px;background:#f3f8f6;border:1px solid #d5e7df;border-radius:14px}
+ #lab4 .wdm4{display:grid;grid-template-columns:auto 1fr auto;align-items:center;gap:8px;text-align:center;font-size:14px}
+ #lab4 .wdm4 b{font-size:14px}
+ #lab4 .wdm4 span{display:block;margin:7px 0;font-weight:600;line-height:1.6}
+ #lab4 .wdm4 .fiber4{background:#173d44;border-radius:30px;padding:6px 12px;display:grid;gap:4px;margin:7px 0}
+ #lab4 .fiber4 i{height:4px;border-radius:4px}
+ #lab4 .path4 input[type=range]{width:100%;accent-color:#116960;cursor:pointer}
+ #lab4 .power4{height:16px;background:#dbe3e2;border-radius:8px;overflow:hidden;margin:8px 0}
+ #lab4 .power4 div{height:100%;background:#138672}
+ #lab4 .path4 output{color:#135c52;font-weight:700}
+ #lab4 .path4 small{display:block;line-height:1.6;color:#49665e}
+ #lab4 #beam svg{width:100%;height:auto;display:block}
+ @media(max-width:500px){#lab4 .path4{padding:10px}#lab4 .wdm4,#lab4 .wdm4 b{font-size:12px}#lab4 .wdm4{gap:4px}}
+ </style>
+ <h2 class="ps-next">1.2　多路信号怎样共用一根光纤？</h2>
+ <p>刚才我们用光的强弱传送一串数字。如果三路信号要同时传送，可以让每一路使用不同的波长，再把它们合进同一根光纤。这就是<b>波分复用（WDM）</b>。</p>
+ <div class="path4"><div class="wdm4">
+ <div><b>发送端</b><span style="color:#226887">A · 1525 nm</span><span style="color:#116960">B · 1547.5 nm</span><span style="color:#a45123">C · 1570 nm</span></div>
+ <div><b>合波 → 同一根光纤 → 分波</b><div class="fiber4" aria-hidden="true"><i style="background:#78caff"></i><i style="background:#6ee4b6"></i><i style="background:#ffb46c"></i></div></div>
+ <div><b>接收端</b><span style="color:#226887">A · 1011</span><span style="color:#116960">B · 0101</span><span style="color:#a45123">C · 1100</span></div></div>
+ <small>三种颜色代表三个红外波长。每个波长携带各自的数字序列。</small></div>
+ <p>接收端需要按波长把各路信号分开，再分别读出数字。这一步叫<b>波分解复用</b>。</p>
+ <details class="opt-read"><summary>选读 · 直接用一个探测器读数会怎样？</summary><p>普通光强探测器同时收到三路光时，通常只能测到总功率。假设三路光亮时功率相同，只有 A 亮和只有 B 亮就会给出相同的读数。</p></details>
+ <h2 class="ps-next">1.3　光栅为什么能把不同波长的光分开？</h2>
+ <p>光栅表面有一排等间距的细小结构。各处传来的光波会相互叠加，在某些方向上彼此加强。入射角固定时，<b>不同波长的光在同一非零衍射级次上加强的方向不同</b>。</p>
+ <div class="path4"><div id="beam">${beam()}</div><label for="wave">拖动波长，观察黑点从哪个接收位置移向哪个位置。</label><input type="range" min="1525" max="1570" step=".5" value="${d.wave}" id="wave" aria-label="入射波长（nm）"><small>1525–1570 nm，入射角固定为 51°。图中放大了方向差异，透射角相对基底法线测量，负号表示偏向法线另一侧。</small></div>
+ <details class="opt-read"><summary>选读 · 为什么波长改变，加强的方向也会改变？</summary><p>把相邻结构看成两个同步的波源。光波沿某个方向传播时，若总相位差恰好对应一整轮振动，波峰就与波峰相遇。波长改变后，同样的光程差对应的振动周期数也会改变，因此要换一个方向才能再次满足这个条件。</p></details>
+ ${aiStudy4(0)}
+ <h2 class="ps-next">1.4　方向对了，接收端就能得到足够的光吗？</h2>
+ <p>光栅也会把一部分光反射回去，或送往其他透射方向。我们关心的是入射光功率中有多少进入<b>正一级透射方向</b>，这个比例就是本实验的衍射效率。</p>
+ <div class="path4"><label for="eff4">入射功率为 1 mW，试着把效率从 50% 调到 90%。</label>
+ <input id="eff4" type="range" min="0" max="100" value="50" aria-label="示例衍射效率（%）">
+ <div class="power4" aria-hidden="true"><div id="powerFill4" style="width:50%"></div></div>
+ <output for="eff4" id="powerOut4">效率 50%　正一级透射功率 0.50 mW</output>
+ <small>这里演示功率换算。实际效率由光栅结构和入射条件决定。</small></div>
+ <h2 class="ps-next">1.5　怎样判断光栅设计是否合格？</h2>
+ <p>不同通道的波长不同，入射角和光的偏振也可能变化。我们希望即使在最不利的条件下，目标方向仍能得到足够的光，且切换偏振时功率变化很小。</p>
+ <div class="gn"><b>基本目标</b>　在 1525–1570 nm 和 47°–55° 的任意组合下，TE、TM 两种偏振的正一级透射效率都要达到 <b>90%</b>，同一工况下两者相差不超过 <b>3 个百分点</b>。</div>
+ <details class="opt-read"><summary>选读 · TE 和 TM 是什么？为什么两项指标都要看？</summary><p>入射光的传播方向和光栅表面法线确定入射面。TE 的电场垂直于入射面，TM 的电场平行于入射面。光栅对二者的响应可能不同。例如，同一工况下 TE 为 96%、TM 为 91%，两者都超过 90%，但相差 5 个百分点，仍未达标。</p></details>
+ <details class="opt-read"><summary>选读 · 进阶挑战</summary><p>在相同工作范围内，把两种偏振的最低效率都提高到至少 95%，并把最大偏振差控制在 1 个百分点以内。</p></details>
+ <p><b>下一步</b>　固定光栅周期为 1064 nm，搭建三层梯形结构，看看底宽、三层高度和底角如何影响设计。</p>`
+}
+function bindPower4(){
+ const slider=document.querySelector('#eff4')
+ if(!slider)return
+ slider.oninput=ev=>{
+  ev.stopPropagation()
+  const n=Number(slider.value)
+  document.querySelector('#powerFill4').style.width=n+'%'
+  document.querySelector('#powerOut4').textContent='效率 '+n+'%　正一级透射功率 '+(n/100).toFixed(2)+' mW'
+ }
+}
 function step(){
  switch(i){
- case 0:return `<p>一根光纤可以同时传送多路信号，每一路使用不同的波长。接收端用光栅把它们分开，这叫波分解复用。</p><div class="split"><div class="scene"><div id="beam">${beam()}</div><label>拖动波长，观察虚线和接收位置<input type="range" min="1525" max="1570" step=".5" value="${d.wave}" id="wave"></label><small>入射角固定为 51°。示意图放大了方向差异，颜色用来区分红外波长。角度相对基底法线，负号表示偏向另一侧。</small></div><div><h3>设计要求</h3><p>让尽可能多的光进入指定的透射方向。假设光纤送来 1 mW 光功率，效率为 50% 时，目标方向只得到 0.5 mW。</p><div class="gn"><b>希望同时做到</b><p>① 更多光到达目标通道。<br>② 波长和角度改变时仍然高效。<br>③ 偏振改变时功率尽量稳定。</p></div><p>接下来先搭建结构，再用计算结果判断它能否胜任。</p></div></div>`
+ case 0:return introPath()
  case 1:return `<p>光从空气一侧照向光栅。每隔 1064 nm 重复一个三层梯形，沟槽中是空气。底层和顶层是二氧化硅（SiO₂），中层是二氧化钛（TiO₂）。先调底角，再改变高度，观察顶宽。</p><div class="split"><div class="scene" id="shape">${shape(d.x)}</div><div>${controls()}<div class="actions">${button('restore','恢复初始尺寸',true)}${button('trial','试算我的结构')}</div><div id="trial">${d.trial?'63 点试算　'+summary(d.trial):''}</div></div></div><p>网页版可调节尺寸、观察顶宽。后续采用预计算数据，从初始结构出发。自定义尺寸实时优化请使用本机计算版。</p>`
  case 2:return `<p>波长 1525–1570 nm，入射角 47°–55°，任意组合。TE 的电场垂直于入射面，TM 的电场平行于入射面。光栅把光分到多个方向，零级沿普通折射方向，本实验只统计进入<b>正一级透射方向</b>的功率占比。</p>${rules}<p>初始尺寸（w、h₁、h₂、h₃、β）　${dimensions(start)}</p>${button('base','计算初始结构')}${d.base?comparison([['初始',metrics(data.initial)]])+maps(data.initial):''}<p>读取预先用 RCWA 电磁场求解器计算的 3003 个工况，现场统计各项指标。偏振差取同一工况下两种效率之差的绝对值，再找最大值。</p>`
  case 3:return `<p>保持底宽 790 nm、底层 180 nm、顶层 220 nm 和底角 82.7°。先选两个不同高度试算，再看完整曲线。预测一下，最高的梯形会表现最好吗？</p>
@@ -216,8 +270,8 @@ function aiStudy4(step){
 function show(){
  if(!$('#work4'))return
  progress()
- $('#work4').innerHTML=`${i===0?pulseLesson():'<h2>'+(i===6?'光栅设计实验报告':questions[i][0])+'</h2>'}${aiStudy4(i)}${i===6?finalView():step()}<p class="${pending?'gn':'bad'}" role="status" id="msg4">${pending||message}</p>${i===6?'':quiz()}`
- if(i===0)bindPulse()
+ $('#work4').innerHTML=`${i===0?pulseLesson():'<h2>'+(i===6?'光栅设计实验报告':questions[i][0])+'</h2>'}${i===0?'':aiStudy4(i)}${i===6?finalView():step()}<p class="${pending?'gn':'bad'}" role="status" id="msg4">${pending||message}</p>${i===6?'':quiz()}`
+ if(i===0){bindPulse();bindPower4()}
  paint(i===2?data.initial:d.verified)
  if(document.querySelector('#lab4')?.hasAttribute?.('data-submitted'))globalThis.courseAPI?.lockOptics?.()
 }
