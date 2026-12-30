@@ -89,6 +89,11 @@ const questions=[
 ['单参数扰动全部通过，能否保证多项同时偏差也通过？','不能，还需联合扰动检验','可以',0,'多项误差可能叠加，单因素分析只反映局部敏感性。']]
 let d={mode:'PDL-dB-v2',x:[790,180,1100,220,82.7],w:[50,20,30],n:48,notes:[],done:[],ans:[],pick:0,angle:2},busy=false,msg='',i
 try{Object.assign(d,JSON.parse(localStorage.getItem(key)))}catch{}
+if(d.ans[0]==null||d.quiz12){
+ d.quiz12=true
+ questions[0]=['3003 个数值模拟工况全部达标，能否直接批量生产？','A. 已经满足所有指标，可以直接生产。','B. 只要增加采样点，就能保证实际器件达标。',2,'采样验收只覆盖指定模型和工况。还要检查求解收敛性、背面反射与制造公差，并用样品实测确认。','C. 还要检查计算精度、实际器件结构和加工偏差的影响。']
+}
+const option12=(q,j)=>q[j===2?5:j+1]
 let storageError=''
 function save(){
  try{localStorage.setItem(key,JSON.stringify(d));storageError=''}
@@ -179,7 +184,106 @@ function review5(){
 }
 function refreshReview5(){
  const el=$('#review5')
- if(el){el.innerHTML=review5();if(active5().rows)paint(active5().rows)}
+ if(el){$('#eng12').innerHTML=engineering12();el.innerHTML=review5();if(active5().rows)paint(active5().rows)}
+}
+
+let scene12=0,offset12=[0,0,0]
+const stages12=['理想模型','有限厚度基底','添加增透膜','引入加工偏差']
+const controls12=[['底宽 w',10,1,'nm'],['中层高度 h₂',10,1,'nm'],['底角 β',.2,.01,'°']]
+const film12=[482,169,182,115,232,182,396,274,445,252,432,126,533,710]
+const filmId5=film12.join(',')
+if(d.filmId5!==filmId5){
+ if(d.device||d.tol||d.done[5]){
+  delete d.device;delete d.tol;d.done[5]=false;d.final=null
+  msg='增透膜厚度已更新。请在第 06 步重新比较光谱和制造误差，并复核原有笔记。'
+ }
+ d.filmId5=filmId5
+}
+const words12=[
+ ['光进入基底后去了哪里？','实验四把石英基底看作半无限介质。正一级透射光进入基底后继续传播，模型中没有背面反射。','实际加工的石英基底可能无限厚吗？'],
+ ['背面多了一个界面','石英与空气的交界面会反射一部分光。返回的光再次遇到光栅，经过不同路径的光可能发生干涉，改变最终的透射效率。','进入石英基底的光功率，等于从器件背面射出的光功率吗？'],
+ ['让不同界面的反射光相互抵消','在基底背面交替沉积 TiO₂ 和 SiO₂。合适的折射率和厚度可以使反射光部分抵消，从而减少反射。','同一组膜层对所有波长、入射角和两种偏振的效果都相同吗？'],
+ ['图纸尺寸与加工尺寸','拖动滑块，比较虚线标出的设计轮廓与实线标出的加工轮廓。每次只改变一个参数，观察顶宽和侧壁怎样变化。','如果只能优先控制一项加工误差，你会选择哪一项？']
+]
+function ridge12(x,c,y,k,outline=false){
+ const half=z=>(x[0]/2-z/Math.tan(x[4]*Math.PI/180))*k
+ const pt=(z,r)=>[c+r*half(z),y-k*z].join(',')
+ let z=0
+ return (outline?[x[1]+x[2]+x[3]]:x.slice(1,4)).map((h,j)=>{
+  const a=z;z+=h
+  return `<polygon points="${pt(a,-1)} ${pt(a,1)} ${pt(z,1)} ${pt(z,-1)}" fill="${outline?'none':['#9acdd2','#257d78','#acd6db'][j]}" stroke="${outline?'#b85623':'#145953'}" stroke-width="${outline?2.5:1}" ${outline?'stroke-dasharray="6 4"':''}/>`
+ }).join('')
+}
+function tolerance12(){
+ const x=active5().x
+ const change=m=>x.map((v,j)=>v+m*([offset12[0],0,offset12[1],0,offset12[2]][j]))
+ const real=change(1)
+ let factor=8
+ while(factor>1&&(gratingTopWidth(change(factor))<5||change(factor)[4]>90||change(factor)[0]>=1064))factor--
+ const k=218/Math.max(...[x,change(factor)].map(v=>v[1]+v[2]+v[3]))
+ return `<svg viewBox="0 0 600 300" role="img" aria-label="设计与加工后的单周期截面叠加图"><rect x="90" y="253" width="420" height="32" fill="#d1e9eb"/>${ridge12(change(factor),300,253,k)}${ridge12(x,300,253,k,true)}
+ <path d="M20 63h40" stroke="#b85623" stroke-width="3" stroke-dasharray="6 4"/><text x="70" y="69">设计轮廓</text><path d="M20 97h40" stroke="#145953" stroke-width="3"/><text x="70" y="103">加工轮廓</text><text x="421" y="69">偏差放大 ${factor} 倍</text><text x="300" y="276" text-anchor="middle">石英基底</text></svg>
+ <div class="read12">实际顶宽　${fmt(gratingTopWidth(x))} → <b>${fmt(gratingTopWidth(real))} nm</b>　${gratingTopWidth(real)<100?'低于 100 nm 下限':real[4]>90?'底角超过设计范围':'按真实偏差计算'}</div>`
+}
+function device12(){
+ if(scene12===3)return tolerance12()
+ const x=active5().x,coated=scene12===2,finite=scene12>0,k=Math.min(.1,102/(x[1]+x[2]+x[3]))
+ const ray=(d,color,w=3)=>`<path d="${d}" stroke="${color}" fill="none" stroke-width="${w}" opacity=".32"/><path class="flow12" d="${d}" stroke="${color}" stroke-width="${w}" fill="none" marker-end="url(#${color.slice(1)})"/>`
+ return `<svg viewBox="0 0 640 366" role="img" aria-label="${stages12[scene12]}光路示意"><defs>${['#ba552b','#08786e','#8551a0'].map(c=>`<marker id="${c.slice(1)}" markerWidth="8" markerHeight="8" refX="6" refY="3" orient="auto" markerUnits="userSpaceOnUse"><path d="M0 0L7 3L0 6Z" fill="${c}"/></marker>`).join('')}<linearGradient id="fade12" x2="0" y2="1"><stop stop-color="#cfe6ec"/><stop offset="1" stop-color="#f6faf7"/></linearGradient></defs>
+ <rect x="24" y="144" width="550" height="${finite?132:204}" fill="${finite?'#cfe6ec':'url(#fade12)'}"/>
+ ${[-4,-3,-2,-1,0,1,2,3,4].filter(j=>Math.abs(j*1064*k)+x[0]*k/2<273).map(j=>ridge12(x,299+j*1064*k,144,k)).join('')}
+ <text x="32" y="27">空气</text><text x="443" y="25">空气侧入射</text>
+ ${ray('M442 31L299 144','#ba552b')}
+ <text x="40" y="177">${finite?'石英基底':'半无限石英基底'}</text>
+ ${finite?`<path d="M24 209l16 -4 16 8 16 -8 16 8 16 -4H574" fill="none" stroke="#f6faf7" stroke-width="9"/><path d="M582 145h12m-6 0v130m-6 0h12" stroke="#456970" fill="none"/><text transform="translate(613 209) rotate(90)" text-anchor="middle">858 μm</text>
+ ${coated?film12.map((v,j)=>`<rect x="24" y="${276+j*1.6}" width="550" height="1.6" fill="${j%2?'#aadce0':'#257d78'}"/>`).join(''):''}
+ ${ray('M299 144L225 276','#08786e')}${ray('M225 276L151 144L77 276','#8551a0',coated?1.5:3)}
+ ${ray('M225 276L139 352','#08786e')}<text x="36" y="343">出射光</text><text x="39" y="245">反射</text>
+ <text x="345" y="253">正一级透射光</text><text x="345" y="327">${coated?'14 层增透膜':'背面界面'} · 空气</text>`:
+ ray('M299 144L194 337','#08786e')+'<text x="316" y="233">正一级透射光</text><text x="316" y="263">向基底深处传播</text>'}</svg>`
+}
+function sceneBody12(){
+ const [h,p,q]=words12[scene12]
+ return `<h3>${h}</h3><p>${p}</p><div class="optic12" id="optic12">${device12()}</div>
+ ${scene12<3?`<small>橙色为入射光，绿色为透射光${scene12?'，紫色为反射光。折线处省略部分基底厚度':'。图中仅画出目标透射级次'}。光路和线宽仅作示意，不表示计算结果。</small>`:
+ controls12.map(([l,m,step,u],j)=>`<label class="adjust12">${l}<input type="range" min="${-m}" max="${m}" step="${step}" value="${offset12[j]}" data-offset="${j}"><output>${offset12[j]} ${u}</output></label>`).join('')+'<button class="btn btn-secondary" data-scene="reset">恢复设计尺寸</button>'}
+ ${scene12===2?`<details><summary>放大查看 14 层增透膜</summary><p>从空气向石英基底编号，条带高度按膜厚比例绘制。奇数层为 SiO₂（浅蓝），偶数层为 TiO₂（深绿），总厚度 ${(film12.reduce((a,b)=>a+b,0)/1000).toFixed(3)} μm。</p><center>石英基底 · 第 14 层</center><div class="stack12">${[...film12].reverse().map((v,j)=>`<div title="第 ${14-j} 层 · ${j%2?'SiO₂':'TiO₂'} · ${v} nm" style="height:${v*.052}px;background:${j%2?'#aadce0':'#257d78'}"></div>`).join('')}</div><center>第 1 层 · 空气</center><p>空气 → 石英基底（nm）　${film12.join('、')}</p></details>`:''}
+ <p class="gn"><b>想一想</b>　${q}</p>`
+}
+function slices12(n){
+ const x=active5().x,H=x[1]+x[2]+x[3],k=Math.min(134/H,118/x[0])
+ const width=z=>x[0]-2*z/Math.tan(x[4]*Math.PI/180)
+ return `<figure><svg viewBox="0 0 170 175" aria-hidden="true"><rect x="8" y="151" width="154" height="14" fill="#c8e4e6"/>${n?Array.from({length:n},(_,j)=>{
+ const z=H*(j+.5)/n,w=k*width(z)
+ return `<rect x="${85-w/2}" y="${151-k*H*(j+1)/n}" width="${w}" height="${k*H/n}" fill="${z<x[1]||z>x[1]+x[2]?'#acd6db':'#257d78'}" stroke="white" stroke-width=".5"/>`
+ }).join('')+ridge12(x,85,151,k,true):ridge12(x,85,151,k)}</svg><figcaption>${n?n+' 片':'原始梯形'}</figcaption></figure>`
+}
+function engineering12(){
+ return `<h2>1.2　通过数值验证，就可以加工了吗？</h2>
+ <p>工厂正在等你的设计图纸。交付之前，先把 1.1 中选定的光栅放到实际器件中，看看哪些条件发生了变化。</p>
+ <div class="nav12">${stages12.map((t,j)=>`<button type="button" data-scene="${j}" aria-pressed="${j===scene12}">0${j+1}　${t}</button>`).join('')}</div>
+ <div id="step12">${sceneBody12()}</div>
+ <h3>预测一下，哪项加工误差最值得优先控制？</h3><p>在底宽和中层高度各偏差 ±10 nm、底角偏差 ±0.2° 的条件下，哪一项最可能降低最低效率？第 06 步将用计算数据检验你的判断。</p>
+ <div class="predict12">${controls12.map(([label],j)=>`<label><input name="predict12" type="radio" value="${j}" ${d.predict12===j?'checked':''}> ${label}</label>`).join('')}</div>
+ <small id="saved12" role="status">${prediction12()}</small>
+ <h3>如果尺寸完全准确，计算就一定可靠吗？</h3>
+ <p>求解器用一叠矩形薄片近似连续的侧壁。比较下图中矩形边缘与设计轮廓的距离。</p>
+ <div class="cuts12">${[0,9,45].map(slices12).join('')}</div>
+ <p>切片越多，几何近似通常越细。但电磁场也只保留有限个空间谐波。怎样判断这两种近似对正一级效率的影响已经足够小？第 02 步将用 RCWA 检验。</p>
+ ${aiStudy5(0)}`
+}
+function prediction12(){
+ const label=controls12[d.predict12]?.[0]
+ return label?'1.2 加工预测 · 优先控制'+label:'尚未选择，可在 1.2 记录预测。'
+}
+function compare12(){
+ const t=d.tol
+ if(!t?.[0]||d.predict12==null)return ''
+ const low=r=>Math.min(r[0],r[1])
+ const impacts=[1,3,5].map((k,j)=>t[k]&&t[k+5]?{label:controls12[j][0],drop:low(t[0])-Math.min(low(t[k]),low(t[k+5]))}:null)
+ if(impacts.includes(null))return '部分扰动超出设计范围，无法完整比较三项预测。'
+ const worst=Math.max(...impacts.map(r=>r.drop))
+ return '在第 06 步选定的镀膜结构上，按 9 个工况下最低效率的降幅比较，'+impacts.map(r=>r.label+' '+pct(r.drop)+' 个百分点').join('，')+'。'+(worst>0?'降幅最大的是'+impacts.filter(r=>r.drop===worst).map(r=>r.label).join('、')+'。':'三项均未降低最低效率。')+'请核对本次结构与 1.1 的方案是否相同。'
 }
 
 function body(){
@@ -187,11 +291,10 @@ function body(){
  const selected=x?`<div class="gn">${names[d.pick]}　·　${dims(x)}</div>`:'<p>请先在「算法对比」中运行搜索并选定方案。</p>'
  if(i===0)return `<p>实验四的任务是为光纤通信系统设计一块三层透射光栅。调整底宽、三层高度和底角后，正一级透射效率和偏振相关损耗发生了怎样的变化？</p>
  <div id="review5">${review5()}</div>
- <div class="gn"><b>想一想</b>　即使 3003 个工况全部通过验收，你会直接把这组尺寸交给工厂加工吗？为什么？</div>
- ${aiStudy5(0)}
+
  <details><summary>选读 · 回顾三层梯形光栅的几何模型</summary><p>下方滑块用于实验五的初始结构探索，不会改写上方方案或实验四的记录。</p>
  <div class="split"><div class="scene" id="shape">${shape(d.x)}</div><div>${controls()}</div></div>
- <div class="gn">顶宽 = w − 2(h₁ + h₂ + h₃) / tan β　≥ 100 nm<br>周期 1064 nm，空气槽。SiO₂ 和 TiO₂ 的折射率分别取 1.4484 和 2.085。</div></details>`
+ <div class="gn">顶宽 = w − 2(h₁ + h₂ + h₃) / tan β　≥ 100 nm<br>周期 1064 nm，空气槽。SiO₂ 和 TiO₂ 的折射率分别取 1.4484 和 2.085。</div></details><section id="eng12">${engineering12()}</section>`
  if(i===1)return `<p>严格耦合波分析（RCWA）将梯形沿高度切成薄片，把每片的周期介电常数展开成傅里叶级数。保留 −M 到 M 阶，共 2M + 1 个空间谐波。</p>
  <div class="gn">${dims(d.x)}<br>波长取 1525、1547.5、1570 nm，入射角取 47°、51°、55°。三层分别切成 6、37、7 片。</div>
  <details><summary>展开推导与 Python 求解流程</summary><p>以脊中心为原点，占空比为 f。对一个周期内的矩形脊积分，得到 εₚ = δₚ₀ + (n² − 1) f sinc(pf)，其中 sinc(u) = sin(πu)/(πu)。构造 Aᵢⱼ = εᵢ₋ⱼ，把 n² 换成 n⁻² 得到 B。差频需覆盖 ±2M。</p>
@@ -209,18 +312,18 @@ print(v.min(axis=0), err.max())</pre>在本地 math-lab 目录中运行，可对
  ${compare()}${note(3,'比较下降速度和最终损失。你选择了哪个方案，为什么？')}`
  if(i===4)return selected+`<p>保持尺寸不变，将波长步长缩小至 0.5 nm，角度步长缩小至 0.25°。用 M = 9 和 50 片重新计算 91 × 33 个工况。密网格包含原来的 9 点，采样和求解精度都会影响结果。</p>${rules}<div class="actions">${x?btn('verify','读取 3003 个工况'):''}${d.verify?btn('csv','下载工况 CSV',true):''}</div>${verify()}${note(4,'指出最差波长和角度，并判断方案达到哪一级目标。')}`
  if(i===5)return selected+rules+`<p>保留空气侧从光栅入射的方向，将基底改为 858 μm 石英，背面出射到空气。比较裸衬底和背面镀膜两种情况。这里采用相干传播，M = 5、30 片，31 个波长 × 5 个角度仅用于抽样比较，可能漏掉厚基底的干涉条纹。</p>
- <details><summary>14 层增透膜参数</summary>从基底向空气依次交替使用 TiO₂ 和 SiO₂，厚度依次为 723、458、646、302、301、434、290、276、191、188、139、168、191、471 nm。</details>
+ <details><summary>14 层增透膜参数</summary>从空气向石英基底依次交替使用 SiO₂ 和 TiO₂，厚度依次为 ${film12.join('、')} nm。</details>
  <div class="actions">${x?btn('device','比较镀膜前后光谱'):''}</div>${device()}
- <h3>哪一项加工偏差影响最大？</h3><p>在镀膜结构上，每次只改变一个参数。尺寸偏差为 ±10 nm，底角偏差为 ±0.2°。用 9 个工况对照标称结构。</p>
- <div class="actions">${x?btn('tol','查看制造误差'):''}</div>${tol()}${note(5,'结合光谱和扰动结果，说明是否建议加工，以及还应补做哪些验证。')}`
+ <h3>哪一项加工偏差影响最大？</h3><div class="gn">${prediction12()}</div><p>在镀膜结构上，每次只改变一个参数。尺寸偏差为 ±10 nm，底角偏差为 ±0.2°。用 9 个工况对照标称结构。</p>
+ <div class="actions">${x?btn('tol','查看制造误差'):''}</div>${tol()}<p>${compare12()}</p>${note(5,'结合光谱和扰动结果，说明是否建议加工，以及还应补做哪些验证。')}`
  return `<div id="report"><p id="saved">已确认 ${count()} / 6　·　${d.final?'本机已保存 '+esc(d.final):'本机草稿'}</p>
  ${rules}<h3>初始结构与收敛性</h3>${dims(d.x)}${baseline()}<h3>目标函数与算法</h3>权重 ${d.w.join(' / ')}　每种算法 ${d.n} 次${compare()}${selected}
- <h3>独立验证</h3>${verify()}<h3>有限衬底与加工误差</h3>${device()}${tol()}
+ <h3>独立验证</h3>${verify()}<h3>有限衬底与加工误差</h3>${device()}${tol()}<p>${prediction12()}　${compare12()}</p>
  ${titles.slice(0,6).map((t,j)=>`<h3>${t}　${d.done[j]?'✓':'待确认'}</h3>${esc(responses5()[j])}<pre>${esc(d.notes[j])}</pre>`).join('')}</div>
  ${note(6,'总结设计取舍，并说明本次验证的局限。')}<div class="actions">${btn('submit','保存报告到本机')}${btn('download','下载报告',true)}${btn('print','打印 / 保存 PDF',true)}</div>`
 }
 function responses5(){
- return questions.map((q,j)=>d.ans[j]==null?'未作答':q[d.ans[j]+1])
+ return questions.map((q,j)=>d.ans[j]==null?'未作答':option12(q,d.ans[j]))
 }
 function reportText5(){
  const rows=['实验五 · 光栅逆向设计与工程优化（预计算回放）','已确认 '+count()+' / 6','初始结构 '+dims(d.x),'逐点验收：基本效率 ≥ 90%、PDL ≤ 0.15 dB；进阶效率 ≥ 95%、PDL ≤ 0.05 dB。两种偏振均须达标，要求达标率 100%。',
@@ -230,12 +333,14 @@ function reportText5(){
  d.opt?.forEach((o,j)=>line(names[j]+(j===d.pick?'（选定）':'')+' J='+o.loss.toFixed(6)+' '+dims(o.x),o.s))
  if(d.verify)rows.push(coverageText4(d.verify),'辅助指标：最大效率绝对差 '+pct(Math.max(...d.verify.map(([p,q])=>Math.abs(p-q))))+' 个百分点')
  if(d.verify)line('独立验证 '+d.verify.length+' 点',metrics(d.verify))
+ if(d.device||d.tol)rows.push('增透膜（空气到石英基底，nm） '+filmId5)
  d.device?.forEach((v,j)=>line((j?'14 层增透膜':'裸衬底')+' '+v.length+' 点',metrics(v)))
  d.tol?.forEach((v,j)=>{
   const label=j?labels[(j-1)%5]+(j>5?' +':' −')+(j%5?'10 nm':'0.2°'):'标称结构'
   if(v)line(label,v)
   else rows.push(label+' 超出设计范围或违反顶宽约束，已跳过')
  })
+ if(d.predict12!=null)rows.push(prediction12(),compare12())
  responses5().forEach((a,j)=>rows.push(titles[j]+(d.done[j]?'（已确认）':'（待确认）')+a,d.notes[j]||''))
  return [...rows,'总结',d.notes[6]||''].filter(Boolean).join('\n')
 }
@@ -252,7 +357,7 @@ function score(){
 }
 function aiStudy5(step){
  const tips=[
-  "请 AI 从加工工程师的角度提出一项质疑。对照表中的数据，哪些问题已经有答案，哪些还需要验证？",
+  "请 AI 扮演光学器件制造工程师，提出三个交付加工前必须确认的问题。哪些可以通过数值模拟回答？哪些需要实际测量？",
   "把相邻两档截断阶数的结果交给 AI，请它把能量守恒误差和正一级效率的变化分开列。哪一列能直接回答你关心的精度问题？",
   "请 AI 构造两个候选方案，一个平均效率更高，另一个最低效率更高。把自己的权重代入目标函数，算一算你更倾向于哪个方案。",
   "先让 AI 列出公平比较三种算法需要固定的条件。对照本轮的计算预算和初始设置，判断哪些结论只能用于这一次比较。",
@@ -281,7 +386,7 @@ function render(){
  <nav class="chapter-nav" aria-label="实验五学习步骤">${titles.map((t,j)=>`<a class="chapter ${i===j?'current':''} ${d.done[j]?'done':''}" href="#${j+1}" ${i===j?'aria-current="step"':''}>${j===6?'':`<span>${d.done[j]?'✓':'0'+(j+1)}</span>`}${t}</a>`).join('')}</nav>
  <section class="panel">${location.protocol==='file:'?'<div class="gn">当前为离线阅读模式。请双击同目录的「启动实验五.cmd」进入计算版。两种模式的记录分开保存。</div>':''}${task4(true)}<h2>${heads[i]}</h2>${i?aiStudy5(i):''}
  ${i>0&&i<6?` <div class="gn">网页版 · RCWA 预计算回放　支持三种算法和三档预算。可拖动滑块探索几何及评分，回放前请恢复默认尺寸和权重。自定义求解需使用本机计算版。<br>${btn('defaults','恢复默认尺寸和权重',true)}</div>`:''}<div id="storageError" role="alert" class="bad">${storageError}</div><div id="status" role="status" class="${busy?'gn':'bad'}">${esc(msg)}</div>${body()}
- ${q?`<div class="quiz"><h3>随堂检查 · ${q[0]}</h3>${[0,1].map(j=>`<label><input type="radio" name="answer" value="${j}" ${d.ans[i]===j?'checked':''}>${q[j+1]}</label>`).join('')}${btn('check',d.done[i]?'已确认 · 再次检查':'检查并确认完成')}<p id="feedback" role="status">${d.done[i]?q[4]:''}</p></div>`:''}</section>
+ ${q?`<div class="quiz"><h3>随堂检查 · ${q[0]}</h3>${(q[5]?[0,1,2]:[0,1]).map(j=>`<label><input type="radio" name="answer" value="${j}" ${d.ans[i]===j?'checked':''}>${option12(q,j)}</label>`).join('')}${btn('check',d.done[i]?'已确认 · 再次检查':'检查并确认完成')}<p id="feedback" role="status">${d.done[i]?q[4]:''}</p></div>`:''}</section>
  <div class="stage-navigation">${i?`<a href="#${i}">← ${titles[i-1]}</a>`:'<span></span>'}<a class="next-step" href="${i===6?home5+'#/home':'#'+(i+2)}">${titles[i+1]||'实验总览'} →</a></div>`
  if(i===0&&active5().rows)paint(active5().rows)
  else if((i===4||i===6)&&d.verify)paint(d.verify)
@@ -303,6 +408,20 @@ onhashchange=()=>{$('.sidebar').classList?.remove('is-open');if(!busy)msg='';ren
 document.oninput=({target:t})=>{
  if(busy)return
  if(!t.closest('#lab5')||t.id==='angle')return
+ if(t.dataset.offset!=null){
+  const j=+t.dataset.offset
+  offset12[j]=+t.value
+  t.nextElementSibling.textContent=t.value+' '+controls12[j][3]
+  $('#optic12').innerHTML=tolerance12()
+  return
+ }
+ if(t.name==='predict12'){
+  d.predict12=+t.value;d.final=null
+  const box=$('.course-link input[type=checkbox]')
+  if(box)box.checked=false
+  save();$('#saved12').textContent=prediction12()
+  return
+ }
  if(t.id==='blend5'){
   const ratio=+t.value/100,plan=active5()
   $('#morph5').innerHTML=shape(original5.map((v,k)=>v+(plan.x[k]-v)*ratio))
@@ -333,7 +452,7 @@ document.oninput=({target:t})=>{
 }
 document.onchange=({target:t})=>{
  if(!t.closest('#lab5')||busy)return
- if(t.id==='blend5')return
+ if(t.id==='blend5'||t.dataset.offset!=null||t.name==='predict12')return
  if(t.id==='angle')d.angle=+t.value
  else if(t.id==='budget'){clearFrom(3);d.n=+t.value}
  else if(!t.matches('input[type=range]'))return
@@ -344,6 +463,14 @@ function download(name,text){
 }
 $('#reset').onclick=()=>{if(!busy&&confirm('清空本浏览器的实验五记录？实验四不受影响。')){localStorage.removeItem(key);bridge.reset(5);;location.hash='1';location.reload()}}
 $('#lab5').onclick=async e=>{
+ if(e.target.dataset.scene!=null&&!busy){
+  const k=e.target.dataset.scene
+  if(k==='reset')offset12=[0,0,0]
+  else scene12=+k
+  document.querySelectorAll('#eng12 .nav12 button').forEach((b,j)=>b.setAttribute('aria-pressed',String(j===scene12)))
+  $('#step12').innerHTML=sceneBody12()
+  return
+ }
  if(e.target.dataset.review&&!busy){
   teacher5=e.target.dataset.review==='teacher'
   refreshReview5()
@@ -378,9 +505,10 @@ $('#lab5').onclick=async e=>{
    $('#status').scrollIntoView({block:'center'})
    try{
     const file=a==='base'?'base':a==='opt'?'opt'+d.n:d.n+'-'+d.pick
-    const r=await fetch(new URL('./rcwa5-'+file+'.json?v=pdl5-1',import.meta.url))
+    const r=await fetch(new URL('./rcwa5-'+file+'.json?v=film4530',import.meta.url))
     if(!r.ok)throw Error('HTTP '+r.status)
     const raw=await r.json()
+    if(['tol','device'].includes(a)&&raw.filmAirToQuartzNm?.join(',')!==filmId5)throw Error('膜层参数与回放数据不一致，请刷新页面。')
     const result=['base','opt'].includes(a)?raw:raw[a]
     if(!result)throw Error('数据不完整')
     d.mode='RCWA 预计算回放 · PDL-dB-v2'
