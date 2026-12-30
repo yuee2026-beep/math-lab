@@ -78,7 +78,7 @@ function paint(rows){
 }
 
 const key='mojing.grating5.pages.pdl.v2',names=['随机搜索','梯度下降','差分进化'],colors=['#116960','#bf602c','#5058a0']
-const titles=['设计回顾','RCWA 求解','目标函数','算法对比','独立验证','工程复核','实验报告']
+const titles=['工程设计与挑战','RCWA 求解','目标函数','算法对比','独立验证','工程复核','实验报告']
 const heads=['1.1　回顾实验四：我们已经完成了什么？','保留多少个空间谐波才够？','怎样让算法重视最差工况？','相同的计算预算，哪种算法表现更好？','锁定尺寸后，密集采样还能达标吗？','加上真实厚度和镀膜，结论会变吗？','我的光栅优化报告']
 const questions=[
 ['固定底宽和高度，增大底角会怎样？','顶宽减小','顶宽增大',1,'底角越接近 90°，两侧向内收缩得越少。'],
@@ -117,7 +117,7 @@ const verify=()=>d.verify?comparison([['搜索 · 9 点',choice().s],['复核 ·
 const tol=()=>d.tol?comparison(d.tol.flatMap((s,j)=>s?[[j?labels[(j-1)%5]+(j>5?' +':' −')+(j%5?'10 nm':'0.2°'):'标称结构',s]]:[]))+(d.tol.includes(null)?'<p>超出设计范围或违反顶宽约束的扰动已跳过，共 '+d.tol.filter(x=>!x).length+' 项。</p>':''):''
 function device(){
  if(!d.device)return ''
- return comparison(d.device.map((v,j)=>[j?'14 层增透膜':'裸衬底',metrics(v)]))+`<label>入射角　<select id="angle">${[47,49,51,53,55].map((v,j)=>`<option value="${j}" ${j===d.angle?'selected':''}>${v}°</option>`).join('')}</select></label><div class="plots">${d.device.map((v,k)=>`<div><h3>${k?'镀膜后':'裸衬底'} · 效率（%）</h3>${chart([0,1].map(p=>v.slice(d.angle*31,d.angle*31+31).map(r=>100*r[p])),['TE','TM'],'波长 / nm',1525,1570)}</div>`).join('')}</div>`
+ return comparison(d.device.map((v,j)=>[j?'背面增透膜':'裸衬底',metrics(v)]))+`<label>入射角　<select id="angle">${[47,49,51,53,55].map((v,j)=>`<option value="${j}" ${j===d.angle?'selected':''}>${v}°</option>`).join('')}</select></label><div class="plots">${d.device.map((v,k)=>`<div><h3>${k?'镀膜后':'裸衬底'} · 效率（%）</h3>${chart([0,1].map(p=>v.slice(d.angle*31,d.angle*31+31).map(r=>100*r[p])),['TE','TM'],'波长 / nm',1525,1570)}</div>`).join('')}</div>`
 }
 // Experiment 4 stays read-only. Use the platform's scoped store when signed in.
 const original5=[790,180,1100,220,82.7]
@@ -190,19 +190,20 @@ function refreshReview5(){
 let scene12=0,offset12=[0,0,0]
 const stages12=['理想模型','有限厚度基底','添加增透膜','引入加工偏差']
 const controls12=[['底宽 w',10,1,'nm'],['中层高度 h₂',10,1,'nm'],['底角 β',.2,.01,'°']]
-const film12=[482,169,182,115,232,182,396,274,445,252,432,126,533,710]
-const filmId5=film12.join(',')
+const filmId5='ar-v2'
+// Earlier drafts used the full recipe as the version marker.
+if(typeof d.filmId5==='string' && /^([0-9]+,){13}[0-9]+$/.test(d.filmId5))d.filmId5=filmId5
 if(d.filmId5!==filmId5){
  if(d.device||d.tol||d.done[5]){
   delete d.device;delete d.tol;d.done[5]=false;d.final=null
-  msg='增透膜厚度已更新。请在第 06 步重新比较光谱和制造误差，并复核原有笔记。'
+  msg='增透膜方案已更新。请在第 06 步重新比较光谱和制造误差，并复核原有笔记。'
  }
  d.filmId5=filmId5
 }
 const words12=[
  ['光进入基底后去了哪里？','实验四把石英基底看作半无限介质。正一级透射光进入基底后继续传播，模型中没有背面反射。','实际加工的石英基底可能无限厚吗？'],
  ['背面多了一个界面','石英与空气的交界面会反射一部分光。返回的光再次遇到光栅，经过不同路径的光可能发生干涉，改变最终的透射效率。','进入石英基底的光功率，等于从器件背面射出的光功率吗？'],
- ['让不同界面的反射光相互抵消','在基底背面交替沉积 TiO₂ 和 SiO₂。合适的折射率和厚度可以使反射光部分抵消，从而减少反射。','同一组膜层对所有波长、入射角和两种偏振的效果都相同吗？'],
+ ['镀膜后，背面反射怎样变化？','比较第 02 步和第 03 步的紫色光线。增透膜使不同界面的反射光部分抵消，减少返回光栅的光功率，让更多光从背面射出。','改变波长、入射角或偏振后，增透效果还会一样吗？'],
  ['图纸尺寸与加工尺寸','拖动滑块，比较虚线标出的设计轮廓与实线标出的加工轮廓。每次只改变一个参数，观察顶宽和侧壁怎样变化。','如果只能优先控制一项加工误差，你会选择哪一项？']
 ]
 function ridge12(x,c,y,k,outline=false){
@@ -236,18 +237,17 @@ function device12(){
  ${ray('M442 31L299 144','#ba552b')}
  <text x="40" y="177">${finite?'石英基底':'半无限石英基底'}</text>
  ${finite?`<path d="M24 209l16 -4 16 8 16 -8 16 8 16 -4H574" fill="none" stroke="#f6faf7" stroke-width="9"/><path d="M582 145h12m-6 0v130m-6 0h12" stroke="#456970" fill="none"/><text transform="translate(613 209) rotate(90)" text-anchor="middle">858 μm</text>
- ${coated?film12.map((v,j)=>`<rect x="24" y="${276+j*1.6}" width="550" height="1.6" fill="${j%2?'#aadce0':'#257d78'}"/>`).join(''):''}
+ ${coated?'<rect x="24" y="276" width="550" height="6" rx="2" fill="#338d7e"/>':''}
  ${ray('M299 144L225 276','#08786e')}${ray('M225 276L151 144L77 276','#8551a0',coated?1.5:3)}
- ${ray('M225 276L139 352','#08786e')}<text x="36" y="343">出射光</text><text x="39" y="245">反射</text>
- <text x="345" y="253">正一级透射光</text><text x="345" y="327">${coated?'14 层增透膜':'背面界面'} · 空气</text>`:
+ ${ray('M225 276L139 352','#08786e',coated?4:3)}<text x="36" y="343">出射光</text><text x="39" y="245">反射</text>
+ <text x="345" y="253">正一级透射光</text><text x="345" y="327">${coated?'背面增透膜':'背面界面'} · 空气</text>`:
  ray('M299 144L194 337','#08786e')+'<text x="316" y="233">正一级透射光</text><text x="316" y="263">向基底深处传播</text>'}</svg>`
 }
 function sceneBody12(){
  const [h,p,q]=words12[scene12]
  return `<h3>${h}</h3><p>${p}</p><div class="optic12" id="optic12">${device12()}</div>
- ${scene12<3?`<small>橙色为入射光，绿色为透射光${scene12?'，紫色为反射光。折线处省略部分基底厚度':'。图中仅画出目标透射级次'}。光路和线宽仅作示意，不表示计算结果。</small>`:
+ ${scene12<3?`<small>橙色为入射光，绿色为透射光${scene12?'，紫色为反射光。折线处省略部分基底厚度':'。图中仅画出目标透射级次'}。光路线宽仅示意相对变化，实际效率请在第 06 步查看。</small>`:
  controls12.map(([l,m,step,u],j)=>`<label class="adjust12">${l}<input type="range" min="${-m}" max="${m}" step="${step}" value="${offset12[j]}" data-offset="${j}"><output>${offset12[j]} ${u}</output></label>`).join('')+'<button class="btn btn-secondary" data-scene="reset">恢复设计尺寸</button>'}
- ${scene12===2?`<details><summary>放大查看 14 层增透膜</summary><p>从空气向石英基底编号，条带高度按膜厚比例绘制。奇数层为 SiO₂（浅蓝），偶数层为 TiO₂（深绿），总厚度 ${(film12.reduce((a,b)=>a+b,0)/1000).toFixed(3)} μm。</p><center>石英基底 · 第 14 层</center><div class="stack12">${[...film12].reverse().map((v,j)=>`<div title="第 ${14-j} 层 · ${j%2?'SiO₂':'TiO₂'} · ${v} nm" style="height:${v*.052}px;background:${j%2?'#aadce0':'#257d78'}"></div>`).join('')}</div><center>第 1 层 · 空气</center><p>空气 → 石英基底（nm）　${film12.join('、')}</p></details>`:''}
  <p class="gn"><b>想一想</b>　${q}</p>`
 }
 function slices12(n){
@@ -312,7 +312,6 @@ print(v.min(axis=0), err.max())</pre>在本地 math-lab 目录中运行，可对
  ${compare()}${note(3,'比较下降速度和最终损失。你选择了哪个方案，为什么？')}`
  if(i===4)return selected+`<p>保持尺寸不变，将波长步长缩小至 0.5 nm，角度步长缩小至 0.25°。用 M = 9 和 50 片重新计算 91 × 33 个工况。密网格包含原来的 9 点，采样和求解精度都会影响结果。</p>${rules}<div class="actions">${x?btn('verify','读取 3003 个工况'):''}${d.verify?btn('csv','下载工况 CSV',true):''}</div>${verify()}${note(4,'指出最差波长和角度，并判断方案达到哪一级目标。')}`
  if(i===5)return selected+rules+`<p>保留空气侧从光栅入射的方向，将基底改为 858 μm 石英，背面出射到空气。比较裸衬底和背面镀膜两种情况。这里采用相干传播，M = 5、30 片，31 个波长 × 5 个角度仅用于抽样比较，可能漏掉厚基底的干涉条纹。</p>
- <details><summary>14 层增透膜参数</summary>从空气向石英基底依次交替使用 SiO₂ 和 TiO₂，厚度依次为 ${film12.join('、')} nm。</details>
  <div class="actions">${x?btn('device','比较镀膜前后光谱'):''}</div>${device()}
  <h3>哪一项加工偏差影响最大？</h3><div class="gn">${prediction12()}</div><p>在镀膜结构上，每次只改变一个参数。尺寸偏差为 ±10 nm，底角偏差为 ±0.2°。用 9 个工况对照标称结构。</p>
  <div class="actions">${x?btn('tol','查看制造误差'):''}</div>${tol()}<p>${compare12()}</p>${note(5,'结合光谱和扰动结果，说明是否建议加工，以及还应补做哪些验证。')}`
@@ -333,8 +332,7 @@ function reportText5(){
  d.opt?.forEach((o,j)=>line(names[j]+(j===d.pick?'（选定）':'')+' J='+o.loss.toFixed(6)+' '+dims(o.x),o.s))
  if(d.verify)rows.push(coverageText4(d.verify),'辅助指标：最大效率绝对差 '+pct(Math.max(...d.verify.map(([p,q])=>Math.abs(p-q))))+' 个百分点')
  if(d.verify)line('独立验证 '+d.verify.length+' 点',metrics(d.verify))
- if(d.device||d.tol)rows.push('增透膜（空气到石英基底，nm） '+filmId5)
- d.device?.forEach((v,j)=>line((j?'14 层增透膜':'裸衬底')+' '+v.length+' 点',metrics(v)))
+ d.device?.forEach((v,j)=>line((j?'背面增透膜':'裸衬底')+' '+v.length+' 点',metrics(v)))
  d.tol?.forEach((v,j)=>{
   const label=j?labels[(j-1)%5]+(j>5?' +':' −')+(j%5?'10 nm':'0.2°'):'标称结构'
   if(v)line(label,v)
@@ -381,7 +379,7 @@ function render(){
  i=Math.max(0,titles.findIndex((_,j)=>location.hash==='#'+(j+1)))
  const q=questions[i]
  $('#side').innerHTML=['微分方程模型','梯度下降','有限差分','光栅优化','光栅工程优化'].map((t,j)=>`<a href="${urls5[j]||'#1'}" class="course-nav-item ${j===4?'selected':''}" ${j===4?'aria-current="page"':''}><span class="course-number">0${j+1}</span><span>实验${'一二三四五'[j]}<small>${t}</small></span><span class="nav-live-dot"></span></a>`).join('')
- $('#lab5').innerHTML=`<div class="course-heading"><div><a class="back-link" href="${home5}#/home">← 实验总览</a><div class="course-title-row"><span class="experiment-pill">实验五</span><span class="course-category">光通信 · 光栅优化强化版</span></div><h1>人工智能辅助的光栅逆向设计与工程优化</h1><p>从实验四的三层光栅出发，构建目标函数，比较算法，再验证设计能否经受加工偏差。</p></div>
+ $('#lab5').innerHTML=`<div class="course-heading"><div><a class="back-link" href="${home5}#/home">← 实验总览</a><div class="course-title-row"><span class="experiment-pill">实验五</span><span class="course-category">光通信 · 光栅优化强化版</span></div><h1>人工智能辅助的光栅逆向设计与工程优化</h1><p>从实验四的光栅设计出发，研究数值计算的精度、优化算法的性能以及实际加工条件对器件性能的影响。</p></div>
  <div class="course-progress"><div class="progress-text">实验进度<strong>${count()} / 6</strong></div><div class="progress-track"><span style="width:${count()*100/6}%"></span></div></div></div>
  <nav class="chapter-nav" aria-label="实验五学习步骤">${titles.map((t,j)=>`<a class="chapter ${i===j?'current':''} ${d.done[j]?'done':''}" href="#${j+1}" ${i===j?'aria-current="step"':''}>${j===6?'':`<span>${d.done[j]?'✓':'0'+(j+1)}</span>`}${t}</a>`).join('')}</nav>
  <section class="panel">${location.protocol==='file:'?'<div class="gn">当前为离线阅读模式。请双击同目录的「启动实验五.cmd」进入计算版。两种模式的记录分开保存。</div>':''}${task4(true)}<h2>${heads[i]}</h2>${i?aiStudy5(i):''}
@@ -505,10 +503,10 @@ $('#lab5').onclick=async e=>{
    $('#status').scrollIntoView({block:'center'})
    try{
     const file=a==='base'?'base':a==='opt'?'opt'+d.n:d.n+'-'+d.pick
-    const r=await fetch(new URL('./rcwa5-'+file+'.json?v=film4530',import.meta.url))
+    const r=await fetch(new URL('./rcwa5-'+file+'.json?v=ar-v2',import.meta.url))
     if(!r.ok)throw Error('HTTP '+r.status)
     const raw=await r.json()
-    if(['tol','device'].includes(a)&&raw.filmAirToQuartzNm?.join(',')!==filmId5)throw Error('膜层参数与回放数据不一致，请刷新页面。')
+    if(['tol','device'].includes(a)&&raw.coatingVersion!==filmId5)throw Error('镀膜方案与回放数据不一致，请刷新页面。')
     const result=['base','opt'].includes(a)?raw:raw[a]
     if(!result)throw Error('数据不完整')
     d.mode='RCWA 预计算回放 · PDL-dB-v2'
