@@ -330,6 +330,11 @@ body[data-experiment="1"] {
 @media(prefers-reduced-motion:reduce){#lab5 .flow12{animation:none}}
 
 #demo21 .ctrl21{display:flex;flex-wrap:wrap;align-items:center;gap:8px;margin:14px 0}
+#demo21 h4{margin:24px 0 8px;color:#09695f;font-size:1.08em}
+#demo21 .formula21{display:flex;flex-wrap:wrap;justify-content:center;gap:8px 30px;background:#f1f7fa;color:#183e54;padding:14px;border-radius:10px;font:1.12em/1.6 Cambria,serif;text-align:center}
+#demo21 .flow21{justify-content:center;padding:10px;background:#f3f9f7;border-radius:12px}
+#demo21 .flow21 button{font-weight:600}
+#demo21 .ctrl21:first-child{scroll-margin-top:110px}
 #demo21 .ctrl21 :is(button,select){font:inherit;font-size:14px;padding:7px 11px;border:1px solid #b6cfd1;border-radius:9px;background:white;color:#24545b;cursor:pointer;min-height:36px}
 #demo21 .ctrl21 button:is(:hover,[aria-pressed=true]){background:#086d62;color:white}
 #demo21 .grid21{display:grid;grid-template-columns:1.3fr 1fr;gap:16px;margin:16px 0}
@@ -344,6 +349,33 @@ body[data-experiment="1"] {
 #demo21 .paused21 .wave21{animation-play-state:paused}
 @keyframes travel21{to{stroke-dashoffset:-32}}
 @media(max-width:960px){#demo21 .grid21{grid-template-columns:1fr}}
+#lab5 .pair22{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,285px),1fr));gap:16px;margin:18px 0}
+#lab5 .pair22 section{border:1px solid #cde2e2;border-radius:14px;padding:16px;background:#f8fbfc;line-height:1.7}
+#lab5 .pair22 svg{display:block;width:100%;max-width:350px;margin:auto}
+#lab5 .pair22 small{display:block;color:#40606a}
+#lab5 .pair22 label{display:block;margin:12px 0;font-weight:600}
+#lab5 .pair22 input{display:block;width:100%;accent-color:#007c71}
+#lab5 .sub22{display:flex;gap:8px;flex-wrap:wrap;margin:16px 0}
+#lab5 .sub22 a{color:#07665d;border:1px solid #cce2e1;border-radius:20px;padding:5px 12px;text-decoration:none}
+#lab5 .sub22 a[aria-current]{color:white;background:#07665d}
+#lab5 .map41{max-width:650px;margin:auto}
+#lab5 .map41 svg,#lab5 .plots42 svg,#lab5 .shapes43 svg{display:block;width:100%;height:auto}
+#lab5 .plots42 svg{max-width:730px;margin:auto;font:14px system-ui;fill:#34516a}
+#lab5 .plots42{margin:18px 0;padding:14px;border:1px solid #d5e3e7;border-radius:14px;background:#fbfdfd}
+#lab5 .shapes43{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px;margin:18px 0}
+#lab5 .shapes43 figure{margin:0;padding:8px;border:1px solid #d4e4e3;border-radius:12px;text-align:center}
+@media(max-width:620px){#lab5 .shapes43{grid-template-columns:repeat(2,minmax(0,1fr))}}
+#lab5 #grid51,#lab5 #cross52{margin:12px auto;text-align:center;max-width:680px}
+#lab5 #grid51 svg,#lab5 #cross52 svg{display:block;width:100%;height:auto;margin:auto}
+#lab5 #cross52 svg{fill:#2a465c;font:14px system-ui}
+#lab5 [data-grid51][aria-pressed=true]{background:#087364;color:white}
+#lab5 #progress52 progress{accent-color:#087364;width:min(95%,320px)}
+@keyframes reveal51{from{opacity:.05;transform:translateY(6px)}to{opacity:1;transform:translateY(0)}}
+@media(prefers-reduced-motion:no-preference){#lab5 .dots51{animation:reveal51 .52s ease-out}}
+.decision63{display:block;padding:8px 12px;margin:6px 0;background:#f2f7f6;border-radius:8px;cursor:pointer}
+.impact62{display:flex;justify-content:space-between;margin-top:10px;font-size:14px}
+.bar62,.bar62 div{height:7px;border-radius:5px;background:#e3edeb}
+.extra63{margin:20px 0;padding:14px;background:#f3f7f9;border-radius:10px}
 </style><style id="reading-labs">@media screen {
 body:has(:is(#lab2,#lab4,#lab5,#tabs.chapter-nav)) {
   --bg:#f6f8f5; --ink:#193c33; --muted:#556e65; --line:#dce6df; --green:#176049;
@@ -441,4 +473,4 @@ body:has(:is(#lab2,#lab4,#lab5,#tabs.chapter-nav)) {
 <div class="app-body"><header class="topbar"><div class="topbar-left"><button id="menu5" class="icon-btn" aria-label="切换导航">☰</button><span class="topbar-root">课程空间　›</span>实验五</div><div class="topbar-actions"><button class="topbar-backup" id="backup5">草稿备份</button><button class="btn btn-secondary" id="reset">重新开始实验</button></div></header>
 <main id="lab5" class="course-page"></main><footer class="page-footer">人工智能辅助工程建模与优化设计虚拟仿真实验系统</footer></div>
 <dialog id="guideBox5" style="max-width:min(420px,90vw);border:1px solid #c8ded6;border-radius:16px;color:var(--ink);line-height:1.9"><h2>实验五使用指南</h2><p>先核对设计任务书，再按顺序完成六个环节。每一步都要回答随堂问题并确认。修改尺寸、权重或候选方案后，需要重新计算受影响的结果。</p><p>草稿备份可下载当前记录。请在实验报告页检查数据和总结。正式提交需从教学平台登录。</p><form method="dialog"><button class="btn btn-primary">知道了</button></form></dialog>
-<link rel="stylesheet" href="./src/platform.css"><script type="module" src="./src/lab5.js?v=rcwa21-1"></script></body></html>
+<link rel="stylesheet" href="./src/platform.css"><script type="module" src="./src/lab5.js?v=63a"></script></body></html>
