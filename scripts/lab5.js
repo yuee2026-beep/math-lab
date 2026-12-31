@@ -79,7 +79,7 @@ function paint(rows){
 
 const key='mojing.grating5.pages.pdl.v2',names=['随机搜索','梯度下降','差分进化'],colors=['#116960','#bf602c','#5058a0']
 const titles=['工程设计与挑战','RCWA 求解','目标函数','算法对比','独立验证','工程复核','实验报告']
-const heads=['1.1　回顾实验四：我们已经完成了什么？','保留多少个空间谐波才够？','怎样让算法重视最差工况？','相同的计算预算，哪种算法表现更好？','锁定尺寸后，密集采样还能达标吗？','加上真实厚度和镀膜，结论会变吗？','我的光栅优化报告']
+const heads=['1.1　回顾实验四：我们已经完成了什么？','2.1　计算机是怎样计算光栅衍射效率的？','怎样让算法重视最差工况？','相同的计算预算，哪种算法表现更好？','锁定尺寸后，密集采样还能达标吗？','加上真实厚度和镀膜，结论会变吗？','我的光栅优化报告']
 const questions=[
 ['固定底宽和高度，增大底角会怎样？','顶宽减小','顶宽增大',1,'底角越接近 90°，两侧向内收缩得越少。'],
 ['能量守恒误差很小，能说明正一级效率已经收敛吗？','不能，还要比较截断阶数','能，功率守恒就够了',0,'总功率守恒时，各级次之间的功率分配仍可能随截断阶数变化。'],
@@ -138,6 +138,185 @@ try{
  const saved=localStorage.getItem('mojing.grating.design.v2')
  if(saved){mine5=importFour5(JSON.parse(saved));if(!mine5)reason5='实验四记录中没有可用的优化参数。'}
 }catch{reason5='无法读取本机的实验四记录。'}
+// RCWA, real block representation of complex matrices. Propagate the
+// tangential field pair with a matrix exponential, renormalizing each slice.
+function solve21(x,w,a,tm){
+ const M=9,N=19,L=N*2,ns=1.4484,k0=2*Math.PI/w
+ const k=Array.from({length:N},(_,j)=>Math.sin(a*Math.PI/180)-(j-M)*w/1064)
+ const mat=(n,f)=>Array.from({length:n},(_,i)=>Float64Array.from({length:n},(_,j)=>f(i,j)))
+ const eye=n=>mat(n,(i,j)=>+(i===j))
+ function mul(A,B){
+  const n=A.length,C=Array.from(A,()=>new Float64Array(n))
+  for(let i=0;i<n;i++)for(let h=0;h<n;h++){
+   const v=A[i][h],r=B[h],c=C[i]
+   if(v)for(let j=0;j<n;j++)c[j]+=v*r[j]
+  }
+  return C
+ }
+ function inv(A){
+  const n=A.length,R=eye(n)
+  for(let i=0;i<n;i++){
+   let p=i
+   for(let j=i+1;j<n;j++)if(Math.abs(A[j][i])>Math.abs(A[p][i]))p=j
+   const v=A[p][i]
+   if(!(Math.abs(v)>1e-14))throw Error('singular')
+   for(const b of [A,R]){
+    const r=b[p];b[p]=b[i];b[i]=r
+    for(let j=0;j<n;j++)r[j]/=v
+   }
+   for(let j=0;j<n;j++)if(i!==j){
+    const t=A[j][i]
+    for(let h=0;h<n;h++){A[j][h]-=t*A[i][h];R[j][h]-=t*R[i][h]}
+   }
+  }
+  return R
+ }
+ function boundary(n){
+  return mat(L,(i,j)=>{
+   if(i%N!==j%N)return 0
+   const z=n*n-k[i%N]**2,b=Math.sqrt(Math.abs(z))/(tm?n*n:1)
+   return z<0?(i===j?b:0):i===j?0:i<j?-b:b
+  })
+ }
+ const Y=boundary(1),transfers=[]
+ let G=boundary(ns),z=0
+ for(const [h,n,count] of [[x[1],ns,6],[x[2],2.085,37],[x[3],ns,7]]){
+  const dz=h/count
+  for(let s=0;s<count;s++){
+   const f=(x[0]-2*(z+dz/2)/Math.tan(x[4]*Math.PI/180))/1064
+   z+=dz
+   const coeff=b=>mat(N,(i,j)=>i===j?1+b*f:b*Math.sin(Math.PI*(i-j)*f)/(Math.PI*(i-j)))
+   const A=coeff(n*n-1),D=tm?inv(coeff(1/(n*n)-1)):eye(N),B=tm?inv(A):null
+   const C=mat(N,(i,j)=>tm?k[i]*B[i][j]*k[j]-(i===j):(i===j?k[i]**2:0)-A[i][j])
+   // exp(k0 dz [0 D; C 0]) by scaling and squaring
+   const H=mat(L,(i,j)=>i<N&&j>=N?D[i][j-N]:i>=N&&j<N?C[i-N][j]:0)
+   let E=eye(L),term=E
+   for(let r=1;r<=16;r++){
+    term=mul(H,term)
+    let peak=0
+    for(let i=0;i<L;i++)for(let j=0;j<L;j++){
+     const t=term[i][j]*=k0*dz/(4*r)
+     E[i][j]+=t;peak=Math.max(peak,Math.abs(t))
+    }
+    if(peak<1e-15)break
+   }
+   E=mul(E,E);E=mul(E,E)
+   function block(b){
+    const R=mul(mat(L,(i,j)=>(i<N)===(j<N)?E[b+i%N][N+j%N]:0),G)
+    for(let i=0;i<L;i++)for(let j=0;j<N;j++)R[i][j+(i<N?0:N)]+=E[b+i%N][j]
+    return R
+   }
+   const U=inv(block(0))
+   G=mul(block(N),U);transfers.push({U,z,f,n})
+  }
+ }
+ const dot=(A,v)=>A.map(row=>row.reduce((t,b,j)=>t+b*v[j],0))
+ let u=dot(inv(mat(L,(i,j)=>G[i][j]+Y[i][j])),Y.map(r=>2*r[M]))
+ const power=(j,n,inc=0)=>((u[j]-inc)**2+u[N+j]**2)*Math.sqrt(n*n-k[j]**2)/(tm?n*n:1)/Math.sqrt(1-k[M]**2)
+ const p=[power(M,1,1),power(M+1,1)],field=[]
+ for(const {U,z,f,n} of transfers.reverse()){
+  field.push({z,f,n,u});u=dot(U,u)
+ }
+ p.push(power(M,ns),power(M+1,ns))
+ const err=Math.abs(p.reduce((s,b)=>s+b)-1)
+ if(!(err<1e-6))throw Error('energy')
+ return {p,err,field,k}
+}
+const demo21={w:1547.5,a:51,tm:0,opt:1,view:0,focus:0,paused:0,step:0}
+const cache21=new Map()
+function result21(x){
+ const {w,a,tm}=demo21,key=[...x,w,a,tm].join(',')
+ if(!cache21.has(key)){
+  if(cache21.size>=12)cache21.delete(cache21.keys().next().value)
+  cache21.set(key,solve21(x,w,a,tm))
+ }
+ return cache21.get(key)
+}
+function diagram21(x,r){
+ const {w,a,focus,paused}=demo21
+ const H=x[1]+x[2]+x[3],scale=100/H
+ const width=z=>(x[0]-2*z/Math.tan(x[4]*Math.PI/180))*124/1064
+ const ridges=[-2,-1,0,1,2].map(j=>[1,2,3].map(l=>{
+  const z=x.slice(1,l).reduce((s,v)=>s+v,0),y=215-z*scale,b=width(z)/2,c=width(z+x[l])/2,t=y-x[l]*scale
+  return `<path transform="translate(${250+124*j} 0)" d="M${-b} ${y}H${b}L${c} ${t}H${-c}Z" fill="${l===2?'#407a99':'#8bc6cd'}"/>`
+ }).join('')).join('')
+ function ray(j,dx,dy,label,color){
+  if(focus&&j>=0&&j!==3)return ''
+  const start=j<0?[250-dx,115-dy]:[j===1?154:250,j<2?115:215]
+  const end=[start[0]+dx,start[1]+dy]
+  const d='M'+start.join(' ')+' L'+end.join(' '),b=j<0?1:r.p[j],angle=Math.atan2(dy,dx)*180/Math.PI
+  return `<path d="${d}" stroke="${color}" stroke-width="${2+8*Math.sqrt(b)}" stroke-opacity=".63"/>
+  <path class="wave21" d="${d}" stroke="#fff" stroke-width="${1+5*Math.sqrt(b)}" stroke-dasharray="3 13"/>
+  <path transform="translate(${end.join(' ')}) rotate(${angle})" fill="${color}" d="M0 0L-12 -6V6Z"/>
+  <text x="${j<0?start[0]:end[0]}" y="${j<2?23:320}" text-anchor="middle" fill="${color}">${label}</text>`
+ }
+ const m=Math.sin(a*Math.PI/180)-w/1064,t=(v,n)=>v/Math.sqrt(n*n-v*v),v=Math.sin(a*Math.PI/180)
+ return `<svg viewBox="0 0 500 338" class="${paused?'paused21':''}" role="img" aria-label="光从空气斜入射，正一级透射向左下方，零级透射向右下方" style="font:bold 15px sans-serif">
+ <rect width="500" height="338" fill="#f4f9fc"/><rect y="215" width="500" height="123" fill="#deeff4"/>${ridges}
+ <path d="M250 32V305" stroke="#79929f" stroke-dasharray="4 4"/>
+ <g fill="#476576" font-size="13"><text x="12" y="100">空气</text><text x="12" y="242">石英</text></g>
+ ${ray(-1,81*t(v,1),81,'入射','#305777')}${ray(0,81*t(v,1),-81,'R₀','#955c2b')}${ray(1,81*t(m,1),-81,'R₊₁','#955c2b')}
+ ${ray(2,82*t(v,1.4484),82,'T₀','#42648c')}${ray(3,82*t(m,1.4484),82,'T₊₁','#007664')}</svg>`
+}
+// Reconstruct the scalar field at each slice entrance from 19 harmonics.
+function draw21(){
+ const canvas=$('#field21')
+ if(!canvas?.getContext)return
+ const {view,opt,tm}=demo21,x=opt?active5().x:original5,{field}=result21(x)
+ const ctx=canvas.getContext('2d'),height=field[0].z
+ for(let l=0;l<field.length;l++){
+  const {z,f,n,u}=field[l],y=300*(1-z/height),bottom=l+1<field.length?300*(1-field[l+1].z/height):300
+  for(let j=0;j<480;j++){
+   const pos=(j+.5)/480-.5
+   let color=n===2.085?'#23516e':'#80bcc6'
+   if(Math.abs(pos)>f/2)color='#edf5f8'
+   if(view===2){
+    let re=0,im=0
+    for(let h=0;h<19;h++){
+     const ph=2*Math.PI*(h-9)*pos,c=Math.cos(ph),s=Math.sin(ph)
+     re+=c*u[h]-s*u[h+19];im+=s*u[h]+c*u[h+19]
+    }
+    const v=Math.min(1,Math.hypot(re,im)/2)
+    color='rgb('+[Math.round(17+235*v*v),Math.round(46+189*v),Math.round(92+90*Math.sin(v*Math.PI)-30*v)]+')'
+   }
+   ctx.fillStyle=color;ctx.fillRect(j,Math.round(y),1,Math.round(bottom)-Math.round(y))
+  }
+ }
+}
+function panel21(){
+ const {w,a,tm,opt,view,paused,focus,step}=demo21,plan=active5(),label=plan===mine5?'我的实验四方案':'教师参考方案'
+ const x=opt?plan.x:original5
+ const buttons=(key,names)=>names.map((s,j)=>`<button type="button" data-demo="${key}" data-val="${j}" aria-pressed="${demo21[key]===j}">${s}</button>`).join('')
+ const select=(key,name,list)=>`<label>${name} <select data-demo="${key}">${list.map(v=>`<option ${demo21[key]===v?'selected':''}>${v}</option>`).join('')}</select></label>`
+ const pct=v=>(100*v).toFixed(3)+'%'
+ let r0,r1
+ try{r0=result21(original5);r1=result21(plan.x)}catch{return '<p role="alert">此工况求解失败，未显示效率。请切换工况重试。</p>'+select('w','波长',[1525,1547.5,1570])+select('a','角度',[47,51,55])}
+ const r=opt?r1:r0,delta=100*(r1.p[3]-r0.p[3])
+ const steps=['输入','切片','傅里叶展开','构造矩阵','匹配电磁场','计算功率']
+ const explain=[`输入五个几何参数、材料折射率和周期，再指定 ${w} nm、${a}°、${tm?'TM':'TE'} 偏振。`,'将三层梯形从下到上分别切成 6、37、7 片，每片用中点宽度近似。','把每片的周期介电常数和场写成空间谐波之和。M = 9 时，场保留 −9 到 +9 共 19 个分量。','把展开式代入麦克斯韦方程，得到描述各谐波相互耦合的矩阵。','沿厚度传播各片中的场，在界面上匹配切向电场与磁场。可用本征模求解，本演示用等价的矩阵指数传播。','按法向平均功率流归一化。倏逝波参与界面匹配，但不单独向远处输送功率。']
+ return `<p>实验四给出了正一级透射效率。现在让 1 mW 的光照到光栅上，追踪它的去向。保持波长和入射角不变，换一组结构，出射方向和功率各会怎样变化？</p>
+ <div class="ctrl21">${buttons('opt',['原始结构',label])}${select('w','波长 / nm',[1525,1547.5,1570])}${select('a','入射角 / °',[47,51,55])}${buttons('tm',['TE','TM'])}</div>
+ <div class="grid21"><div><div class="ctrl21">${buttons('view',['衍射方向','介电常数','电磁场'])}</div>
+ ${view===0?diagram21(x,r)+`<div class="ctrl21"><button data-demo="paused">${paused?'播放':'暂停'}</button><button data-demo="restart">重播</button><button data-demo="focus">${focus?'显示全部级次':'只看正一级透射'}</button></div><small>方向示意 · 线宽随功率增大，动画速度仅作示意。</small>`:`<canvas id="field21" width="480" height="300" aria-label="光栅单周期截面"></canvas><small>一个周期 1064 nm · 上方入射 · 横纵比例独立<br>${view===1?'相对介电常数 εᵣ = n²。浅灰为空气 1，浅蓝为 2.10，深蓝为 4.35。':'各片上表面的 '+(tm?'|Hᵧ|':'|Eᵧ|')+' / 入射场幅值。深蓝 0 → 青色 1 → 黄色 ≥ 2。亮度表示场幅值，不能直接读作效率。'}</small>`}
+ </div><div aria-live="polite"><b>${opt?label:'原始结构'} · ${tm?'TM':'TE'}</b>
+ <div class="big21">${pct(r.p[3])}</div>正一级透射效率 η₊₁ = P₊₁ / P入
+ ${r.p.map((v,j)=>`<div class="row21"><span>${['零级反射 R₀','正一级反射 R₊₁','零级透射 T₀','正一级透射 T₊₁'][j]}</span><b>${(1000*v).toFixed(2)} μW</b></div><div class="bar21"><div style="width:${100*v}%;background:${j===3?'#008675':j<2?'#b98145':'#6084a8'}"></div></div>`).join('')}
+ <p>总功率 ${(1000*r.p.reduce((a,b)=>a+b)).toFixed(3)} μW<br>守恒误差 |ΣR + ΣT − 1| = ${r.err.toExponential(2)}</p></div></div>
+ <div class="gn">同一工况下，原始结构 <b>${pct(r0.p[3])}</b> → ${label} <b>${pct(r1.p[3])}</b>，变化 <b>${delta>0?'+':''}${delta.toFixed(3)} 个百分点</b>。<br>浏览器实时 RCWA · M = 9 · 50 片 · 无损、半无限石英基底，不含背面反射。</div>
+ <details><summary>对照两组几何参数</summary>${table(['参数','原始结构',label],['底宽 / nm','h₁ / nm','h₂ / nm','h₃ / nm','底角 / °'].map((v,j)=>[v,original5[j],plan.x[j].toFixed(3)]))}</details>
+ <h3>知道衍射方向，就能算出效率吗？</h3>
+ <p>光栅方程 n sin θₘ = sin θ − mλ/Λ 给出方向。在当前工况，正一级透射角为 ${(Math.asin(r.k[10]/1.4484)*180/Math.PI).toFixed(2)}°。两组结构的周期 Λ 相同，所以这个角度相同。切换到“电磁场”，观察结构怎样改变场的分布。</p>
+ <p>严格耦合波分析（RCWA）从麦克斯韦方程求出各级次的场振幅，再计算功率。采用 e<sup>−iωt</sup> 约定，在无源介质中有</p>
+ <div class="gn">∇ × E = iωμH　　 ∇ × H = −iωεE<br>E 和 H 分别为电场和磁场，ω 为角频率，μ 为磁导率，ε 为介电常数。光栅的形状和材料决定了 ε 在空间中的分布。</div>
+ <div class="ctrl21">${buttons('step',steps.map((s,j)=>(j+1)+' '+s))}</div><p>${explain[step]}</p>
+ <details><summary>想一想，功率守恒能证明计算结果已经收敛吗？</summary><p>守恒只能检查总功率。改变截断阶数或切片数后，各级次之间的功率分配仍可能变化。接下来要跟踪目标级次的效率。</p></details>
+ <p><b>试着问 AI</b>　请用光栅方程解释为什么改变底宽能改变正一级透射效率，却不改变它的方向。再用上面的两组数据检查回答。</p>`
+}
+function refresh21(){
+ const el=$('#demo21')
+ if(el){el.innerHTML=panel21();if(demo21.view)draw21()}
+}
+
 const active5=()=>!teacher5&&mine5?mine5:reference5
 async function submitted5(api,request){
  const signal=AbortSignal.timeout(9000)
@@ -163,6 +342,7 @@ async function syncFour5(){
   reason5='没有找到可用的实验四方案。'
  }catch{reason5='暂时无法读取平台记录。'}
  if(i===0&&!busy)refreshReview5()
+ if(i===1&&!busy)refresh21()
 }
 function performance5(rows){
  if(!rows)return ['—','—','—','—','待验证']
@@ -295,7 +475,7 @@ function body(){
  <details><summary>选读 · 回顾三层梯形光栅的几何模型</summary><p>下方滑块用于实验五的初始结构探索，不会改写上方方案或实验四的记录。</p>
  <div class="split"><div class="scene" id="shape">${shape(d.x)}</div><div>${controls()}</div></div>
  <div class="gn">顶宽 = w − 2(h₁ + h₂ + h₃) / tan β　≥ 100 nm<br>周期 1064 nm，空气槽。SiO₂ 和 TiO₂ 的折射率分别取 1.4484 和 2.085。</div></details><section id="eng12">${engineering12()}</section>`
- if(i===1)return `<p>严格耦合波分析（RCWA）将梯形沿高度切成薄片，把每片的周期介电常数展开成傅里叶级数。保留 −M 到 M 阶，共 2M + 1 个空间谐波。</p>
+ if(i===1)return `<div id="demo21">${panel21()}</div><h3>延伸练习 · 保留多少个空间谐波才够？</h3>${aiStudy5(1)}${i>0&&i<6?` <div class="gn">网页版 · RCWA 预计算回放　支持三种算法和三档预算。可拖动滑块探索几何及评分，回放前请恢复默认尺寸和权重。自定义求解需使用本机计算版。<br>${btn('defaults','恢复默认尺寸和权重',true)}</div>`:''}<p>本练习使用下列基准尺寸，独立于上方的结构切换。</p><p>严格耦合波分析（RCWA）将梯形沿高度切成薄片，把每片的周期介电常数展开成傅里叶级数。保留 −M 到 M 阶，共 2M + 1 个空间谐波。</p>
  <div class="gn">${dims(d.x)}<br>波长取 1525、1547.5、1570 nm，入射角取 47°、51°、55°。三层分别切成 6、37、7 片。</div>
  <details><summary>展开推导与 Python 求解流程</summary><p>以脊中心为原点，占空比为 f。对一个周期内的矩形脊积分，得到 εₚ = δₚ₀ + (n² − 1) f sinc(pf)，其中 sinc(u) = sin(πu)/(πu)。构造 Aᵢⱼ = εᵢ₋ⱼ，把 n² 换成 n⁻² 得到 B。差频需覆盖 ±2M。</p>
  <p>K 的对角元为 sin θ − mλ/Λ。以 k₀z 为坐标，TE 的电场和 TM 的磁场分别满足 u″ = Qu，Q_TE = K² − A，Q_TM = B⁻¹(KA⁻¹K − I)。解 QW = W diag(μ)，以 exp(−k₀√μ Δz) 传播，逐界面匹配切向场，按法向功率流归一化。</p>
@@ -382,10 +562,11 @@ function render(){
  $('#lab5').innerHTML=`<div class="course-heading"><div><a class="back-link" href="${home5}#/home">← 实验总览</a><div class="course-title-row"><span class="experiment-pill">实验五</span><span class="course-category">光通信 · 光栅优化强化版</span></div><h1>人工智能辅助的光栅逆向设计与工程优化</h1><p>从实验四的光栅设计出发，研究数值计算的精度、优化算法的性能以及实际加工条件对器件性能的影响。</p></div>
  <div class="course-progress"><div class="progress-text">实验进度<strong>${count()} / 6</strong></div><div class="progress-track"><span style="width:${count()*100/6}%"></span></div></div></div>
  <nav class="chapter-nav" aria-label="实验五学习步骤">${titles.map((t,j)=>`<a class="chapter ${i===j?'current':''} ${d.done[j]?'done':''}" href="#${j+1}" ${i===j?'aria-current="step"':''}>${j===6?'':`<span>${d.done[j]?'✓':'0'+(j+1)}</span>`}${t}</a>`).join('')}</nav>
- <section class="panel">${location.protocol==='file:'?'<div class="gn">当前为离线阅读模式。请双击同目录的「启动实验五.cmd」进入计算版。两种模式的记录分开保存。</div>':''}${task4(true)}<h2>${heads[i]}</h2>${i?aiStudy5(i):''}
- ${i>0&&i<6?` <div class="gn">网页版 · RCWA 预计算回放　支持三种算法和三档预算。可拖动滑块探索几何及评分，回放前请恢复默认尺寸和权重。自定义求解需使用本机计算版。<br>${btn('defaults','恢复默认尺寸和权重',true)}</div>`:''}<div id="storageError" role="alert" class="bad">${storageError}</div><div id="status" role="status" class="${busy?'gn':'bad'}">${esc(msg)}</div>${body()}
+ <section class="panel">${location.protocol==='file:'?'<div class="gn">当前为离线阅读模式。请双击同目录的「启动实验五.cmd」进入计算版。两种模式的记录分开保存。</div>':''}${task4(true)}<h2>${heads[i]}</h2>${i>1?aiStudy5(i):''}
+ ${i>1&&i<6?` <div class="gn">网页版 · RCWA 预计算回放　支持三种算法和三档预算。可拖动滑块探索几何及评分，回放前请恢复默认尺寸和权重。自定义求解需使用本机计算版。<br>${btn('defaults','恢复默认尺寸和权重',true)}</div>`:''}<div id="storageError" role="alert" class="bad">${storageError}</div><div id="status" role="status" class="${busy?'gn':'bad'}">${esc(msg)}</div>${body()}
  ${q?`<div class="quiz"><h3>随堂检查 · ${q[0]}</h3>${(q[5]?[0,1,2]:[0,1]).map(j=>`<label><input type="radio" name="answer" value="${j}" ${d.ans[i]===j?'checked':''}>${option12(q,j)}</label>`).join('')}${btn('check',d.done[i]?'已确认 · 再次检查':'检查并确认完成')}<p id="feedback" role="status">${d.done[i]?q[4]:''}</p></div>`:''}</section>
  <div class="stage-navigation">${i?`<a href="#${i}">← ${titles[i-1]}</a>`:'<span></span>'}<a class="next-step" href="${i===6?home5+'#/home':'#'+(i+2)}">${titles[i+1]||'实验总览'} →</a></div>`
+ if(i===1&&demo21.view)draw21()
  if(i===0&&active5().rows)paint(active5().rows)
  else if((i===4||i===6)&&d.verify)paint(d.verify)
  if(busy)document.querySelectorAll('#lab5 :is(input,button,select,textarea)').forEach(e=>e.disabled=true)
@@ -404,6 +585,7 @@ function clearFrom(j){
 }
 onhashchange=()=>{$('.sidebar').classList?.remove('is-open');if(!busy)msg='';render();scrollTo(0,0)}
 document.oninput=({target:t})=>{
+ if(t.dataset.demo)return
  if(busy)return
  if(!t.closest('#lab5')||t.id==='angle')return
  if(t.dataset.offset!=null){
@@ -449,6 +631,7 @@ document.oninput=({target:t})=>{
  save()
 }
 document.onchange=({target:t})=>{
+ if(t.dataset.demo&&!busy){demo21[t.dataset.demo]=+t.value;refresh21();return}
  if(!t.closest('#lab5')||busy)return
  if(t.id==='blend5'||t.dataset.offset!=null||t.name==='predict12')return
  if(t.id==='angle')d.angle=+t.value
@@ -461,6 +644,19 @@ function download(name,text){
 }
 $('#reset').onclick=()=>{if(!busy&&confirm('清空本浏览器的实验五记录？实验四不受影响。')){localStorage.removeItem(key);bridge.reset(5);;location.hash='1';location.reload()}}
 $('#lab5').onclick=async e=>{
+ const control=e.target.dataset.demo
+ if(control){
+  if(busy||e.target.tagName!=='BUTTON')return
+  if(control==='paused'){
+   demo21.paused=1-demo21.paused
+   $('#demo21 svg').classList.toggle('paused21',!!demo21.paused)
+   e.target.textContent=demo21.paused?'播放':'暂停'
+   return
+  }
+  if(control==='restart')demo21.paused=0
+  else demo21[control]=control==='focus'?1-demo21.focus:+e.target.dataset.val
+  refresh21();return
+ }
  if(e.target.dataset.scene!=null&&!busy){
   const k=e.target.dataset.scene
   if(k==='reset')offset12=[0,0,0]
