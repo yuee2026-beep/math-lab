@@ -1573,14 +1573,14 @@ $('#lab5').onclick=async e=>{
      const j=method??d.pick
      if(d.w[0]!==.8||d.seed42!==42||d.source42!==0)throw Error('请恢复默认回放设置。')
      if(!cache[j]){
-      const r=await fetch(new URL('./rcwa5-'+d.n+'-'+j+'.json?v=63a',import.meta.url))
+      const r=await fetch(new URL('./rcwa5-'+d.n+'-'+j+'.json?v=63b',import.meta.url))
       if(!r.ok)throw Error('HTTP '+r.status)
       cache[j]=await r.json()
      }
      const data=cache[j]
-     if(String(data.opt.initial)!==String(original5)||String(a==='opt'?data.opt.initial:data.opt.x)!==String(x))throw Error('结构不匹配，请重新回放 4.2。')
-     if(a==='opt')return [data.opt]
-     if(extra.op==='verify5')return {block:extra.block,rows:data.verify.slice(extra.block*273,(extra.block+1)*273),searchRows:data.opt.searchRows}
+     if(String(data.opt[j].initial)!==String(original5)||String(a==='opt'?data.opt[j].initial:data.opt[j].x)!==String(x))throw Error('结构不匹配，请重新回放 4.2。')
+     if(a==='opt')return [data.opt[j]]
+     if(extra.op==='verify5')return {block:extra.block,rows:data.verify.slice(extra.block*273,(extra.block+1)*273),searchRows:data.opt[j].searchRows}
      if(a==='spectrum61')return data.spectra[d.angle]
      return data[a]
     }
@@ -1611,5 +1611,5 @@ $('#lab5').onclick=async e=>{
 syncFour5()
 render()
 
-bridge.readers[5]=(full=true)=>!full?{i,key}:({i,key,d,ready:count()===6&&!!d.notes[6]?.trim()&&!!d.base&&!!choice()&&!!d.verify&&!!d.device&&!!d.tol,report:reportText5(),responses:responses5(),issue:reportIssue5(),lock:lock5});
+bridge.readers[5]=(full=true)=>!full?{i,key}:({i,key,d:{...d,mode:'RCWA 预计算回放 · 权重为最低效率、平均效率、PDL（仅约束）',w:[...d.w,0]},ready:count()===6&&!!d.notes[6]?.trim()&&!!d.base&&!!choice()&&!!d.verify&&!!d.device&&!!d.tol,report:reportText5(),responses:responses5(),issue:reportIssue5(),lock:lock5});
 bridge.attach(bridge.config,bridge.student,5);
