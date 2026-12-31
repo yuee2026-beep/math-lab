@@ -16,7 +16,7 @@ async function api(path, body, raw = false, signal) {
   const response = await fetch(config.ilab.backendBaseUrl.replace(/\/$/,'') + path, { method:body === undefined ? 'GET':'POST', credentials:'omit', headers:{ ...(token() ? {Authorization:'Bearer '+token()}:{}), ...(body === undefined ? {} : {'Content-Type':'application/json'}) }, body:body === undefined ? undefined:JSON.stringify(body), signal:signal??AbortSignal.timeout(100000) });
   if (response.status === 401 && teacher) { teacher=null; view='queue'; metrics=null; changing=false; sessionStorage.removeItem(sessionKey); render(); }
   if (raw && response.ok) return response.text();
-  const data = await response.json(); if (!response.ok || !data.ok) throw new Error(data.message || '操作未完成。'); return data;
+  const data = await response.json(); if(path==='/api/teacher/ai'&&response.status===404)throw new Error('服务器尚未启用 AI 操作统计。学生声明可在各份报告中查看。'); if (!response.ok || !data.ok) throw new Error(data.message || '操作未完成。'); return data;
 }
 function environment() { return !config || !integrationReady(config) ? '后端尚未连接' : config.environment === 'mock' ? '本机模拟联调 · 不会上传真实 iLAB' : config.environment === 'sandbox' ? '官方沙箱 · 仅测试数据' : config.environment === 'pending' ? '项目 14447 · 等待 iLAB 授权' : 'iLAB 项目 14447'; }
 function header() { return `<header class="teacher-header"><a class="brand" href="../"><span class="brand-mark">ƒ</span><span><strong>工程建模与优化实验室</strong><small>教师工作台</small></span></a><div><span class="soft-badge">${e(environment())}</span>${teacher ? `<span>${e(teacher.displayName)}</span><button class="btn btn-quiet" data-action="change-password">修改密码</button><button class="btn btn-quiet" data-action="logout">退出登录</button>` : ''}</div></header>`; }

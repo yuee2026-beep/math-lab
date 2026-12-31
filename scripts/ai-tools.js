@@ -13,15 +13,22 @@ const when=at=>new Date(at).toLocaleString('zh-CN',{hour12:false});
 const key=c=>'ai-v1:'+c.n+':'+c.attemptId;
 let context, dialog, message, pending=Promise.resolve();
 const logs=new Map();
+let legacyBackend=false;
 const events=c=>logs.get(key(c))||[];
 function change(c,body){
   const job=pending.then(async()=>{
     if(c.locked)throw Error('实验已提交，不能继续修改。');
     let rows;
-    if(c.api.student){
-      const r=await callBackend(c.api.config,'/api/student/ai',{experimentId:c.n,attemptId:c.attemptId,...body},AbortSignal.timeout(12000));
-      rows=r.events;
-    }else{
+    if(c.api.student&&!legacyBackend){
+      try{
+        const r=await callBackend(c.api.config,'/api/student/ai',{experimentId:c.n,attemptId:c.attemptId,...body},AbortSignal.timeout(12000));
+        rows=r.events;
+      }catch(error){
+        if(error.status!==404)throw error;
+        legacyBackend=true;
+      }
+    }
+    if(!c.api.student||legacyBackend){
       rows=events(c).slice();
       if(body.action==='record')rows.push({...body,at:Date.now()});
     }
@@ -76,7 +83,7 @@ function showAsk(c,source,hint){
       else feedback(method==='app'?'如未安装豆包，请改用网页版。':'已复制。请在外部工具中粘贴并自行发送。');
       if(!copied&&method==='copy')return;
       if(method==='copy')await change(c,{action:'record',id,step:c.step,source,method,provider});
-      box.textContent='提交报告时可统一调整预计次数。';
+      box.textContent=legacyBackend?'服务器尚未启用操作记录。请在提交报告时核对本页估算。':'提交报告时可统一调整预计次数。';
     }catch(e){feedback('记录未保存。'+e.message+' 请在报告中核对并补充。')}
     finally{buttons.forEach(b=>b.disabled=false)}
   };
@@ -97,7 +104,7 @@ function finalCheck(c){
     const selected=new Set(reuse?old.names:names);
     const overrides=new Map((old.overrides||[]).map(m=>[m.provider,m]));
     const choices=Object.values(providers).slice(1).map(p=>p.name);
-    panel.innerHTML='<strong>AI 使用确认</strong><p>'+(failed?'暂时无法读取记录，请自行估算。':'按每次打开工具预估一次。')+'请计入站外提问和追问，扣除未发送的次数。未使用请填 0。</p>'+
+    panel.innerHTML='<strong>AI 使用确认</strong><p>'+(failed?'暂时无法读取记录，请自行估算。':legacyBackend?'服务器尚未启用操作记录，仅按本页操作估算。':'按每次打开工具预估一次。')+'请计入站外提问和追问，扣除未发送的次数。未使用请填 0。</p>'+
       '<label>预计提问次数<input name="calls" type="number" min="0" max="1000000" required></label>'+
       '<div class="aid-model-choice"><p>使用过的工具 · 可调整</p><div class="aid-options">'+choices.map(name=>'<button type="button" class="aid-btn" aria-pressed="'+selected.has(name)+'">'+name+'</button>').join('')+'</div>'+
       '<p class="aid-selected"></p><small>系统按公开型号预填，无法识别实际版本。若与所用工具不同，请展开修改。</small><details class="aid-edit"><summary>核对或修改模型与版本（选填）</summary><div></div></details><details><summary>其他在线工具（选填）</summary><input aria-label="其他工具" maxlength="100" placeholder="工具名称"></details><small>用途为本实验辅助学习。</small></div>';
