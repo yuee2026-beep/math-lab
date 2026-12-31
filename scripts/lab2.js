@@ -615,7 +615,7 @@ function aiStudy2(step){
   "选一个离直线较远的点，问 AI 怎样计算这个点的预测误差。训练一次后自己再算一遍，它和整体误差的变化方向相同吗？",
   '<div class="ai-use-notice"><strong>本次实验的 AI 使用声明</strong><br>善用 AI 辅助学习、分析问题和完成任务，是一项必备技能。请在使用 AI 的过程中保持独立思考，主动验证其给出的结果。<br>请如实填写 AI 使用情况，未使用时次数填 0。</div>'
 ]
- return `<div class="ai-study noprint" style="margin:14px 0 18px;padding:12px 16px;border-left:3px solid #659980;border-radius:0 10px 10px 0;background:#f0f6f2;color:#344e46;font-size:15px;line-height:1.8">${step===tips.length-1?tips[step]:'<span>'+tips[step]+'</span>'}</div>`
+ return `<div class="ai-study noprint" style="margin:14px 0 18px;padding:12px 16px;border-left:3px solid #659980;border-radius:0 10px 10px 0;background:#f0f6f2;color:#344e46;font-size:15px;line-height:1.8">${step===tips.length-1?tips[step]:'<span>'+tips[step]+'</span>'}<button type="button" data-aid="ask" class="aid-btn">使用本节提示提问 ↗</button></div>`
 }
 const fitTargets=[-3,-1,1,2,6]
 const fitNum=v=>String(+v.toFixed(5)).replace('-','−')

@@ -1,0 +1,47 @@
+.aid-dialog,.aid-pair,.aid-launch,.aid-review,.aid-table,.aid-cards{font:14px/1.65 system-ui,"Microsoft YaHei",sans-serif;color:#26473d;min-width:0;overflow-wrap:anywhere}
+dialog.aid-dialog{position:fixed;inset:0;margin:auto;width:min(620px,94vw);max-height:88dvh;overflow:auto;border:1px solid #d7e3dc;border-radius:18px;padding:0;background:white;box-shadow:0 14px 64px #12291f30}
+.aid-dialog::backdrop{background:#152f2866}
+.aid-dialog>header{position:sticky;top:0;display:flex;align-items:center;justify-content:space-between;background:#f3f7f3;padding:12px 22px;font-size:17px;z-index:2}
+.aid-body{padding:20px 22px}
+.aid-dialog p,.aid-pair p{font-size:13px;line-height:1.7;margin:9px 0;color:#50665f}
+.aid-dialog [role=status]:not(:empty){position:sticky;bottom:0;background:#eff5e8;padding:10px 22px;margin:0}
+.aid-launch{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-block:10px}
+button.aid-btn,.course-link button.aid-btn{display:inline-flex;align-items:center;justify-content:center;cursor:pointer;width:auto;min-height:34px;padding:7px 12px;font:600 13px/1.4 system-ui;color:#295447;border:1px solid #b8cec3;background:white;border-radius:8px}
+button.aid-btn.aid-primary,.course-link button.aid-primary{background:#285848;color:#fff;border-color:#285848}
+button.aid-btn:hover,.course-link button.aid-btn:hover{background:#193e33;color:white}
+.aid-options,.aid-fields,.aid-pair,.aid-cards{display:grid;gap:12px;margin:12px 0;grid-template-columns:repeat(2,minmax(0,1fr))}
+.aid-options{grid-template-columns:repeat(4,1fr)}
+.aid-pair,.aid-cards{grid-column:1/-1;width:100%;align-items:start;grid-template-columns:repeat(auto-fit,minmax(min(100%,275px),1fr))}
+.aid-cards{grid-template-columns:repeat(auto-fit,minmax(140px,1fr))}
+.aid-side,.aid-manual,.aid-pair>.ai-declaration,.aid-cards>*,.aid-review .aid-pair>*{min-width:0;border:1px solid #dae6de;border-radius:12px;padding:16px;background:white;margin:0}
+.aid-side,.aid-review .aid-pair>:first-child{background:#f3f7f3}
+.aid-fields,.aid-line,.aid-return:not(:empty){border-top:1px solid #dae6de;padding-top:12px;margin-top:14px}
+.aid-dialog label,.course-link .aid-manual label{display:block;font-size:13px;margin:6px 0}
+.aid-dialog :is(input,textarea,select),.course-link .aid-manual :is(input:not([type=checkbox]),textarea,select){display:block;box-sizing:border-box;width:100%;min-width:0;max-width:none;background:white;border:1px solid #bfd1c7;color:#203f36;font:14px/1.65 system-ui;border-radius:7px;padding:8px;margin:4px 0;height:auto}
+.aid-alert,.aid-pair .aid-alert{display:block;color:#824609;background:#fff4df;padding:10px 12px;border-radius:8px;margin:10px 0}
+.aid-table{overflow:auto;max-height:440px}
+.aid-table table{width:100%;border-collapse:collapse}
+.aid-table :is(th,td){padding:9px;border-bottom:1px solid #dee7e1;text-align:left;white-space:nowrap}
+.aid-cards strong{display:block;font-size:22px}
+@media(max-width:520px){.aid-options{grid-template-columns:1fr 1fr}.aid-fields{grid-template-columns:1fr}}
+@media print{.aid-dialog,.aid-launch,[data-aid]{display:none!important}}
+
+.aid-locked [data-aid=ask]{display:none}
+.aid-pair .ai-model-row{display:flex;flex-wrap:wrap;gap:8px}
+.aid-pair .ai-model-row>*{min-width:0;flex:1 1 124px}
+
+.aid-options button[aria-pressed=true],.course-link .aid-options button[aria-pressed=true]{background:#285848;color:white}
+.aid-manual input[name=calls],.course-link .aid-manual input[name=calls]:not([type=checkbox]){width:120px;padding:8px;border:1px solid #bfd1c7;border-radius:7px;margin-left:10px}
+.aid-manual .aid-options{display:flex;flex-wrap:wrap}
+
+.course-link form>.aid-manual{width:100%;flex:1 1 100%;grid-column:1/-1;box-sizing:border-box}
+
+.aid-source{padding:12px;min-width:0;border-radius:12px;border:1px solid #d6e2da;margin:14px 0}
+.aid-source legend{font-weight:700;font-size:14px}
+.aid-source label.aid-choice{display:flex;align-items:center;gap:10px;padding:10px;margin:6px 0;border:1px solid #dce5df;border-radius:9px;font-size:14px;overflow-wrap:anywhere}
+.aid-choice:has(input:checked){background:#ebf5ee;outline:1px solid #33654e}
+.aid-source .aid-choice input[type=radio]{width:16px;height:16px;min-width:16px;margin:0;accent-color:#285848}
+.aid-source small{display:block;color:#53685e;line-height:1.6}
+
+.aid-edit summary{cursor:pointer;color:#285848;margin-block:8px;font-weight:600}
+.aid-edit .aid-fields input{box-sizing:border-box;width:100%;min-width:0;border:1px solid #bfd1c7;border-radius:7px;padding:8px}

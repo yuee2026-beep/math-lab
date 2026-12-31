@@ -1,4 +1,7 @@
 export const schema = `CREATE TABLE IF NOT EXISTS users(id TEXT PRIMARY KEY, username TEXT NOT NULL, display_name TEXT NOT NULL, role TEXT NOT NULL CHECK(role IN ('student','teacher')), password_hash TEXT, created_at INTEGER NOT NULL);
+    CREATE TABLE IF NOT EXISTS ai_log(user_id TEXT NOT NULL REFERENCES users(id),attempt TEXT NOT NULL,lab INTEGER NOT NULL,events TEXT NOT NULL,updated_at INTEGER NOT NULL,PRIMARY KEY(user_id,attempt));
+    CREATE INDEX IF NOT EXISTS ai_log_updated ON ai_log(updated_at);
+    CREATE TABLE IF NOT EXISTS ai_totals(id INTEGER PRIMARY KEY,data TEXT NOT NULL);
     CREATE TABLE IF NOT EXISTS student_access(ticket INTEGER PRIMARY KEY, user_id TEXT NOT NULL UNIQUE REFERENCES users(id), active INTEGER NOT NULL, expires_at INTEGER NOT NULL);
     CREATE INDEX IF NOT EXISTS access_expiry ON student_access(expires_at);
     CREATE INDEX IF NOT EXISTS access_order ON student_access(active,ticket);

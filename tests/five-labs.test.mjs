@@ -1,3 +1,4 @@
+import {onlineModel,systemEstimate,modelDefaults} from '../scripts/ai-common.js';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {randomBytes,randomUUID} from 'node:crypto';
@@ -73,7 +74,15 @@ test('five published lab formats through student, review, iLAB v2 and student fe
       await submit({...input,figures:['data:image/svg+xml,bad']},400);
       await submit({...input,results:{}},400);
     }
-    const {receiptId}=await submit({...input,title:'untrusted',student:{username:'other'}});
+    const event={id:randomUUID(),attemptId:id,experimentId:n,step:0,source:'hint',provider:'deepseek',method:'web',action:'record',at:1};
+    const log=(b,status)=>call('student/ai',student,b,status);
+    await log({...event,provider:'bogus'},400);
+    await log(event);
+    assert.equal((await log(event)).events.length,1);
+    await log({...event,action:'confirm'},400);
+    await call('teacher/ai',student,undefined,403);
+    assert.equal((await call('teacher/ai',teacher)).recent[0].id,event.id);
+    const {receiptId}=await submit({...input,aiReview:{flags:[],events:[]},title:'untrusted',student:{username:'other'}});
     assert.equal((await submit(input)).receiptId,receiptId);
     await submit({...input,snapshotId:randomUUID()},409);
     const path='teacher/submissions/'+receiptId;
@@ -83,8 +92,17 @@ test('five published lab formats through student, review, iLAB v2 and student fe
     assert.equal(s.student.username,'test-user');assert.equal(s.learningSteps.length,steps.length);
     if(n===3){assert.deepEqual(s.figures,input.figures);assert.ok(app.db.get('SELECT COUNT(*) n FROM submission_parts WHERE submission_id=?',receiptId).n>1)}
     if(n>=4)assert.equal(s.results.verification.length,3003);
-    const grade={score:80+n,confirmFinal:true,feedback:'评阅 '+n,steps:steps.map(id=>({id,score:80+n}))};
+    assert.equal(s.aiReview.events.length,1);
+    assert.equal(s.aiReview.events[0].at,time);
+    assert.ok(s.aiReview.flags.length);
+    await log(event,409);
+    assert.equal((await call('teacher/ai',teacher)).stats[n].launches,1);
+    assert.equal((await call('teacher/ai',teacher)).recent.length,0);
+    const aiSource=n%2?'system':'student';
+    const grade={aiSource,aiEstimate:{ai_call_count:999},reviewAI:true,score:80+n,confirmFinal:true,feedback:'评阅 '+n,steps:steps.map(id=>({id,score:80+n}))};
     await call(path+'/grade',student,grade,403);
+    await call(path+'/grade',teacher,{...grade,reviewAI:false},400);
+    await call(path+'/grade',teacher,{...grade,aiSource:'invalid'},400);
     await call(path+'/grade',teacher,grade);
     await call(path+'/grade',teacher,grade,409);
     await app.service.processPending();
@@ -96,6 +114,11 @@ test('five published lab formats through student, review, iLAB v2 and student fe
     const record=records.get(receiptId), report=reports.get(receiptId);
     assert.equal(record.status,1);assert.equal(record.score,80+n);
     assert.equal(record.childProjectTitle,courses[n][0]);assert.equal(record.username,'test-user');
+    assert.equal(result.grade.aiSource,aiSource);
+    if(n%2)assert.equal(record.ai_data.ai_models_used[0].version,'V4-Flash');
+    assert.equal(record.ai_data.ai_models_used[0].model,n%2?'DeepSeek':'示例模型');
+    assert.ok(report.body.includes(n%2?'系统估算':'学生自报'));
+    assert.equal((await call(path,teacher)).submission.snapshot.aiUsage.ai_models_used[0].model,'示例模型');
     assert.equal(record.ai_data.ai_call_count,1);assert.ok(record.steps.length>=10);
     assert.ok(record.steps.every(s=>s.endTime>s.startTime&&s.timeUsed>0&&s.score===80+n));
     assert.ok(report.title.includes(record.childProjectTitle));
@@ -104,4 +127,20 @@ test('five published lab formats through student, review, iLAB v2 and student fe
     await call(path+'/sync',teacher,{});
   }
   assert.equal(records.size,5);assert.equal(reports.size,5);assert.ok(refreshes>0);
+});
+
+test('provider defaults, corrected versions and frozen estimates remain separate from clicks',()=>{
+  const events=['doubao','deepseek','kimi','qwen'].map(provider=>({provider,method:'web',step:0}));
+  events.push({provider:'clipboard',method:'copy',step:1});
+  const snapshot={experimentId:1,aiReview:{events},aiUsage:{ai_models_used:[onlineModel('Kimi',{model:'Kimi Custom',version:'student version'})]}};
+  const estimate=systemEstimate(snapshot);
+  assert.equal(estimate.ai_call_count,4);
+  assert.deepEqual(estimate.ai_models_used.map(m=>m.version),['2.0 Pro','V4-Flash','student version','3.6-Plus']);
+  assert.equal(estimate.ai_models_used[2].model,'Kimi Custom');
+  snapshot.aiReview.estimate=estimate;
+  const previous=modelDefaults.DeepSeek.version;
+  try{
+    modelDefaults.DeepSeek.version='future version';
+    assert.equal(systemEstimate(snapshot).ai_models_used[1].version,previous);
+  }finally{modelDefaults.DeepSeek.version=previous}
 });

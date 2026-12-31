@@ -592,7 +592,7 @@ function lesson23(){
  <details><summary>查看固定的结构与工况</summary>${dims(d.x)}<br>1525、1547.5、1570 nm × 47°、51°、55°，每点均计算 TE 和 TM。30 片按 4 / 22 / 4 划分，50 片按 6 / 37 / 7 划分。</details>
  <div class="actions">${btn('base','计算四组精度设置')}</div>${baseline()}<div id="diff23">${differences23()}</div>
  <p class="gn">04 用 N = 30、M = 5 搜索方案，05 用 N = 50、M = 9 复核并增加采样点。这里先固定采样点，单独考察求解精度。</p>
- ${note(1,'结合两组变化量和耗时，说明搜索和复核时怎样选择计算精度。')}`
+ ${aiStudy5(1)}${note(1,'结合两组变化量和耗时，说明搜索和复核时怎样选择计算精度。')}`
 }
 // Fixed RCWA examples, 9 points, M=5, 30 slices. A/B: legacy seed 42,
 // DE evaluation 45 and random evaluation 10. C/D: constrained run, a=.8.
@@ -1312,7 +1312,7 @@ function aiStudy5(step){
   "把报告里最有把握的一句结论交给 AI 质疑。用收敛记录、独立验证或公差数据回应，并写清还没有验证的工况。"
 ]
  const notice=step===tips.length-1?'<div class="ai-use-notice" style="border-top:1px solid #cbded3;margin-top:10px;padding-top:10px"><strong>本次实验的 AI 使用声明</strong><br>善用 AI 辅助学习、分析问题和完成任务，是一项必备技能。请在使用 AI 的过程中保持独立思考，主动验证其给出的结果。<br>请如实记录使用的工具、用途和核验过程。未使用 AI 时，使用次数填 0。</div>':''
- return `<div class="ai-study noprint" style="margin:14px 0 18px;padding:12px 16px;border-left:3px solid #659980;border-radius:0 10px 10px 0;background:#f0f6f2;color:#344e46;font-size:15px;line-height:1.8"><span>${tips[step]}</span>${notice}</div>`
+ return `<div class="ai-study noprint" style="margin:14px 0 18px;padding:12px 16px;border-left:3px solid #659980;border-radius:0 10px 10px 0;background:#f0f6f2;color:#344e46;font-size:15px;line-height:1.8"><span>${tips[step]}</span>${notice}<button type="button" data-aid="ask" class="aid-btn">使用本节提示提问 ↗</button></div>`
 }
 const standalone5=location.protocol==='file:'||location.port==='4205'
 const home5=standalone5&&location.port==='4205'?'http://127.0.0.1:4210/index.html':'./index.html'

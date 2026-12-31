@@ -1,3 +1,4 @@
+import {mountAI} from './ai-tools.js';
 import {lab2, bind2, record2, backup2} from './lab2.js';
 import { optics, bindOptics, opticsRecord, backup4 } from './lab4.js';
 import {trackVisits} from './visits.js';
@@ -19,7 +20,6 @@ let writes = Promise.resolve();
 let progressWrites = Promise.resolve(), progressError = '', progressCount = 0, remoteSubmissions = [], remoteLoading = false;
 const panels = {};
 const invalidCode = new Map();
-let countError = '', scenarioError = '', invalidCount = null, invalidScenarios = null;
 function draftForDownload() {
   if (!invalidCode.size) return draft;
   const copy=structuredClone(draft);
@@ -28,11 +28,9 @@ function draftForDownload() {
 }
 function checkInputs() {
   if (invalidCode.size) throw new Error('请重新输入任务 '+[...invalidCode.keys()].join('、').toUpperCase()+' 的代码，每题最多 200,000 个字符。');
-  if (countError || scenarioError) throw new Error(countError || scenarioError);
 }
 function resetAttemptState() {
-  countError = scenarioError = progressError = '';
-  invalidCount = invalidScenarios = null;
+  progressError = '';
   invalidCode.clear();
   pendingSnapshot = activeLearningStep = null;
   progressCount = 0;
@@ -115,8 +113,7 @@ function connectedPanel() {
   return `<div class="connection-banner"><span>${config.environment === 'mock' ? '本机模拟联调 · 不会上传真实 iLAB' : config.environment === 'sandbox' ? '官方沙箱联调 · 测试数据' : 'iLAB 正式课程'}${identity ? ` · ${e(identity.displayName)}` : ' · 请从 iLAB 进入'}</span><span data-progress-message>${identity ? e(progressError || '过程记录已连接') : ''}</span><div>${config.environment === 'mock' && !identity ? '<button class="btn btn-quiet" data-action="demo-login" data-user="student_a">登录演示学生甲</button><button class="btn btn-quiet" data-action="demo-login" data-user="student_b">登录演示学生乙</button>' : ''}${identity ? '<button class="btn btn-quiet" data-action="logout">退出登录</button>' : ''}<a class="btn btn-quiet" href="./teacher/" target="_blank" rel="noopener">教师工作台</a></div></div>`;
 }
 function aiDisclosure() {
-  const ai = draft.aiUsage;
-  return `<section class="panel ai-declaration"><h3>本次实验的 AI 使用声明</h3><p>善用 AI 辅助学习、分析问题和完成任务，是一项必备技能。请在使用 AI 的过程中保持独立思考，主动验证其给出的结果。</p><p>请如实记录本次实验中使用的 AI。网站的教学提示和参考图不计作 AI 调用；本网站自身没有调用 AI 模型。</p><label>AI 使用次数<input data-ai="ai_call_count" type="number" min="0" max="1000000" value="${e(invalidCount ?? ai.ai_call_count)}" /></label>${ai.ai_call_count > 0 ? `${ai.ai_models_used.map((m,i) => `<div class="ai-model-row"><label>模型名称<input data-ai-model="model" data-index="${i}" value="${e(m.model)}" maxlength="100" /></label><label>版本<input data-ai-model="version" data-index="${i}" value="${e(m.version)}" maxlength="100" /></label><label>部署方式<select data-ai-model="deployment" data-index="${i}">${['公有云服务','私有化部署','混合服务','本地运行'].map(v=>`<option ${v === m.deployment ? 'selected' : ''}>${v}</option>`).join('')}</select></label><label>提供方（选填）<input data-ai-model="provider" data-index="${i}" value="${e(m.provider || '')}" maxlength="100" /></label>${ai.ai_models_used.length>1?`<button type="button" class="btn btn-quiet" data-action="remove-ai-model" data-index="${i}" aria-label="删除第 ${i+1} 个模型">删除模型</button>`:''}</div>`).join('')}<button class="btn btn-quiet" data-action="add-ai-model">添加使用过的模型</button><label>使用场景（最多 12 行，每行最多 200 字）<textarea data-ai="ai_usage_scenarios">${e(invalidScenarios ?? ai.ai_usage_scenarios.join('\n'))}</textarea></label>` : '<p class="muted">次数为 0 表示本次实验未使用 AI。</p>'}<label>补充说明（选填）<textarea data-ai="ai_remark" maxlength="500">${e(ai.ai_remark)}</textarea></label><label class="ai-confirm"><input id="ai-confirmed" data-ai="confirmed" type="checkbox" ${ai.confirmed ? 'checked' : ''} />我确认上述声明真实，并同意将此声明随实验结果提交。</label>${identity ? `<p>服务器记录的学习环节：<strong data-progress-count>${progressCount} / 至少 10</strong>。登录后完成各模型的理解、编程及汇总环节即可积累真实记录。</p>` : ''}</section>`;
+  return draft.receipt?'<section class="panel">已提交 · AI 预计提问 '+draft.aiUsage.ai_call_count+' 次</section>':'<section class="panel ai-declaration"><div class="aid-manual"></div><label><input type="checkbox" id="ai-confirmed"> 我已核对本次实验的 AI 使用情况</label></section>';
 }
 const syncLabel = state => ({ 'awaiting-review':'待教师评阅', queued:'等待回传', synced:config.environment==='mock'?'本机模拟回执已收到，未上传真实平台':'iLAB 结果与报告均已接收', 'needs-login':'需要从 iLAB 重新进入后回传', unknown:'iLAB 接收状态待核对', conflict:'平台记录冲突，请联系教师', failed:'回传未完成', 'sending-result':'正在回传成绩', 'sending-report':'正在回传报告' }[state] || state);
 function remoteRecordsView() {
@@ -234,12 +231,12 @@ function dataView() {
 }
 function lessonView(id) {
   const stage = STAGES[id];
-  return `<div class="lesson-grid"><section class="panel lesson-main"><span class="section-kicker">${e(stage.eyebrow)}</span><h3 class="lesson-question">${id === 'd' ? stage.question.split('，').map((part,i)=>'<span>'+e(part)+(i?'':'，')+'</span>').join('') : e(stage.question)}</h3><p>${e(stage.description)}</p>${id === 'd' ? '<div class="formula-card"><math display="block" aria-label="人口变化率等于相对增长率乘以人口数量"><mfrac><mrow><mi>d</mi><mi>x</mi></mrow><mrow><mi>d</mi><mi>t</mi></mrow></mfrac><mo>=</mo><mi>r</mi><mo stretchy="false">(</mo><mi>t</mi><mo stretchy="false">)</mo><mi>x</mi></math></div>' : ''}${stage.plotQuestion ? '<p><strong>'+e(stage.plotQuestion)+'</strong></p>' : ''}<div class="formula-card">${id === 'b' ? `<div class="difference-tabs" role="group" aria-label="差分点的位置">${[['middle','内部点'],['left','左端点'],['right','右端点']].map(([value,title])=>`<button data-action="difference" data-value="${value}" class="${difference === value ? 'selected' : ''}" aria-pressed="${difference === value}">${title}</button>`).join('')}</div>` : '<span class="formula-label">建立模型</span>'}${formulaBlock(stage.formula,difference).replace(/<mo>([()])<\/mo>/g,'<mo stretchy="false">$1</mo>')}</div><p class="formula-meaning">${icon('bulb',18)}${e(stage.meaning)}</p><h4 class="symbols-title">读懂每一个符号</h4><div class="symbol-grid">${stage.symbols.map(([symbol,title,description])=>`<details class="symbol-card"><summary><span>${e(symbol)}</span><strong>${e(title)}</strong>${icon('down',13)}</summary><p>${e(description)}</p></details>`).join('')}</div><details class="derivation"><summary>${icon('book',17)}一步一步，看公式从哪里来${icon('down',15)}</summary><ol>${stage.derivation.map(item=>`<li>${e(item)}</li>`).join('')}</ol></details><button class="btn btn-primary" data-action="panel" data-stage="${id}" data-panel="code">理解了，开始编程 ${icon('arrow',17)}</button></section><aside class="lesson-aside"><div class="panel reference-card"><div class="panel-heading"><div><span class="mini-kicker">先看整体趋势</span><h3>教学参考图</h3></div><button class="icon-btn" data-action="reference" data-stage="${id}" aria-label="放大教学参考图">${icon('external',17)}</button></div>${referenceChart(id)}<p>依据教材图示重绘，仅用于观察趋势。它不是当前代码的运行结果。</p></div><div class="observation-prompt"><span class="mini-icon">${icon('bulb',20)}</span><h3>思考题</h3><p>${e(stage.reflection)}</p><p>${e(stage.aiThink)}</p><span>请在编程页的「实验观察」中记录分析结果。</span></div></aside></div>`;
+  return `<div class="lesson-grid"><section class="panel lesson-main"><span class="section-kicker">${e(stage.eyebrow)}</span><h3 class="lesson-question">${id === 'd' ? stage.question.split('，').map((part,i)=>'<span>'+e(part)+(i?'':'，')+'</span>').join('') : e(stage.question)}</h3><p>${e(stage.description)}</p>${id === 'd' ? '<div class="formula-card"><math display="block" aria-label="人口变化率等于相对增长率乘以人口数量"><mfrac><mrow><mi>d</mi><mi>x</mi></mrow><mrow><mi>d</mi><mi>t</mi></mrow></mfrac><mo>=</mo><mi>r</mi><mo stretchy="false">(</mo><mi>t</mi><mo stretchy="false">)</mo><mi>x</mi></math></div>' : ''}${stage.plotQuestion ? '<p><strong>'+e(stage.plotQuestion)+'</strong></p>' : ''}<div class="formula-card">${id === 'b' ? `<div class="difference-tabs" role="group" aria-label="差分点的位置">${[['middle','内部点'],['left','左端点'],['right','右端点']].map(([value,title])=>`<button data-action="difference" data-value="${value}" class="${difference === value ? 'selected' : ''}" aria-pressed="${difference === value}">${title}</button>`).join('')}</div>` : '<span class="formula-label">建立模型</span>'}${formulaBlock(stage.formula,difference).replace(/<mo>([()])<\/mo>/g,'<mo stretchy="false">$1</mo>')}</div><p class="formula-meaning">${icon('bulb',18)}${e(stage.meaning)}</p><h4 class="symbols-title">读懂每一个符号</h4><div class="symbol-grid">${stage.symbols.map(([symbol,title,description])=>`<details class="symbol-card"><summary><span>${e(symbol)}</span><strong>${e(title)}</strong>${icon('down',13)}</summary><p>${e(description)}</p></details>`).join('')}</div><details class="derivation"><summary>${icon('book',17)}一步一步，看公式从哪里来${icon('down',15)}</summary><ol>${stage.derivation.map(item=>`<li>${e(item)}</li>`).join('')}</ol></details><button class="btn btn-primary" data-action="panel" data-stage="${id}" data-panel="code">理解了，开始编程 ${icon('arrow',17)}</button></section><aside class="lesson-aside"><div class="panel reference-card"><div class="panel-heading"><div><span class="mini-kicker">先看整体趋势</span><h3>教学参考图</h3></div><button class="icon-btn" data-action="reference" data-stage="${id}" aria-label="放大教学参考图">${icon('external',17)}</button></div>${referenceChart(id)}<p>依据教材图示重绘，仅用于观察趋势。它不是当前代码的运行结果。</p></div><div class="observation-prompt"><span class="mini-icon">${icon('bulb',20)}</span><h3>思考题</h3><p>${e(stage.reflection)}</p><p data-aid-context>${e(stage.aiThink)}</p><span>请在编程页的「实验观察」中记录分析结果。</span></div></aside></div>`;
 }
 function codeView(id) {
   const stage = STAGES[id], answer = draft.stages[id];
   const code = invalidCode.get(id) ?? answer.code;
-  return `<div class="task-brief"><div class="task-number">${id.toUpperCase()}</div><div><h3>编程任务</h3><p>${e(stage.task)}</p><p>${e(stage.aiCode)}</p><div class="output-tags">${stage.outputs.map(text=>`<span>${icon('check',12)}${e(text)}</span>`).join('')}</div></div></div><div class="coding-grid"><div class="code-column"><section class="editor-panel"><div class="editor-toolbar"><span class="editor-file">${icon('file',16)}population_${id}.m <span class="editor-file-dot"></span></span><div>${button('导入 .m','import-code',`data-stage="${id}"`,'editor','upload')}${button('复制','copy-code',`data-stage="${id}"`,'editor','copy')}<button class="icon-btn editor-reset" data-action="reset-code" data-stage="${id}" aria-label="恢复本题模板">${icon('reset',16)}</button></div></div><div class="code-editor-wrap"><div class="line-numbers" aria-hidden="true">${code.split('\n').map((_,i)=>`<div>${i+1}</div>`).join('')}</div><div class="code-editor-scroll"><pre class="code-highlight" aria-hidden="true">${invalidCode.has(id) ? e(code) : highlightMatlab(code)}</pre><textarea id="code-editor" class="code-input" aria-label="${e(stage.title)} MATLAB 代码编辑器" data-input="code" data-stage="${id}" spellcheck="false" autocapitalize="off" autocomplete="off" autocorrect="off" wrap="off">${e(code)}</textarea></div></div><div class="editor-status"><span>MATLAB<span class="status-separator">·</span>UTF-8<span class="status-separator">·</span><span data-line-count>${code.split('\n').length} 行</span></span><span data-save-state></span></div></section><div class="editor-under-actions">${config.onlineRunner.enabled ? `<button class="text-button" data-action="online-run" data-stage="${id}">${icon('external',15)} 在在线环境中运行</button>` : '<span></span>'}<button class="text-button" data-action="download-stage" data-stage="${id}">${icon('download',15)} 下载本题 .m</button></div><section class="panel note-panel"><label for="observation"><span>${icon('edit',18)}实验观察</span><small>记录思路与图形发现，将与代码一起汇总。</small></label><textarea id="observation" data-input="note" data-stage="${id}" maxlength="10000" placeholder="${e(stage.reflection)}">${e(answer.note)}</textarea></section><div class="code-save-bar"><div>${button('保存本题答案','save-stage',`data-stage="${id}"`,'primary','save')}<span class="answer-saved-state">${answer.savedAt ? `${icon('check',14)}本题已保存 ${formatDate(answer.savedAt)}` : '保存后可在结果汇总中查看'}</span></div><button class="text-button" data-action="panel" data-stage="${id}" data-panel="learn">${icon('book',16)}回看公式</button></div></div><aside class="hint-column"><section class="panel hint-card"><div class="hint-title"><span class="mini-icon">${icon('bulb',20)}</span><div><h3>需要一点启发？</h3><p>展开提示，找到自己的思路。</p></div></div>${stage.hints.map(([title,body],index)=>`<details class="hint-item" data-hint="${index}" data-stage="${id}" ${answer.hints.includes(index) ? 'open' : ''}><summary><span class="hint-index">0${index+1}</span><strong>${e(title)}</strong>${icon('down',14)}</summary><p>${e(body)}</p></details>`).join('')}<button class="reference-link" data-action="reference" data-stage="${id}">${icon('graph',17)}查看教学参考图${icon('external',14)}</button></section><section class="panel checklist-card"><h3>提交前检查</h3><p>自查结果仅供参考，最终成绩由教师评定。</p>${stage.checks.map((text,index)=>`<label class="self-check"><input type="checkbox" data-change="self-check" data-stage="${id}" data-index="${index}" ${answer.checks.includes(index) ? 'checked' : ''}/><span>${e(text)}</span></label>`).join('')}</section>${id !== 'a' ? `<button class="previous-code-link" data-action="previous-code" data-stage="${id}">${icon('code',18)}查看上一题已保存代码${icon('chevron',15)}</button>` : '<div class="gentle-note">把数学公式变成代码的过程，<br>本身就是一次理解。</div>'}</aside></div>`;
+  return `<div class="task-brief"><div class="task-number">${id.toUpperCase()}</div><div><h3>编程任务</h3><p>${e(stage.task)}</p><p data-aid-context>${e(stage.aiCode)}</p><div class="output-tags">${stage.outputs.map(text=>`<span>${icon('check',12)}${e(text)}</span>`).join('')}</div></div></div><div class="coding-grid"><div class="code-column"><section class="editor-panel"><div class="editor-toolbar"><span class="editor-file">${icon('file',16)}population_${id}.m <span class="editor-file-dot"></span></span><div>${button('导入 .m','import-code',`data-stage="${id}"`,'editor','upload')}${button('复制','copy-code',`data-stage="${id}"`,'editor','copy')}<button class="icon-btn editor-reset" data-action="reset-code" data-stage="${id}" aria-label="恢复本题模板">${icon('reset',16)}</button></div></div><div class="code-editor-wrap"><div class="line-numbers" aria-hidden="true">${code.split('\n').map((_,i)=>`<div>${i+1}</div>`).join('')}</div><div class="code-editor-scroll"><pre class="code-highlight" aria-hidden="true">${invalidCode.has(id) ? e(code) : highlightMatlab(code)}</pre><textarea id="code-editor" class="code-input" aria-label="${e(stage.title)} MATLAB 代码编辑器" data-input="code" data-stage="${id}" spellcheck="false" autocapitalize="off" autocomplete="off" autocorrect="off" wrap="off">${e(code)}</textarea></div></div><div class="editor-status"><span>MATLAB<span class="status-separator">·</span>UTF-8<span class="status-separator">·</span><span data-line-count>${code.split('\n').length} 行</span></span><span data-save-state></span></div></section><div class="editor-under-actions">${config.onlineRunner.enabled ? `<button class="text-button" data-action="online-run" data-stage="${id}">${icon('external',15)} 在在线环境中运行</button>` : '<span></span>'}<button class="text-button" data-action="download-stage" data-stage="${id}">${icon('download',15)} 下载本题 .m</button></div><section class="panel note-panel"><label for="observation"><span>${icon('edit',18)}实验观察</span><small>记录思路与图形发现，将与代码一起汇总。</small></label><textarea id="observation" data-input="note" data-stage="${id}" maxlength="10000" placeholder="${e(stage.reflection)}">${e(answer.note)}</textarea></section><div class="code-save-bar"><div>${button('保存本题答案','save-stage',`data-stage="${id}"`,'primary','save')}<span class="answer-saved-state">${answer.savedAt ? `${icon('check',14)}本题已保存 ${formatDate(answer.savedAt)}` : '保存后可在结果汇总中查看'}</span></div><button class="text-button" data-action="panel" data-stage="${id}" data-panel="learn">${icon('book',16)}回看公式</button></div></div><aside class="hint-column"><section class="panel hint-card"><div class="hint-title"><span class="mini-icon">${icon('bulb',20)}</span><div><h3>需要一点启发？</h3><p>展开提示，找到自己的思路。</p></div></div>${stage.hints.map(([title,body],index)=>`<details class="hint-item" data-hint="${index}" data-stage="${id}" ${answer.hints.includes(index) ? 'open' : ''}><summary><span class="hint-index">0${index+1}</span><strong>${e(title)}</strong>${icon('down',14)}</summary><p>${e(body)}</p></details>`).join('')}<button class="reference-link" data-action="reference" data-stage="${id}">${icon('graph',17)}查看教学参考图${icon('external',14)}</button></section><section class="panel checklist-card"><h3>提交前检查</h3><p>自查结果仅供参考，最终成绩由教师评定。</p>${stage.checks.map((text,index)=>`<label class="self-check"><input type="checkbox" data-change="self-check" data-stage="${id}" data-index="${index}" ${answer.checks.includes(index) ? 'checked' : ''}/><span>${e(text)}</span></label>`).join('')}</section>${id !== 'a' ? `<button class="previous-code-link" data-action="previous-code" data-stage="${id}">${icon('code',18)}查看上一题已保存代码${icon('chevron',15)}</button>` : '<div class="gentle-note">把数学公式变成代码的过程，<br>本身就是一次理解。</div>'}</aside></div>`;
 }
 function stageView(id) {
   const stage = STAGES[id], panel = panels[id] || 'learn';
@@ -284,6 +281,13 @@ function render() {
   updateSaveState(); if(match?.[1]==='2')bind2(toast); if(match?.[1]==='4')bindOptics(render,toast);
   document.title = route === "/home" ? "人工智能辅助工程建模与优化设计虚拟仿真实验系统" : `${match ? `实验${['','一','二','三','四','五'][Number(match[1])]} · ` : ''}工程建模与优化实验室`;
   bindHintEvents(); globalThis.courseAPI?.route();
+  if(match?.[1]==='1'&&globalThis.courseAPI){
+    const step=['intro','data','a','b','c','d','summary','extension'].indexOf(match[2]);
+    mountAI({n:1,root,step,api:globalThis.courseAPI,attemptId:draft.attemptId,locked:!!draft.receipt,
+      source:panels[match[2]]==='code'?'code':'hint',panel:root.querySelector('.ai-declaration .aid-manual'),
+      check:root.querySelector('#ai-confirmed'),old:draft.aiEstimate,save(ai,state){draft.aiUsage=ai;draft.aiEstimate=state;scheduleSave()},unconfirm(){draft.aiUsage.confirmed=false;scheduleSave()}
+    });
+  }
 }
 function navigate() {
   const previousStep=activeLearningStep; finishLearningStep(); activeLearningStep = null;
@@ -344,14 +348,6 @@ document.addEventListener('click', async event => {
     else if (action === 'view-submission') { const s = await getSubmission(config, el.dataset.id); openModal(s.snapshot.title, (s.snapshot.report?'<pre class="modal-code">'+e(s.snapshot.report)+'</pre>':'')+submissionFigures(s.snapshot)+s.snapshot.answers.map(a=>`<h3>${e(a.title)}</h3><pre class="modal-code">${e(a.code)}</pre><p>${e(a.observation)}</p>`).join(''), '', true); }
     else if (action === 'new-attempt') openModal('重新开始实验一「人口预测」？', '<p>将清空实验一的本机草稿，不影响其他实验。已经提交的代码和教师评阅仍保留在学习记录中。建议先下载当前草稿。</p>', button('取消','close-modal') + button('确认新建','confirm-new-attempt','','primary'));
     else if (action === 'confirm-new-attempt') { await globalThis.courseAPI?.access?.enter(); queueProgress('stop'); await progressWrites; resetAttemptState(); draft = createDraft(); draft.scope = identity ? 'student:' + identity.id : 'guest'; await persistNow(); closeModal(); location.assign(link(stagePath('intro'))); }
-    else if (action === 'remove-ai-model') {
-      const models=draft.aiUsage.ai_models_used, index=Number(el.dataset.index);
-      if (models.length<=1 || !Number.isInteger(index) || !models[index]) return;
-      models.splice(index,1);
-      draft.aiUsage.confirmed=false;
-      scheduleSave(); render();
-    }
-    else if (action === 'add-ai-model') { if (draft.aiUsage.ai_models_used.length >= 12) throw new Error('最多记录 12 个模型。'); draft.aiUsage.ai_models_used.push({ model:'', version:'', deployment:'公有云服务', provider:'' }); draft.aiUsage.confirmed = false; scheduleSave(); render(); }
     else if (action === 'skip-main') { event.preventDefault(); document.querySelector('#main-content').focus(); }
     else if (action === 'toggle-nav' || action === 'close-nav') { mobileOpen = action === 'toggle-nav' ? !mobileOpen : false; render(); }
     else if (action === 'close-modal' || action === 'modal-backdrop') closeModal();
@@ -418,26 +414,6 @@ document.addEventListener('click', async event => {
 document.addEventListener('input', event => {
   const el = event.target, id = el.dataset.stage;
   if (draft.receipt && (el.dataset.ai || el.dataset.aiModel || el.dataset.input)) return;
-  if (el.dataset.ai || el.dataset.aiModel) {
-    const ai = draft.aiUsage;
-    if (el.dataset.aiModel) ai.ai_models_used[Number(el.dataset.index)][el.dataset.aiModel] = el.dataset.aiModel==='provider'?el.value.trim():el.value;
-    else if (el.dataset.ai === 'confirmed') {
-      if(countError || scenarioError) {el.checked=false;toast(countError || scenarioError);}
-      ai.confirmed = el.checked;
-    }
-    else if (el.dataset.ai === 'ai_call_count') {
-      invalidCount=el.value;
-      countError = String(ai.ai_call_count) === el.value ? '' : '请填写 0 到 1,000,000 之间的整数并完成输入。';
-    }
-    else if (el.dataset.ai === 'ai_usage_scenarios') {
-      const lines = el.value.split('\n').filter(s=>s.trim());
-      try { validateScenarios(lines); ai.ai_usage_scenarios=lines; scenarioError=''; invalidScenarios=null; }
-      catch(error) { invalidScenarios=el.value; scenarioError=error.message; toast(scenarioError); }
-    }
-    else ai[el.dataset.ai] = el.value;
-    if (el.dataset.ai !== 'confirmed') { ai.confirmed = false; const check = document.querySelector('#ai-confirmed'); if (check) check.checked = false; }
-    scheduleSave(); return;
-  }
   if (el.dataset.input === 'code') {
     document.querySelector('.line-numbers').innerHTML = el.value.split('\n').map((_,i)=>`<div>${i+1}</div>`).join('');
     document.querySelector('[data-line-count]').textContent = `${el.value.split('\n').length} 行`;
@@ -460,19 +436,6 @@ document.addEventListener('scroll', event => {
 document.addEventListener('change', async event => {
   const el = event.target;
   try {
-    if (el.dataset.ai === 'ai_call_count') {
-      const count = Number(el.value);
-      draft.aiUsage.confirmed=false;
-      const checkbox=document.querySelector('#ai-confirmed'); if(checkbox)checkbox.checked=false;
-      if (String(el.value).trim()==='' || !Number.isSafeInteger(count) || count < 0 || count > 1000000) {
-        invalidCount=el.value;countError='AI 使用次数须为 0 到 1,000,000 之间的整数。'; scheduleSave(); throw new Error(countError);
-      }
-      countError='';invalidCount=null;
-      const ai = draft.aiUsage; ai.ai_call_count = count; ai.confirmed = false;
-      if (!count) { scenarioError='';invalidScenarios=null; ai.ai_models_used = []; ai.ai_usage_scenarios = []; }
-      else if (!ai.ai_models_used.length) ai.ai_models_used.push({model:'',version:'',deployment:'公有云服务',provider:''});
-      scheduleSave(); render();
-    }
     if (el.dataset.change === 'connect-data') { connectData = el.checked; render(); }
     if (el.dataset.change === 'range-from' || el.dataset.change === 'range-to') {
       const value = Number(el.value); if (el.dataset.change === 'range-from') { rangeFrom = value; if (rangeTo < value) rangeTo = value; } else { rangeTo = value; if (rangeFrom > value) rangeFrom = value; }

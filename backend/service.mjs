@@ -1,3 +1,4 @@
+import {aiRecords} from './ai-records.mjs';
 import {studentAccess} from './student-access.mjs';
 import {persistSnapshot,restoreSnapshot} from './snapshots.mjs';
 import {experimentFor} from './course-model.mjs';
@@ -6,6 +7,7 @@ import { ApiError, identifier, text, STEP_TITLES, validateSnapshot, validateGrad
 const stable = value => JSON.stringify(value, function (_key, item) { return item && typeof item === 'object' && !Array.isArray(item) ? Object.fromEntries(Object.keys(item).sort().map(k => [k, item[k]])) : item; });
 export function createService({ db, config, adapter, now = Date.now, verifyTeacher = passwordMatches, hashTeacher = passwordHash, verifySetup }) {
   const access = studentAccess(db,now);
+  const ai=aiRecords(db,now,access);
   const vault = tokenVault(config.key);
   const busyUsers = new Set(); // One Node process per database; serializes each student's platform token.
   const audit = (user, action, subject) => db.run('INSERT INTO audit(actor_id,action,subject_id,at) VALUES(?,?,?,?)', user.id, action, subject, now());
@@ -75,6 +77,7 @@ export function createService({ db, config, adapter, now = Date.now, verifyTeach
       if (role && user.role !== role) throw new ApiError(403, '当前身份没有此操作权限。');
       return user;
     },
+    aiRecord:ai.record, aiTotals:ai.totals, aiRecent:ai.recent,
     studentAccess: access.request,
     seatCounts: access.counts,
     logout(token) {
@@ -140,6 +143,7 @@ export function createService({ db, config, adapter, now = Date.now, verifyTeach
         const steps = db.all('SELECT * FROM learning_steps WHERE user_id=? AND attempt_id=? ORDER BY started_at,step_id', user.id, input.attemptId);
         const snapshot = validateSnapshot(input, user, attempt, steps, now());
         const id = `ML_${randomId()}`.replaceAll('-', '_');
+        ai.freeze(user,snapshot);
         persistSnapshot(db,id,user.id,snapshot,now());
         access.release(user.id);
         audit(user, 'submission-received', id);
@@ -173,6 +177,10 @@ export function createService({ db, config, adapter, now = Date.now, verifyTeach
         if (db.get('SELECT id FROM grades WHERE submission_id=?', id)) throw new ApiError(409, '最终评阅已发布并锁定；如需更正请联系项目管理员，不得覆盖已回传的完成记录。');
         const grade = validateGrade(input, submission.snapshot), payload = toIlabPayload(config, submission, grade);
         if (Buffer.byteLength(reportText(submission, grade)) > 4_500_000) throw new ApiError(400, '报告超过允许大小。');
+        if(submission.snapshot.aiReview?.flags.length){
+          if(input.reviewAI!==true)throw new ApiError(400,'请核对 AI 操作与声明的差异。');
+          grade.reviewAI=true;
+        }
         db.run('INSERT INTO grades(submission_id,teacher_id,data,graded_at) VALUES(?,?,?,?)', id, user.id, JSON.stringify(grade), now());
         db.run('INSERT INTO outbox(submission_id,state,payload,updated_at) VALUES(?,?,?,?)', id, 'queued', JSON.stringify(payload), now());
         audit(user, 'grade-finalized', id);

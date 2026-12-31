@@ -46,6 +46,11 @@ export function normaliseDraft(input, localScope = null) {
       ai_models_used: Array.isArray(ai.ai_models_used) ? ai.ai_models_used.slice(0, 12).filter(m => m && ['model','version','deployment'].every(k => typeof m[k] === 'string' && m[k].length <= 100)).map(m => ({ model: m.model, version: m.version, deployment: m.deployment, provider: typeof m.provider === 'string' ? m.provider.slice(0, 100) : '' })) : [],
       ai_usage_scenarios: Array.isArray(ai.ai_usage_scenarios) ? ai.ai_usage_scenarios : [], ai_remark: typeof ai.ai_remark === 'string' ? ai.ai_remark.slice(0, 500) : '' };
   }
+  const estimate=input.aiEstimate;
+  if(localScope && input.scope===localScope && estimate && Number.isSafeInteger(estimate.actions) && Array.isArray(estimate.names)){
+    draft.aiEstimate={actions:estimate.actions,calls:String(estimate.calls).slice(0,7),names:estimate.names.filter(n=>typeof n==='string'&&n.length<=100).slice(0,4),
+      other:String(estimate.other||'').slice(0,100),overrides:Array.isArray(estimate.overrides)?estimate.overrides.filter(m=>m&&['model','provider','version'].every(k=>typeof m[k]==='string'&&m[k].length<=100)).slice(0,12):[]};
+  }
   return draft;
 }
 export const savedCount = draft => STAGE_IDS.filter(id => draft.stages[id].savedAt).length;

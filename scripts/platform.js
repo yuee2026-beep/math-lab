@@ -1,3 +1,4 @@
+import {mountAI,declarationForm} from './ai-tools.js'
 import {studentAccess} from './student-access.js'
 import {loadConfig,readPortalCallback,authenticateTicket,clearSession,restoreSession,integrationReady,sendActivity,submitSnapshot} from './integration.js'
 import {courses,stepName,snapshot} from './course.js'
@@ -105,7 +106,8 @@ export async function prepare(){
     host.querySelector('strong').textContent=student?(config.environment==='mock'?'本机模拟 · ':'已登录 · ')+student.displayName:'本地练习'
     if(api.single)document.body.prepend(host)
     else el.prepend(host)
-    if(!student){message(notice||'练习仅保存在本机。请先从实验总览登录，再开始需要提交的实验。');return}
+    const aiContext={n,step:index,root:el,host,api};
+    if(!student){mountAI({...aiContext,attemptId:'guest'});message(notice||'练习仅保存在本机。请先从实验总览登录，再开始需要提交的实验。');return}
     record=JSON.parse(api.store.getItem('attempt:'+n)||'null')||{id:crypto.randomUUID()}
     save(n,record)
     if(!record.receipt){
@@ -124,6 +126,7 @@ export async function prepare(){
     last=key
     if(n===2||n===3||n===4||n===5)el.toggleAttribute?.('data-submitted',!!record.receipt)
     if(record.receipt){
+      mountAI(null);
       if(n===4)lockOptics()
       if(n===5)reader().lock()
       message('已提交给教师 · 回执 '+record.receipt+(n===4||n===5?'。本次设计与报告已锁定，可下载数据或新建记录。':n===2||n===3?'。本次答案已锁定，可继续探索参数。':'。后续修改仅保存在本机。'))
@@ -140,45 +143,35 @@ export async function prepare(){
       }}
       host.append(again);return
     }
-    if(!summary){message('阅读与实践分别计时。读完本节后点击“开始实践”或直接操作实验。完成后请到报告页提交。');return}
+    Object.assign(aiContext,{attemptId:record.id});
+    if(!summary){mountAI(aiContext);message('阅读与实践分别计时。读完本节后点击“开始实践”或直接操作实验。完成后请到报告页提交。');return}
     const form=document.createElement('form')
     for(const type of ['change','click','input'])form.addEventListener(type,e=>e.stopPropagation())
-    form.innerHTML='<label>AI 使用次数 <input name="calls" type="number" min="0" max="1000000" required></label> <label>模型 <input name="model" maxlength="100"></label> <label>版本 <input name="version" maxlength="100" placeholder="不详可填未知"></label> <select name="deployment" aria-label="部署方式"><option>公有云服务</option><option>私有化部署</option><option>混合服务</option><option>本地运行</option></select> <label>使用场景 <input name="scenario" maxlength="200"></label><label><input type="checkbox" required> 我已核对报告及 AI 使用声明</label> <button>提交报告给教师</button>'
+    form.innerHTML='<label><input type="checkbox" required> 我已核对报告及 AI 使用声明</label> <button type="submit">提交报告给教师</button>'
     host.append(form)
     message('请先核对下方报告。未使用 AI 请填 0。提交后当前记录锁定。')
-    const confirmation=form.querySelector('input[type=checkbox]')
     const draftRecord=record
-    const aiFields=['calls','model','version','deployment','scenario']
-    if(n===2||n===3){
-      confirmation.checked=false
-      for(const name of aiFields){
-        const value=draftRecord.aiDraft?.[name]
-        if(typeof value==='string')form.elements[name].value=value
-      }
-    }
-    form.addEventListener('input',e=>{
-      if(e.target===confirmation)return
-      confirmation.checked=false
-      if((n!==2&&n!==3)||!aiFields.includes(e.target.name)||draftRecord.receipt)return
+    const fields=declarationForm(form,record,aiDraft=>{
       try{
         const current=JSON.parse(api.store.getItem('attempt:'+n)||'null')
         if(current?.id!==draftRecord.id||current.receipt)return
-        draftRecord.aiDraft=Object.fromEntries(aiFields.map(name=>[name,form.elements[name].value]))
-        save(n,{...current,aiDraft:draftRecord.aiDraft})
+        draftRecord.aiDraft=aiDraft
+        save(n,{...current,aiDraft})
       }catch{message('AI 声明未能保存到本机，请在离开页面前备份。')}
     })
+    mountAI(Object.assign(fields,aiContext))
     form.onsubmit=async e=>{
       e.preventDefault()
       if(submitting)return
-      const data=Object.fromEntries(new FormData(form)),calls=Number(data.calls)
-      if(!Number.isSafeInteger(calls)||calls<0||calls>1000000||!String(data.calls??'').trim())return message('AI 使用次数须为 0 到 1,000,000 的整数。')
-      if(!calls && [data.model,data.version,data.scenario].some(value=>value?.trim()))return message('AI 使用次数为 0，请清空模型、版本和场景，或填写实际使用次数。')
-      if(calls&&(!data.model.trim()||!data.version.trim()||!data.scenario.trim()))return message('请填写模型、版本和使用场景。')
-      const ai={confirmed:true,ai_call_count:calls,ai_models_used:calls?[{model:data.model,version:data.version,deployment:data.deployment}]:[],ai_usage_scenarios:calls?[data.scenario]:[]}
+      if(!fields.read)return message('正在读取 AI 使用记录。')
+      const ai=fields.read(),calls=ai.ai_call_count
+      if(!ai.confirmed||!form.elements.calls.value||!Number.isSafeInteger(calls)||calls<0||calls>1000000)return message('请填写 AI 次数并核对声明。')
+      if(!calls&&(ai.ai_models_used.length||ai.ai_usage_scenarios.length))return message('次数为 0 时请清空模型和场景。')
+      if(calls&&(!ai.ai_models_used.length||ai.ai_models_used.some(m=>!m.model||!m.version)||!ai.ai_usage_scenarios.length))return message('请核对使用过的工具。')
       const r=record,box=status
       try{
         submitting=true
-        form.querySelector('button').disabled=true
+        form.querySelector('[type=submit]').disabled=true
         const state=reader()
         if(state.issue){box.textContent=state.issue;return}
         if(!state.ready){box.textContent='请先完成并确认各必做环节，再提交报告。';return}
@@ -204,7 +197,7 @@ export async function prepare(){
         const reason=err.status===409?'本次记录已提交，请查看成绩与教师反馈。':rejected?'提交未通过。':'提交未确认，请核对学习记录后重试。'
         box.textContent=reason+err.message
       }
-      finally{submitting=false;form.querySelector('button').disabled=false}
+      finally{submitting=false;form.querySelector('[type=submit]').disabled=false}
     }
   }
   return api

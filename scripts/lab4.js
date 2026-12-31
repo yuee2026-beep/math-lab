@@ -764,7 +764,7 @@ function jointLesson(){
  <h2>5.2 怎样借助 AI 制定优化方案？</h2>
  <p class="gn">你提出设计要求 → AI 建议搜索策略 → 你选择策略 → 优化算法反复调用 RCWA 评价结构 → 你独立验证</p>
  <label>我的提问<textarea id="prompt" rows="3" placeholder="我想设计怎样的光栅？哪些尺寸可以改变？怎样才算达标？">${e(d.prompt)}</textarea></label>
- ${button('copy','复制我的提问',true)} <small>请粘贴到你使用的 AI 工具中，网页不会自动发送。</small>
+ <button type="button" class="aid-btn" data-aid="ask" data-source="custom">使用我的提问 ↗</button> <small>请粘贴到你使用的 AI 工具中，网页不会自动发送。</small>
  <details><summary style="cursor:pointer">参考提示词 · 先自己写，再对照补充</summary>${aiStudy4(4)}<p>${e(prompt.replace('调整底宽、三层高度与底角','底宽 500–1000 nm，底层和顶层高度各 50–500 nm，中层高度 600–1800 nm，底角 75°–90°'))}</p></details>
  <h2>5.3 怎样选择优化目标？</h2>
  <p>你预测哪种策略最有可能让所有工况同时达标？先比较 AI 的建议和自己的判断，再选择一种策略。</p>
@@ -944,7 +944,7 @@ function aiStudy4(step){
   "请 AI 扮演验收人员，找出报告中缺少依据的一项判断。用独立验证得到的最低效率、最大 PDL 和工况达标率回应它。"
 ]
  const notice=step===tips.length-1?'<div class="ai-use-notice" style="border-top:1px solid #cbded3;margin-top:10px;padding-top:10px"><strong>本次实验的 AI 使用声明</strong><br>善用 AI 辅助学习、分析问题和完成任务，是一项必备技能。请在使用 AI 的过程中保持独立思考，主动验证其给出的结果。<br>请如实记录使用的工具、用途和核验过程。未使用 AI 时，使用次数填 0。</div>':''
- return `<div class="ai-study noprint" style="margin:14px 0 18px;padding:12px 16px;border-left:3px solid #659980;border-radius:0 10px 10px 0;background:#f0f6f2;color:#344e46;font-size:15px;line-height:1.8"><span>${tips[step]}</span>${notice}</div>`
+ return `<div class="ai-study noprint" style="margin:14px 0 18px;padding:12px 16px;border-left:3px solid #659980;border-radius:0 10px 10px 0;background:#f0f6f2;color:#344e46;font-size:15px;line-height:1.8"><span>${tips[step]}</span>${notice}<button type="button" data-aid="ask" class="aid-btn">使用本节提示提问 ↗</button></div>`
 }
 function show(){
  stopHeight4()

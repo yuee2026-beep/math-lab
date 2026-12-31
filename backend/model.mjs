@@ -1,3 +1,4 @@
+import {systemEstimate} from '../scripts/ai-common.js';
 import { STAGE_IDS, STAGES, LEARNING_STEPS } from '../src/content.js';
 import {ApiError,text,identifier,integer} from './validation.mjs';
 import {courseSteps,courseSubmission,experimentFor} from './course-model.mjs';
@@ -53,7 +54,15 @@ export function validateGrade(input, snapshot) {
     if (!value) fail('步骤评分不完整。');
     return { id: step.id, score: integer(value.score, '步骤成绩'), evaluation: text(value.evaluation || '教师评阅', '步骤评价', 200), scoringModel: text(value.scoringModel || '教师依代码、观察与过程记录综合评阅；步骤采用百分制独立评分。', '赋分模型', 200) };
   });
-  return { score, feedback, steps };
+  const aiSource=input.aiSource===undefined?'student':input.aiSource;
+  if(!['student','system'].includes(aiSource))fail('请选择有效的 AI 记录来源。');
+  const grade={score,feedback,steps,aiSource};
+  if(aiSource==='system'){
+    const estimate=systemEstimate(snapshot);
+    if(!estimate)fail('该历史报告没有系统记录。');
+    grade.aiEstimate=validateAi({...estimate,confirmed:true});
+  }
+  return grade;
 }
 export function toIlabPayload(config, submission, grade) {
   const snapshot = submission.snapshot;
@@ -66,10 +75,10 @@ export function toIlabPayload(config, submission, grade) {
       const marked = grade.steps.find(s => s.id === step.id);
       return { seq: i + 1, title: step.title, startTime: step.startTime, endTime: step.endTime, timeUsed: Math.max(1, Math.floor((step.endTime - step.startTime) / 1000)), expectTime: /-(code|work)$/.test(step.id) ? 600 : 120, maxScore: 100, score: marked.score, repeatCount: step.visits, evaluation: marked.evaluation, scoringModel: marked.scoringModel, remarks: `服务器记录起止时间跨度；有效活动用时 ${step.timeUsed} 秒。`, ext_data: { activeTimeUsed: step.timeUsed } };
     }),
-    ai_data: snapshot.aiUsage
+    ai_data: grade.aiSource==='system'?grade.aiEstimate:snapshot.aiUsage
   };
 }
 export function reportText(submission, grade) {
   const s = submission.snapshot;
-  return `人工智能辅助工程建模与优化设计虚拟仿真实验系统\n实验报告：${s.title}\n学生：${s.student.displayName}（${s.student.username}）\n记录：${submission.id}\n成绩：${grade.score}/100\n教师反馈：${grade.feedback}\nAI 使用声明（学生自报）：${JSON.stringify(s.aiUsage, null, 2)}\n\n` + (s.report ? '学生报告：\n'+s.report+'\n\n' : '') + s.answers.map(a => `${a.taskId.toUpperCase()} ${a.title}\n观察：${a.observation}${a.code ? '\nMATLAB 源码：\n'+a.code : ''}`).join('\n\n') + (s.results?'\n\n计算结果：\n'+JSON.stringify(s.results):'') + (s.figures?.length?'\n插图 '+s.figures.length+' 张，见教师工作台图文报告。':'') + '\n\n学习过程：\n' + s.learningSteps.map(step => `${step.title}，用时 ${step.timeUsed} 秒，访问 ${step.visits} 次`).join('\n');
+  return `人工智能辅助工程建模与优化设计虚拟仿真实验系统\n实验报告：${s.title}\n学生：${s.student.displayName}（${s.student.username}）\n记录：${submission.id}\n成绩：${grade.score}/100\n教师反馈：${grade.feedback}\nAI 使用记录（${grade.aiSource==='system'?'系统估算':'学生自报'}）：${JSON.stringify(grade.aiSource==='system'?grade.aiEstimate:s.aiUsage, null, 2)}\n\n` + (s.report ? '学生报告：\n'+s.report+'\n\n' : '') + s.answers.map(a => `${a.taskId.toUpperCase()} ${a.title}\n观察：${a.observation}${a.code ? '\nMATLAB 源码：\n'+a.code : ''}`).join('\n\n') + (s.results?'\n\n计算结果：\n'+JSON.stringify(s.results):'') + (s.figures?.length?'\n插图 '+s.figures.length+' 张，见教师工作台图文报告。':'') + '\n\n学习过程：\n' + s.learningSteps.map(step => `${step.title}，用时 ${step.timeUsed} 秒，访问 ${step.visits} 次`).join('\n');
 }

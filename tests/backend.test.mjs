@@ -26,7 +26,7 @@ async function setup(t, {file=':memory:', adapter: custom}={}) {
   function input(attemptId='attempt_test') { return {schemaVersion:1,experimentId:1,attemptId,snapshotId:attemptId+'_snapshot',student:{id:other.id},evaluation:{score:100},answers:['a','b','c','d'].map(taskId=>({taskId,code:`% synthetic test ${taskId}\nx=1;`,observation:'Synthetic observation'})),aiUsage:emptyAi()}; }
   function progress(attemptId) { for(const [id] of LEARNING_STEPS) { service.activity(student,attemptId,'start',id); advance(1500); } service.activity(student,attemptId,'stop'); }
   function submit(attemptId='attempt_test') { progress(attemptId); return service.submit(student,input(attemptId)); }
-  function grade(id) { const detail=service.detail(teacher,id); return service.grade(teacher,id,{confirmFinal:true,score:83,feedback:'Synthetic teacher feedback <script>not HTML</script>',steps:detail.snapshot.learningSteps.map(step=>({id:step.id,score:83}))}); }
+  function grade(id,reviewAI=false) { const detail=service.detail(teacher,id); return service.grade(teacher,id,{reviewAI,confirmFinal:true,score:83,feedback:'Synthetic teacher feedback <script>not HTML</script>',steps:detail.snapshot.learningSteps.map(step=>({id:step.id,score:83}))}); }
   return {config,db,mock,adapter,service,student,other,teacher,studentLogin,teacherLogin,input,progress,submit,grade,advance};
 }
 test('student identity is server-bound; imports cannot forge measured steps or teacher privileges',async t=>{
@@ -78,7 +78,7 @@ test('AI declarations and complete teacher step scores are required; client scor
   const s=f.service.submit(f.student,{...f.input(),aiUsage:ai});
   assert.throws(()=>f.service.grade(f.teacher,s.id,{confirmFinal:true,score:101,feedback:'test',steps:[]}),/范围/);
   assert.throws(()=>f.service.grade(f.teacher,s.id,{confirmFinal:true,score:80,feedback:'test',steps:[]}),/步骤/);
-  f.grade(s.id); await f.service.sync(f.teacher,s.id);
+  f.grade(s.id,true); await f.service.sync(f.teacher,s.id);
   const payload=f.mock.records.get(s.id);
   assert.equal(payload.status,1); assert.equal(payload.score,83); assert.equal(payload.steps.length,12);
   assert.equal(payload.ai_data.confirmed,undefined); assert.equal(payload.ai_data.ai_call_count,2);

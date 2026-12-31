@@ -1,3 +1,5 @@
+import {aiReview,aiStats,aiChoice} from '../src/ai-teacher.js';
+let aiData={};
 import {visitorView,resourcesView} from './metrics.js';
 let metrics=null,range=7;
 import { loadConfig, integrationReady } from '../src/integration.js';
@@ -29,7 +31,7 @@ function queueView() {
 function detailView() {
   const s=selected, snapshot=s.snapshot, ai=snapshot.aiUsage;
   const saved=gradeDrafts.get(s.id) || {};
-  return `<article class="panel teacher-submission"><div class="submission-person"><div><span class="section-kicker">学生最终提交</span><h2>${e(s.student.displayName)}</h2><p>${e(s.student.username)} · ${formatDate(s.submittedAt)}</p></div><span class="soft-badge">${s.grade?'已评阅':'待评阅'}</span></div><p class="record-reference">记录编号 ${e(s.id)}</p><div class="review-tabs-note">以下为本次提交的固定快照；学生后续草稿修改不会改变它。</div><h3>实验 ${snapshot.experimentId} · ${e(snapshot.title)}</h3>${snapshot.report?'<pre class="review-code">'+e(snapshot.report)+'</pre>':''}${submissionFigures(snapshot)}${snapshot.results?'<details><summary>查看计算数据</summary><pre class="review-code">'+e(JSON.stringify(snapshot.results,null,2))+'</pre></details>':''}${snapshot.answers.map(a=>`<details class="review-answer" open><summary><span>${a.taskId.toUpperCase()}</span>${e(a.title)}</summary>${a.code?'<pre class="review-code"><code>'+e(a.code)+'</code></pre>':''}<h4>${snapshot.experimentId===4?'学生作答':'学生观察'}</h4><p class="teacher-feedback">${e(a.observation || (snapshot.experimentId===4?'请查看报告正文中的随堂判断。':'未填写观察'))}</p></details>`).join('')}<details class="review-ai"><summary>AI 使用声明 · ${ai.ai_call_count} 次（学生自报）</summary>${ai.ai_models_used.map(m=>`<p>${e(m.model)} · ${e(m.version)} · ${e(m.deployment)}${m.provider?' · '+e(m.provider):''}</p>`).join('')}<p>${e(ai.ai_usage_scenarios.join('；') || '未使用 AI')}</p><p>${e(ai.ai_remark || '')}</p></details></article><section class="panel teacher-marking"><span class="section-kicker">教师评阅</span><h2>${s.grade?'已发布的评阅':'给思考一个回应'}</h2>${s.grade ? `<strong class="grade-score">${s.grade.score}<small> / 100</small></strong><p class="teacher-feedback">${e(s.grade.feedback)}</p><p>发布于 ${formatDate(s.grade.gradedAt)}。最终成绩已锁定。</p>${stepsTable(s.grade.steps)}${syncView()}` : `<form id="grade-form"><div class="grade-score-field"><label>实验总分（0–100）<input name="score" type="number" min="0" max="100" step="1" value="${e(String(saved.score ?? ''))}" required></label><button class="btn btn-secondary" type="button" data-action="fill-step-scores">按总分为各步骤填入相同分数</button></div><p class="teacher-small">总分与各步骤均由教师确认。步骤采用独立百分制，列表中的用时由服务器记录。</p>${stepsTable(saved.steps)}<label>教师反馈<textarea name="feedback" rows="5" maxlength="5000" placeholder="指出建模、代码和结论中的优点，以及可以改进的地方。" required>${e(saved.feedback || '')}</textarea></label><label class="final-confirm"><input name="confirmFinal" type="checkbox" required>我已核对最终成绩和每一步评分，确认发布给学生并回传 iLAB。发布后将锁定；iLAB 已完成记录不支持修改。</label><button class="btn btn-primary" type="submit" ${busy?'disabled':''}>${busy?'正在保存与回传…':'发布最终成绩并回传 iLAB'}</button><p class="teacher-small">先保存教师评阅，再依次回传成绩、实验报告。网络失败不会丢失已保存的评阅。</p></form>`}</section>`;
+  return `<article class="panel teacher-submission"><div class="submission-person"><div><span class="section-kicker">学生最终提交</span><h2>${e(s.student.displayName)}</h2><p>${e(s.student.username)} · ${formatDate(s.submittedAt)}</p></div><span class="soft-badge">${s.grade?'已评阅':'待评阅'}</span></div><p class="record-reference">记录编号 ${e(s.id)}</p><div class="review-tabs-note">以下为本次提交的固定快照；学生后续草稿修改不会改变它。</div><h3>实验 ${snapshot.experimentId} · ${e(snapshot.title)}</h3>${aiReview(snapshot)}${snapshot.report?'<pre class="review-code">'+e(snapshot.report)+'</pre>':''}${submissionFigures(snapshot)}${snapshot.results?'<details><summary>查看计算数据</summary><pre class="review-code">'+e(JSON.stringify(snapshot.results,null,2))+'</pre></details>':''}${snapshot.answers.map(a=>`<details class="review-answer" open><summary><span>${a.taskId.toUpperCase()}</span>${e(a.title)}</summary>${a.code?'<pre class="review-code"><code>'+e(a.code)+'</code></pre>':''}<h4>${snapshot.experimentId===4?'学生作答':'学生观察'}</h4><p class="teacher-feedback">${e(a.observation || (snapshot.experimentId===4?'请查看报告正文中的随堂判断。':'未填写观察'))}</p></details>`).join('')}</article><section class="panel teacher-marking"><span class="section-kicker">教师评阅</span><h2>${s.grade?'已发布的评阅':'给思考一个回应'}</h2>${s.grade ? `${aiChoice(snapshot,saved,s.grade)}<strong class="grade-score">${s.grade.score}<small> / 100</small></strong><p class="teacher-feedback">${e(s.grade.feedback)}</p><p>发布于 ${formatDate(s.grade.gradedAt)}。最终成绩已锁定。</p>${stepsTable(s.grade.steps)}${syncView()}` : `<form id="grade-form">${aiChoice(snapshot,saved)}${snapshot.aiReview?.flags.length?'<label class="aid-alert"><input type="checkbox" required name="reviewAI"> 我已核对 AI 使用记录及声明差异</label>':''}<div class="grade-score-field"><label>实验总分（0–100）<input name="score" type="number" min="0" max="100" step="1" value="${e(String(saved.score ?? ''))}" required></label><button class="btn btn-secondary" type="button" data-action="fill-step-scores">按总分为各步骤填入相同分数</button></div><p class="teacher-small">总分与各步骤均由教师确认。步骤采用独立百分制，列表中的用时由服务器记录。</p>${stepsTable(saved.steps)}<label>教师反馈<textarea name="feedback" rows="5" maxlength="5000" placeholder="指出建模、代码和结论中的优点，以及可以改进的地方。" required>${e(saved.feedback || '')}</textarea></label><label class="final-confirm"><input name="confirmFinal" type="checkbox" required>我已核对最终成绩和每一步评分，确认发布给学生并回传 iLAB。发布后将锁定；iLAB 已完成记录不支持修改。</label><button class="btn btn-primary" type="submit" ${busy?'disabled':''}>${busy?'正在保存与回传…':'发布最终成绩并回传 iLAB'}</button><p class="teacher-small">先保存教师评阅，再依次回传成绩、实验报告。网络失败不会丢失已保存的评阅。</p></form>`}</section>`;
 }
 function stepsTable(marked) {
   return `<div class="teacher-table-scroll"><table class="teacher-table"><thead><tr><th>学习步骤</th><th>记录用时</th><th>评分 / 100</th></tr></thead><tbody>${selected.snapshot.learningSteps.map(step=>`<tr><td>${e(step.title)}<small>访问 ${step.visits} 次</small></td><td>${step.timeUsed} 秒</td><td>${selected.grade ? e(String(marked.find(s=>s.id===step.id)?.score ?? '')) : `<input class="step-score" aria-label="${e(step.title)}评分" data-step="${e(step.id)}" type="number" min="0" max="100" step="1" value="${e(String(marked?.find(s=>s.id===step.id)?.score ?? ''))}" required>`}</td></tr>`).join('')}</tbody></table></div>`;
@@ -98,12 +100,12 @@ function watchSeats(immediate=false){
 document.addEventListener('visibilitychange',()=>watchSeats(true));
 function render() {
   if ((changing && teacher) || setupCode) { root.innerHTML=passwordView(); watchSeats(); return; }
-  root.innerHTML=!teacher ? loginView() : `${header()}<div class="teacher-navigation"><button class="${view==='queue'?'active':''}" data-action="queue">作品评阅</button><button class="${view==='audit'?'active':''}" data-action="audit">登录与操作记录</button><button class="${view==='visits'?'active':''}" data-action="visits">访问统计</button><button class="${view==='resources'?'active':''}" data-action="resources">系统资源监控</button><a href="../" target="_blank" rel="noopener">打开学生实验 ↗</a></div><main id="teacher-main" class="teacher-main">${seatStrip()}${view==='queue'?queueView():view==='visits'?visitorView(metrics,range):view==='resources'?resourcesView(metrics):auditView()}</main>`;
+  root.innerHTML=!teacher ? loginView() : `${header()}<div class="teacher-navigation"><button class="${view==='queue'?'active':''}" data-action="queue">作品评阅</button><button class="${view==='audit'?'active':''}" data-action="audit">登录与操作记录</button><button class="${view==='visits'?'active':''}" data-action="visits">访问统计</button><button class="${view==='ai'?'active':''}" data-action="ai">AI 使用统计</button><button class="${view==='resources'?'active':''}" data-action="resources">系统资源监控</button><a href="../" target="_blank" rel="noopener">打开学生实验 ↗</a></div><main id="teacher-main" class="teacher-main">${seatStrip()}${view==='ai'?aiStats(aiData.stats,aiData.recent):view==='queue'?queueView():view==='visits'?visitorView(metrics,range):view==='resources'?resourcesView(metrics):auditView()}</main>`;
   watchSeats();
 }
 function rememberForm() {
   const form=document.querySelector('#grade-form'); if (!form || !selected) return;
-  gradeDrafts.set(selected.id,{score:form.elements.score.value,feedback:form.elements.feedback.value,steps:[...form.querySelectorAll('[data-step]')].map(el=>({id:el.dataset.step,score:el.value}))});
+  gradeDrafts.set(selected.id,{aiSource:form.elements.aiSource.value,score:form.elements.score.value,feedback:form.elements.feedback.value,steps:[...form.querySelectorAll('[data-step]')].map(el=>({id:el.dataset.step,score:el.value}))});
 }
 let navigationVersion=0, queueVersion=0, detailVersion=0, loadingQueue=false, queueError=false;
 async function loadQueue() {
@@ -143,6 +145,7 @@ async function syncSelected() { busy=true; render(); try { selected=(await api(`
 document.addEventListener('input',event=>{
   const form=event.target.form;
   if(form?.id==='grade-form' && event.target!==form.elements.confirmFinal)form.elements.confirmFinal.checked=false;
+  if(event.target.name==='aiSource'&&form?.elements.reviewAI)form.elements.reviewAI.checked=false;
   rememberForm();
 });
 document.addEventListener('submit',async event=>{
@@ -168,7 +171,7 @@ document.addEventListener('submit',async event=>{
     if (form.id==='login-form') { const result=await api('/api/teacher/login',{username:form.elements.username.value.trim(),password:form.elements.password.value}); if(!result.teacher || !result.sessionToken) throw new Error('未获得教师身份。'); sessionStorage.setItem(sessionKey,result.sessionToken); teacher=result.teacher; await loadQueue(); }
     if (form.id==='search-form' && !busy) { rememberForm(); search=form.elements.search.value; filter=form.elements.filter.value; page=1; await loadQueue(); }
     if (form.id==='grade-form' && !busy && selected && !selected.grade && form===document.querySelector('#grade-form') && submissions.some(row=>row.id===selected.id)) {
-      rememberForm(); const grade={score:Number(form.elements.score.value),feedback:form.elements.feedback.value,confirmFinal:form.elements.confirmFinal.checked,steps:[...form.querySelectorAll('[data-step]')].map(el=>({id:el.dataset.step,score:Number(el.value)}))};
+      rememberForm(); const grade={aiSource:form.elements.aiSource.value,reviewAI:form.elements.reviewAI?.checked===true,score:Number(form.elements.score.value),feedback:form.elements.feedback.value,confirmFinal:form.elements.confirmFinal.checked,steps:[...form.querySelectorAll('[data-step]')].map(el=>({id:el.dataset.step,score:Number(el.value)}))};
       busy=true; render();
       const id=selected.id;
       try {
@@ -204,7 +207,7 @@ document.addEventListener('click',async event=>{
   try {
     const action=el.dataset.action;
     if(busy)return;
-    const navigation=['queue','audit','audit-next','audit-previous','visits','resources','reload-metrics','logout','select','refresh','previous','next','change-password'].includes(action)?++navigationVersion:navigationVersion;
+    const navigation=['ai','queue','audit','audit-next','audit-previous','visits','resources','reload-metrics','logout','select','refresh','previous','next','change-password'].includes(action)?++navigationVersion:navigationVersion;
     if(action==='change-password' && teacher && !busy) {rememberForm(); changing=true; render();}
     if(action==='cancel-password') {changing=false; setupCode=null; render();}
     if(action==='logout') { ++queueVersion; ++detailVersion; loadingQueue=false; await api('/api/logout',{}); sessionStorage.removeItem(sessionKey); teacher=null; view='queue'; metrics=null; selected=null; gradeDrafts.clear(); render(); }
@@ -219,6 +222,11 @@ document.addEventListener('click',async event=>{
       metrics=response;
       if(action!=='reload-metrics')view=action;
       render();
+    }
+    if(action==='ai'){
+      rememberForm();
+      const response=await api('/api/teacher/ai');
+      if(teacher&&navigation===navigationVersion){aiData=response;view='ai';render()}
     }
     if(action==='queue') { view='queue'; await loadQueue(); }
     if(action==='audit' || action==='audit-next' || action==='audit-previous') {

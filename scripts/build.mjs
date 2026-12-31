@@ -4,6 +4,10 @@ import { dirname, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 const here = fileURLToPath(new URL('.',import.meta.url))
 const files = {
+  "ai-common.js":"src/ai-common.js",
+  "ai-tools.js":"src/ai-tools.js",
+  "ai-teacher.js":"src/ai-teacher.js",
+  "ai.css":"src/ai.css",
   "index.html": "index.html",
   "lab1.html": "lab1.html",
   "lab2.html": "lab2.html",
