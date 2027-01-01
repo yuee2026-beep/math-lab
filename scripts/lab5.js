@@ -872,6 +872,13 @@ function pause41(){
  if(anim41.timer!=null)clearInterval(anim41.timer)
  anim41.timer=null
 }
+function compare41(p,old){
+ if(!!p.V!==!!old.V)return p.V?'新点不可行，原方案可行':'新点可行，原方案不可行'
+ const key=p.V?'V':'F',a=old[key],b=p[key]
+ if(a===b)return key+' 相同'
+ const digits=a.toFixed(5)===b.toFixed(5)?9:5
+ return (p.V?'两者都不可行，违反程度 ':'两者都可行，目标值 ')+key+(b<a?' 降低':' 升高')+'（'+a.toFixed(digits)+' → '+b.toFixed(digits)+'）'
+}
 function path41(method){
  let seed=42,best
  const random=()=>((seed=Math.imul(1664525,seed)+1013904223>>>0)/4294967296)
@@ -882,44 +889,124 @@ function path41(method){
  }
  const clamp=v=>Math.min(40,Math.max(0,Math.round(v)))
  function add(p,desc,links=[]){
+  const previous=best
   if(!best||p.L<best.L)best=p
-  frames.push({p,best,desc,links,pop:[...pop]})
+  const decision=previous?compare41(p,previous)+(best===p?'，更新历史最优。':'，保留历史最优。'):
+   (p.V?'起点未满足约束，先寻找违反程度 V 更小的方案。':'起点可行，继续寻找目标值 F 更高的可行方案。')
+  frames.push({p,best,desc,decision,links,pop:[...pop]})
   return p
  }
  const start=point(20,20)
  if(method===2)pop.push(start)
- let center=add(start,'相同起点，先评价原始结构。'),step=5
+ let center=add(start,method===2?'原始结构作为种群中的第 1 个个体。':'从原始结构出发，记录第一个方案。'),step=5
  while(frames.length<32){
   if(method===1){
    const g=[]
    for(const axis of [0,1]){
     if(frames.length===32)break
     const sign=(axis?center.y:center.x)<40?1:-1
-    const p=add(point(center.x+(axis?0:sign),center.y+(axis?sign:0)),axis?'扰动中层高度，估计纵向变化。':'扰动底宽，估计横向变化。',[[center,null]])
+    const p=add(point(center.x+(axis?0:sign),center.y+(axis?sign:0)),'探测方向 · '+(axis?'中层高度':'底宽')+(sign>0?'增加':'减小')+(axis?' 10':' 8')+' nm，另一参数不变。',[[center,null]])
     // Outside, descend V. Inside, increase F while rejecting infeasible steps.
+    if(axis&&frames.length<32)frames.at(-1).desc+=center.V&&!best.V?'已探测到可行点，下一轮从最佳可行点出发。':'下一步综合两个方向的变化试走。'
     g.push(sign*(center.V?p.V-center.V:center.F-p.F))
    }
    if(frames.length===32)break
    if(center.V&&!best.V){center=best;continue}
    const length=Math.hypot(...g)||1
    const trial=add(point(clamp(center.x-step*g[0]/length),clamp(center.y-step*g[1]/length)),'沿估计的改进方向试走一步，比较新旧位置。',[[center,null]])
+   frames.at(-1).desc='试走 · 与搜索中心比较，'+compare41(trial,center)+(trial.L<center.L?'，移到新点。':step>1?'，留在原处并缩小步长。':'，留在原处，步长已最小。')
    if(trial.L<center.L)center=trial
    else step=Math.max(1,step*.6)
   }else if(method===0||pop.length<8){
    const p=point(5+Math.floor(31*random()),5+Math.floor(31*random()))
    if(method===2)pop.push(p)
-   add(p,method===0?'从固定邻域随机抽样，记录至今最好的点。':'初始化种群 · '+pop.length+' / 8')
+   add(p,method===0?'独立抽取底宽和中层高度，与此前最佳方案比较。':'初始化种群 · '+pop.length+' / 8')
   }else{
    const j=frames.length%8,old=pop[j],pool=pop.filter((_,k)=>j!==k)
    const pick=()=>pool.splice(Math.floor(random()*pool.length),1)[0]
    const a=pick(),b=pick(),c=pick(),force=random()<.5?'x':'y'
-   const mix=k=>k===force||random()<.8?clamp(a[k]+.65*(b[k]-c[k])):old[k]
-   const trial=point(mix('x'),mix('y')),win=trial.L<old.L
+   const mutate=k=>a[k]+.65*(b[k]-c[k])
+   const mutant={x:mutate('x'),y:mutate('y')}
+   const mix=k=>k===force||random()<.8?mutant[k]:old[k]
+   const cross={x:mix('x'),y:mix('y')}
+   const trial=point(clamp(cross.x),clamp(cross.y)),win=trial.L<old.L
    if(win)pop[j]=trial
-   add(trial,'变异、交叉后与目标个体比较，'+(win?'新点替换原个体。':'保留原个体。'),[[c,b],[a,trial],[old,trial]])
+   add(trial,'变异与交叉 · 与第 '+(j+1)+' 个个体比较，'+compare41(trial,old)+(win?'，替换该个体。':'，保留原个体。'),[[c,b],[a,trial],[old,trial]])
+   frames.at(-1).de={old,a,b,c,mutant,cross,win}
   }
  }
  return frames
+}
+// Walk through the first trial of the very same seeded DE trace.
+const walk41={step:0,timer:null}
+function stopWalk41(){
+ if(walk41.timer!=null)clearInterval(walk41.timer)
+ walk41.timer=null
+}
+function walkView41(){
+ const n=walk41.step,frames=anim41.frames,{de,p}=frames[8]
+ const {old,a,b,c,mutant,cross,win}=de
+ const nm=q=>[630+8*q.x,900+10*q.y].map(v=>+v.toFixed(4))
+ const [X,A,B,C,M,T,U]=[old,a,b,c,mutant,cross,p].map(nm)
+ const diff=B.map((v,i)=>v-C[i]),pair=v=>'('+v.join(', ')+')'
+ const label=['初始化种群','选择目标和三个参考点','差分 · 从 C 指向 B','变异 · 从 A 出发','交叉 · 组合两个参数','选择 · 比较新旧方案']
+ const px=v=>62+(v[0]-630)*1.06,py=v=>346-(v[1]-900)*.77
+ const dot=(v,name,color,dx=10,dy=-9)=>`<circle cx="${px(v)}" cy="${py(v)}" r="${name?6:5}" fill="${color}" stroke="white" stroke-width="1.6"/>${name?`<text x="${px(v)+dx}" y="${py(v)+dy}" fill="${color}" font-size="18" font-weight="bold">${name}</text>`:''}`
+ const arrow=(v,w,color,dashed=false)=>`<path class="${dashed?'':'grow41'}" ${dashed?'':'pathLength="1"'} d="M${px(v)} ${py(v)} L${px(w)} ${py(w)}" stroke="${color}" stroke-width="3" ${dashed?'stroke-dasharray="5 4"':''} marker-end="url(#tip${color.slice(1)})"/>`
+ const blue='#116699',teal='#00796b',orange='#b45309',red='#be3344'
+ const plot=`<svg viewBox="0 0 430 405" role="img" aria-label="第 ${n+1} 步，${label[n]}。横轴为底宽，纵轴为中层高度。">
+ <defs>${[blue,teal,orange,red].map(col=>`<marker id="tip${col.slice(1)}" markerWidth="6" markerHeight="6" refX="5" refY="3" orient="auto"><path d="M0 0 L6 3 L0 6Z" fill="${col}"/></marker>`).join('')}</defs>
+ <text x="15" y="24">中层高度 h₂ / nm</text>
+ ${[0,1,2,3,4].map(i=>`<path d="M62 ${346-77*i}h339.2 M${62+84.8*i} 38v308" stroke="#d3e1eb"/><text x="53" y="${351-77*i}" text-anchor="end">${900+i*100}</text><text x="${62+84.8*i}" y="369" text-anchor="middle">${630+i*80}</text>`).join('')}
+ <text x="230" y="396" text-anchor="middle">底宽 w / nm</text>
+ ${frames[7].pop.filter(q=>!n||![old,a,b,c].includes(q)).map(q=>dot(nm(q),'',n?'#aebccc':'#7855b0')).join('')}
+ ${n>=2&&n<=4?arrow(C,B,blue):''}
+ ${n>=3&&n<=4?arrow(A,M,teal):''}
+ ${n===4?arrow(X,T,orange,true)+arrow(M,T,teal,true):''}
+ ${n===5?arrow(X,U,win?teal:red):''}
+ ${n?dot(X,'X',orange)+dot(A,'A',blue)+dot(B,'B',blue,-21,21)+dot(C,'C',blue):''}
+ ${n===3||n===4?dot(M,'M',teal,-7,-13):''}
+ ${n===4?dot(T,'T',red,-18,-9):n===5?dot(U,'U',win?teal:red,-18,-10):''}</svg>`
+ const metrics=q=>{
+  const [low,avg,g]=grid41[q.y][q.x]
+  return [(low*100).toFixed(2)+'%',(avg*100).toFixed(2)+'%',g.toFixed(4)+' dB',q.V?'不可行':'可行']
+ }
+ const left=metrics(old),right=metrics(p)
+ const detail=[
+  `一个点代表一种光栅结构。原始结构和随机抽取的 7 个方案组成第一代种群。<p>前 8 次评价用于了解这 8 个方案的表现。下面放慢第 9 次评价，看看第一个新方案怎样产生。</p>`,
+  `先尝试改进橙色的 X，再从另外 7 个点中随机选出 A、B、C。<p>X = ${pair(X)}<br>A = ${pair(A)}<br>B = ${pair(B)}<br>C = ${pair(C)}</p>A 是出发点，B 和 C 用来确定方向和距离。`,
+  `沿蓝色箭头从 C 走到 B，两个参数分别改变多少？<p>${mi5`B-C`} = ${pair(B)} − ${pair(C)}<br>= <b>${pair(diff)}</b></p>向左走，底宽减小 ${-diff[0]} nm。向下走，中层高度减小 ${-diff[1]} nm。`,
+  `把蓝色箭头缩短到原来的 65%，方向不变。把它的起点移到 A，绿色箭头的终点就是变异点 M。<p>${mi5`M=A+0.65(B-C)`}<br>= ${pair(A)} + ${pair(diff.map(v=>v*.65))}<br>= <b>${pair(M)}</b></p>`,
+  `本次随机交叉保留 X 的底宽，采用 M 的中层高度。两条虚线相交于 T。<p>X = (<b>${X[0]}</b>, ${X[1]})<br>M = (${M[0]}, <b>${M[1]}</b>)<br>T = ${pair(T)}</p>网格高度间隔为 10 nm，${T[1]} nm 取最近的 ${U[1]} nm。实际评价点为 <b>U = ${pair(U)}</b>。`,
+  `比较 X 和 U 的 RCWA 结果。基本要求为最低效率 ≥ 90%，最大 PDL ≤ 0.15 dB。<table><thead><tr><th>指标</th><th>原方案 X</th><th>新方案 U</th></tr></thead><tbody>${['最低效率','平均效率','最大 PDL','判定'].map((key,i)=>`<tr><td>${key}</td><td>${left[i]}</td><td>${right[i]}</td></tr>`).join('')}</tbody></table><b>${compare41(p,old)}，${win?'用 U 替换 X':'保留 X'}。</b><p>种群仍有 8 个方案。接下来轮到第 2 个个体。</p>`
+ ]
+ return `<div class="walkPlot41">${plot}</div><div class="walkText41"><small>第 ${n+1} / 6 步　·　坐标为（底宽，中层高度），单位 nm</small><h4>${label[n]}</h4>${detail[n]}</div>`
+}
+function walkControls41(){
+ return `<div class="actions">${['上一步',walk41.step===5?'从头演示':'下一步',walk41.timer==null?'自动演示':'暂停演示','查看第 9 次评价'].map((t,i)=>`<button type="button" class="btn btn-${i===1?'primary':'secondary'}" data-walk="${i}" ${!i&&!walk41.step?'disabled':''}>${t}</button>`).join('')}</div>`
+}
+function runWalk41(action){
+ const running=walk41.timer!=null
+ stopWalk41()
+ pause41()
+ if(action===3){
+  anim41.index=8;frame41()
+  $('#read41').scrollIntoView({block:'center'})
+ }else if(action===0)walk41.step=Math.max(0,walk41.step-1)
+ else if(action===1)walk41.step=(walk41.step+1)%6
+ else if(!running){
+  if(walk41.step===5)walk41.step=0
+  walk41.timer=setInterval(()=>{
+   walk41.step++
+   if(walk41.step===5)stopWalk41()
+   updateWalk41()
+  },6000)
+ }
+ updateWalk41()
+}
+function updateWalk41(){
+ $('#walkBody41').innerHTML=walkView41()
+ $('#walkControls41').innerHTML=walkControls41()
 }
 function terrain41(){
  const field=grid41.map(row=>row.map(([low,avg,g])=>rank3([low,low,avg,g])))
@@ -950,13 +1037,35 @@ function frame41(){
  const {frames,index}=anim41,{p,best,desc,links,pop}=frames[index]
  const X=u=>78+u.x*10,Y=u=>342-u.y*8
  const mark=(u,r,col)=>`<circle cx="${X(u)}" cy="${Y(u)}" r="${r}" fill="${col}" stroke="#fff" stroke-width="1.5"/>`
+ const done=index===frames.length-1
+ $('#legend41').hidden=done
+ if(done){
+  const first=frames.findIndex(f=>f.p===best)+1
+  const [low,avg,pdl]=grid41[best.y][best.x]
+  const color=best.V?'#984e12':'#00765c'
+  const label=best.V?'违反程度最小':'本次最优'
+  const x=X(best),y=Y(best),lx=x+(x>275?-80:80),ly=y+(y<65?38:-38)
+  $('#trail41').innerHTML=`<g opacity=".24">${frames.map(f=>mark(f.p,3,'#526272')).join('')}${pop.map(v=>mark(v,5,'#7855b0')).join('')}</g>
+   <path d="M${x} ${y} L${lx} ${ly}" stroke="${color}" stroke-width="2"/>
+   <rect x="${lx-60}" y="${ly-15}" width="120" height="30" rx="8" fill="${color}" stroke="white"/>
+   <text x="${lx}" y="${ly+5}" fill="white" text-anchor="middle" font-size="15" font-weight="bold">${label}</text>
+   <circle cx="${x}" cy="${y}" r="18" fill="${color}" fill-opacity=".17" stroke="${color}" stroke-width="3"/>
+   ${mark(best,11,color)}`
+  const metrics=[['最低效率',(low*100).toFixed(2)+'%'],['平均效率',(avg*100).toFixed(2)+'%'],['最大 PDL',pdl.toFixed(4)+' dB'],best.V?['违反程度 V',best.V.toFixed(5)]:['目标值 F',best.F.toFixed(5)]]
+  $('#read41').innerHTML=`<div role="status"><b>${names[anim41.method]}搜索完成 · 32 次评价</b>
+   <p>${best.V?'未找到可行方案。违反程度最小的方案':'已找到可行方案。本次搜索的最优方案'}出现在<strong>第 ${first} 次评价</strong>，底宽 <strong>${630+8*best.x} nm</strong>，中层高度 <strong>${900+10*best.y} nm</strong>。</p>
+   <div class="result41">${metrics.map(([name,value])=>`<span>${name}<strong>${value}</strong></span>`).join('')}</div></div>
+   <details><summary>查看第 32 次评价的决策</summary>${desc}<br>${frames[index].decision}</details>`
+  return
+ }
  $('#trail41').innerHTML=frames.slice(0,index).map(v=>mark(v.p,3,'#526272')).join('')+
  links.map(([a,b])=>`<path d="M${X(a)} ${Y(a)} L${X(b||p)} ${Y(b||p)}" stroke="#fe8055" stroke-width="2" stroke-dasharray="5 3"/>`).join('')+
  pop.map(v=>mark(v,5,'#7855b0')).join('')+mark(best,9,'#008868')+mark(p,5,'#d73542')
  const describe=u=>`${mi5`w=${630+8*u.x}\,\mathrm{nm}`}，${mi5`h_2=${900+10*u.y}\,\mathrm{nm}`} · ${u.V?'不可行，'+mi5`V=${u.V.toFixed(5)}`:'可行，'+mi5`F=${u.F.toFixed(5)}`}`
- $('#read41').innerHTML=`<b>第 ${index+1} / 32 次评价</b>　${desc}<br>🔴 当前　${describe(p)}<br>🟢 最优　${describe(best)}`
+ $('#read41').innerHTML=`<b>第 ${index+1} / 32 次评价</b>　${desc}<br>🔴 当前点　${describe(p)}<br>🟢 历史最优　${describe(best)}<div class="reason41"><b>${index?"与历史最优比较":"起点判断"}</b>　${frames[index].decision}</div>`
 }
 function animate41(action){
+ if(walk41.timer!=null){stopWalk41();updateWalk41()}
  pause41()
  if(action==='reset')anim41.index=0
  if(action==='next')anim41.index=Math.min(31,anim41.index+1)
@@ -965,22 +1074,28 @@ function animate41(action){
   anim41.timer=setInterval(()=>{
    anim41.index++;frame41()
    if(anim41.index===31)pause41()
-  },650)
+  },2400)
  }
  frame41()
 }
 function lesson41(){
+ walk41.step=0
  anim41.frames=path41(anim41.method)
  const k=anim41.method
  return `<p>先固定 ${mi5`h_1=180\,\mathrm{nm}`}、${mi5`h_3=220\,\mathrm{nm}`}、底角 ${mi5`\beta=82.7^\circ`}，只改变底宽和中层高度。在同一张图上，三种算法各有 32 次评价机会。</p>
  <div class="actions">${names.map((n,j)=>`<button type="button" class="btn btn-${j===k?'primary':'secondary'}" aria-pressed="${j===k}" data-method="${j}">${n}</button>`).join('')}</div>
  <p>${['每次独立抽取一个邻域内的点。即使新点更差，也不会丢掉已找到的最好方案。','沿两个坐标分别扰动，用有限差分估计方向。不可行时减小 V，可行时尝试提高 F。每个探测点都占用预算。',`先生成 8 个个体（紫点）。用三个个体构造 ${mi5`\mathbf A+0.65(\mathbf B-\mathbf C)`}，与目标个体交叉后按可行性优先规则择优。虚线展示差分与候选点的关系。`][k]}</p>
  <div class="map41">${terrain41()}</div>
- <small>颜色越深，目标 F 越高。橙线圈出满足基本约束的网格。灰点为历史采样，红点与绿点重合时表示当前最优。相同位置可能被多次评价。</small>
+ <small>颜色越深，目标 F 越高。橙线圈出满足基本约束的网格。<span id="legend41">灰点为历史采样，红点是当前评价点，绿点是迄今最优点。红绿重合表示当前点也是最优点。相同位置可能被多次评价。</span></small>
  <div class="actions">${['播放','单步','暂停','重新开始'].map((s,j)=>`<button type="button" class="btn btn-secondary" data-ani="${['play','next','pause','reset'][j]}">${s}</button>`).join('')}</div>
  <div class="gn" id="read41"></div>
+ ${k===2?`<details id="extra41"><summary>拓展阅读 · 差分进化怎样产生新方案？</summary><section class="walk41" aria-label="六步差分进化教学动画">
+ <div id="walkBody41" aria-live="polite">${walkView41()}</div>
+ <div id="walkControls41">${walkControls41()}</div></section></details>`:''}
  <details><summary>数据来源与演示边界</summary>${mi5`41\times 41`} 个真实 RCWA 网格点，9 个工况、30 片、${mi5`M=5`}。沿用 03 的权重和约束。演示按网格取点，步长分别为 8 nm 和 10 nm。五维连续优化在 4.2 单独运行。</details>
- <p class="gn">${weightMath5()}。三种算法一次更新需要的评价次数相同吗？</p>`
+ <p>${weightMath5()}。</p>
+ <p class="gn"><b>本节结论</b>　三种算法都按可行性优先的规则比较方案，但选择下一个点的方法不同。随机搜索靠抽样，梯度下降利用局部变化，差分进化利用群体差异。</p>
+ <p>三种算法完成一次更新需要的评价次数相同吗？怎样公平地比较它们？</p>`
 }
 const source42=['原始结构','我的实验四优化结构','教师参考结构','01 中调整的结构']
 function initial42(){
@@ -1557,6 +1672,7 @@ const sections2=['',heads[1],'2.2　如何将连续的物理问题转化为数�
 function render(){
  part2=Math.min(3,Number(/^#2\.([2-5])$/.exec(location.hash)?.[1]||1))
  part3=Number(/^#3\.([23])$/.exec(location.hash)?.[1]||1)
+ stopWalk41()
  pause41()
  part4=Number(/^#4\.([23])$/.exec(location.hash)?.[1]||1)
  pause51()
@@ -1578,7 +1694,13 @@ function render(){
  <div id="storageError" role="alert" class="bad">${storageError}</div><div id="status" role="status" class="${busy?'gn':'bad'}">${esc(msg)}</div>${body()}
  ${q?`<div class="quiz"><h3>随堂检查 · ${q[0]}</h3>${(q[5]?[0,1,2]:[0,1]).map(j=>`<label><input type="radio" name="answer" value="${j}" ${d.ans[i]===j?'checked':''}>${option12(q,j)}</label>`).join('')}${btn('check',d.done[i]?'已确认 · 再次检查':'检查并确认完成')}<p id="feedback" role="status">${d.done[i]?q[4]:''}</p></div>`:''}</section>
  <div class="stage-navigation">${i?`<a href="${prev}">← ${sections&&part>1?sections[part-1]:titles[i-1]}</a>`:'<span></span>'}<a class="next-step" href="${next}">${sections&&part<3?sections[part+1]:titles[i+1]||'实验总览'} →</a></div>`
- if(i===3&&part4===1)frame41()
+ if(i===3&&part4===1){
+  frame41()
+  const extra=$('#extra41')
+  if(extra)extra.ontoggle=()=>{
+   if(!extra.open&&walk41.timer!=null){stopWalk41();updateWalk41()}
+  }
+ }
  if(i===1&&part2===1&&demo21.view)draw21()
  if(i===0&&active5().rows)paint(active5().rows)
  else if(i===4&&part5===2&&d.verify&&choice())paint52()
@@ -1726,6 +1848,7 @@ $('#lab5').onclick=async e=>{
  if(!busy&&e.target.dataset.method!=null){
   anim41.method=+e.target.dataset.method;anim41.index=0;render();return
  }
+ if(!busy&&e.target.dataset.walk!=null){runWalk41(+e.target.dataset.walk);return}
  if(!busy&&e.target.dataset.ani){animate41(e.target.dataset.ani);return}
  const control=e.target.dataset.demo
  if(control){
