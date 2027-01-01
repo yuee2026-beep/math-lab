@@ -147,9 +147,10 @@ try{
   }
  }
 }catch{}
+delete d.decision63
 if(d.toleranceGrid!==155){
  if(d.tol||d.joint63){
-  delete d.tol;delete d.joint63;delete d.decision63
+  delete d.tol;delete d.joint63
   d.done[5]=false;d.final=null
  }
  d.toleranceGrid=155
@@ -492,7 +493,7 @@ if(d.filmId5!==filmId5){
  }
  d.filmId5=filmId5
 }
-if(d.done[5]&&(!d.joint63||!d.ideal61||d.decision63==null)){d.done[5]=false;d.final=null}
+if(d.done[5]&&(!d.joint63||!d.ideal61||!d.tol||!d.notes[5]?.trim())){d.done[5]=false;d.final=null}
 const words12=[
  ['光进入基底后去了哪里？','实验四把石英基底看作半无限介质。正一级透射光进入基底后继续传播，模型中没有背面反射。','实际加工的石英基底可能无限厚吗？'],
  ['背面多了一个界面','石英与空气的交界面会反射一部分光。返回的光再次遇到光栅，经过不同路径的光可能发生干涉，改变最终的透射效率。','进入石英基底的光功率，等于从器件背面射出的光功率吗？'],
@@ -1559,13 +1560,12 @@ async function run52(request){
 const model61=['A 理想光栅','B 实际光栅','C 镀膜光栅']
 const angles61=[47,49,51,53,55]
 const ui61={model:0,metric:0,param:0,offset:0}
-const decisions63=['建议进入样品试制与实测验证','建议进一步优化后再试制','证据不足，需补充计算或实验验证']
 const low62=s=>Math.min(s[0],s[1])
 const pass62=s=>low62(s)>=.90&&s[3]<=.15
 const means61=()=>d.device&&d.ideal61?[d.ideal61,...d.device]:null
-const ready63=()=>!!(means61()&&d.tol&&d.joint63&&decisions63[d.decision63])
+const ready63=()=>!!(means61()&&d.tol&&d.joint63)
 function reset63(){
- delete d.joint63;delete d.fine61;delete d.ideal61;delete d.decision63
+ delete d.joint63;delete d.fine61;delete d.ideal61
  d.final=null
 }
 function modelTable61(){
@@ -1836,31 +1836,45 @@ function lesson63(){
  <p><b>怎样理解通过组数？</b> 32 组组合只覆盖公差范围的角点，内部可能出现更差的结果。实际加工误差的概率分布未知，通过比例不能当作生产良率。</p>
  <h3>设计方案的性能在哪一步发生了变化？</h3>
  <p>先对照理想光栅、有限石英基底和背面镀膜三行，再比较标称结构与加工偏差下的结果。</p>${checklist63()}
- <h3>你会怎样改进设计？</h3>
- <p>回到第三环节的优化模型，结合表中数据，选择一个值得优先改进的方向。</p>
+ <h3>如何进一步改进光栅设计？</h3>
+ <details><summary>思考提示</summary>
  <ul><li><b>物理模型</b>　优化时就考虑有限厚度的石英基底和背面增透膜，会有什么影响？</li>
- <li><b>目标函数</b>　如果希望进一步降低最大 PDL，可以怎样调整目标函数？</li>
- <li><b>约束条件</b>　要为加工误差留出裕量，哪些设计指标需要收紧？</li>
- <li><b>加工偏差</b>　如何在搜索时比较不同方案对加工误差的敏感程度？</li></ul>
- <p><b>根据现有证据，你建议下一步怎么做？</b></p>
- ${decisions63.map((v,k)=>`<label class="decision63"><input type="radio" name="decision63" value="${k}" ${d.decision63===k?'checked':''}> ${v}</label>`).join('')}
- ${note(5,'请引用一项标称性能数据和一项公差结果，说明判断依据，提出至少一项具体的改进建议，并说明如何验证改进效果。')}
+ <li><b>目标函数</b>　怎样调整目标函数，进一步降低最大 PDL？</li>
+ <li><b>约束条件</b>　哪些指标需要收紧，才能为加工误差留出裕量？</li>
+ <li><b>加工偏差</b>　怎样比较不同方案对加工误差的敏感程度？</li></ul></details>
+ ${note(5,'结合上述实验结果，分析当前设计方案存在的主要问题，并提出至少一项具体的改进建议。')}
  ${aiStudy5(5)}
- <p class="gn">工程设计需要兼顾理论性能、实际器件结构和加工条件。把验证中发现的问题带回模型，调整设计后再次验证，才能判断改进是否有效。</p>
  <details class="extra63"><summary>拓展学习 · 蒙特卡洛统计、生产良率估计与鲁棒性逆向优化（选读）</summary>
  <p><b>蒙特卡洛统计</b>　根据实测偏差建立联合分布，保留相关性，重复抽样并计算每个样本的最低效率与最大 PDL。增加样本量，观察分位数是否稳定。</p>
  <p><b>生产良率估计</b>　定义合格事件为器件在规定工况下同时满足全部指标。对有代表性的独立样本，用合格数除以样本数估计良率，报告置信区间，并与实际批次对照。</p>
  <p><b>鲁棒性逆向优化</b>　将制造偏差纳入搜索，例如最大化误差范围内的最差效率，同时约束最差 PDL。再用独立样本和更密的工况网格复核，比较标称性能与鲁棒性的取舍。</p>
  <p>以上内容不计入本次完成条件，无需运行额外优化。</p></details>`
 }
+const challenge64='开放探索：95%的最低衍射效率能否实现？'
+function lesson64(){
+ return `<p class="gn"><b>选做</b>　你可以直接<a href="#7">进入实验报告</a>。本节不计入必修进度，探索记录填写后会附在报告中。</p>
+ <p>在 1525～1570 nm 的波长范围和 47°～55° 的入射角范围内，能否让 TE、TM 两种偏振的正一级透射衍射效率都不低于 95%，同时将最大 PDL 控制在 0.05 dB 以内？</p>
+ ${table(['评价指标','基本设计要求','挑战目标'],[
+  ['最低衍射效率','≥ 90%','<b>≥ 95%</b>'],
+  ['最大 PDL','≤ 0.15 dB','<b>≤ 0.05 dB</b>']
+ ])}
+ <h3>你想先改变什么？</h3>
+ <p>选一个想法做对照实验，保留原方案作为基准。你可以重新设置目标函数和约束、调整参数搜索范围、组合不同算法，或把实际器件结构和加工偏差纳入优化。</p>
+ <p>说明你采用的器件模型，在相同的验证条件下比较改进前后的两项指标。即使没有达到目标，也可以记录哪个工况限制了性能，以及下一步如何验证。</p>
+ ${aiStudy5(5,'把你的优化思路告诉 AI，请它提出另一种方法。怎样设计对照实验，检验哪种方法更有效？')}
+ <h3>记录你的探索</h3>
+ <label>你尝试了什么？计算结果支持怎样的判断？还有哪些问题需要验证？
+ <textarea id="explore64" rows="5" maxlength="50000" placeholder="选填，可记录设计思路、验证条件、计算结果和改进方向。">${esc(d.explore64||'')}</textarea></label>
+ <p class="gn">当设计要求进一步提高时，现有的数学模型和优化方法是否仍然适用？答案留给你去探索。</p>`
+}
 function step6(){
+ if(part6===4)return lesson64()
  if(!choice()||(!ready43()&&!d.verify&&!d.models61))return `<p>${prediction12()}</p><p>请先<a href="#4.3">在 04 选定结构</a>，完成 05 后再复核。</p>`
  return locked51()+(part6===1?lesson61():part6===2?lesson62():lesson63())
 }
 function report63(){
  if(!choice())return ''
- return `${modelTable61()}${ranking62()}${d.tol?'<p>'+conclusion62()+'</p>':''}${tol()}<p>${prediction12()}　${compare12()}</p>${joint63()}${checklist63()}
- <p><b>工程决策</b>　${decisions63[d.decision63]||'待选择'}</p>`
+ return `${modelTable61()}${ranking62()}${d.tol?'<p>'+conclusion62()+'</p>':''}${tol()}<p>${prediction12()}　${compare12()}</p>${joint63()}${checklist63()}`
 }
 function store6(action,result){
  const valid=(rows,n,size)=>Array.isArray(rows)&&rows.length===n&&rows.every(v=>Array.isArray(v)&&v.length===size&&v.every(Number.isFinite))
@@ -1879,7 +1893,6 @@ function store6(action,result){
   d.joint63=result
  }
  d.done[5]=false
- delete d.decision63
 }
 function body(){
  const x=choice()?.x
@@ -1906,7 +1919,8 @@ function body(){
  return `<div id="report"><p id="saved">已确认 ${count()} / 6　·　${d.final?'本机已保存 '+esc(d.final):'本机草稿'}</p>
  ${targetMath5(rules)}<h3>初始结构与收敛性</h3>${dims(d.x)}${d.scan23?`<p>1547.5 nm · 51° · 连续两次最大变化小于 ${tolerance23()} 个百分点</p><h4>截断阶数 · 固定 50 片</h4>${results23('m',true)}<h4>切片数 · 固定 9 阶</h4>${results23('n',true)}${energy23()}`:''}<h4>初始结构 · 9 个工况</h4>${baseline()}<h3>目标函数与算法</h3>${weightMath5(weights42())}<br>${setup42()}${compare()}${selected}
  <h3>设计方案验证与评价</h3>${verify()}<h3>有限衬底与加工误差</h3>${report63()}
- ${titles.slice(0,6).map((t,j)=>`<h3>${t}　${d.done[j]?'✓':'待确认'}</h3>${esc(responses5()[j])}<pre>${esc(d.notes[j])}</pre>`).join('')}</div>
+ ${titles.slice(0,6).map((t,j)=>`<h3>${t}　${d.done[j]?'✓':'待确认'}</h3>${esc(responses5()[j])}${j===5?'<h4>主要问题与改进建议</h4>':''}<pre>${esc(d.notes[j])}</pre>`).join('')}
+ ${d.explore64?.trim()?`<h3>6.4　${challenge64}</h3><pre>${esc(d.explore64)}</pre>`:''}</div>
  ${note(6,'总结设计取舍，并说明本次验证的局限。')}<div class="actions">${btn('submit','保存报告到本机')}${btn('download','下载报告',true)}${btn('print','打印 / 保存 PDF',true)}</div>`
 }
 function responses5(){
@@ -1948,9 +1962,9 @@ function reportText5(){
   else rows.push(label+' 超出设计范围或违反顶宽约束，已跳过')
  })
  if(d.joint63)rows.push(...summary63(),'工程评价　'+conclusion63())
- rows.push("工程决策　"+(decisions63[d.decision63]||"待选择"))
  if(d.predict12!=null)rows.push(prediction12(),compare12())
- responses5().forEach((a,j)=>rows.push(titles[j]+(d.done[j]?'（已确认）':'（待确认）')+a,d.notes[j]||''))
+ responses5().forEach((a,j)=>rows.push(titles[j]+(d.done[j]?'（已确认）':'（待确认）')+a,j===5?'主要问题与改进建议':'',d.notes[j]||''))
+ if(d.explore64?.trim())rows.push('6.4　'+challenge64,d.explore64)
  return [...rows,'总结',d.notes[6]||''].filter(Boolean).join('\n')
 }
 function reportIssue5(){
@@ -1958,18 +1972,18 @@ function reportIssue5(){
  if(d.notes.some(t=>t?.length>50000))return '单项文字请控制在 50000 字以内。'
  if(reportText5().length>500000)return '报告过长，请精简后提交。'
 }
-function aiStudy5(step){
+function aiStudy5(step,prompt){
  const tips=[
   "请 AI 扮演光学器件制造工程师，提出三个交付加工前必须确认的问题。哪些可以通过数值模拟回答？哪些需要实际测量？",
   "把相邻两档截断阶数的结果交给 AI，请它把能量守恒误差和正一级效率的变化分开列。哪一列能直接回答你关心的精度问题？",
   "请 AI 判断提高平均效率能否弥补 PDL 超限，再用 A、B 的数据核对它的推理。",
   "把你的选择理由交给 AI，请它指出一项可能忽略的约束。对照表中数据，判断是否需要修改理由。",
   "请 AI 复核你的判断。对照表中数据，检查它是否算对了两项裕量，是否区分了数值达标与加工后达标。",
-  "请 AI 根据光谱和公差数据判断是否建议试制。核对它引用的工况和指标，指出哪一条结论还缺少证据。",
+  "请 AI 检查你的改进建议是否有数据支持，并指出还需验证的一点。",
   "把报告里最有把握的一句结论交给 AI 质疑。用收敛记录、独立验证或公差数据回应，并写清还没有验证的工况。"
 ]
  const notice=step===tips.length-1?'<div class="ai-use-notice" style="border-top:1px solid #cbded3;margin-top:10px;padding-top:10px"><strong>本次实验的 AI 使用声明</strong><br>善用 AI 辅助学习、分析问题和完成任务，是一项必备技能。请在使用 AI 的过程中保持独立思考，主动验证其给出的结果。<br>请如实记录使用的工具、用途和核验过程。未使用 AI 时，使用次数填 0。</div>':''
- return `<div class="ai-study noprint" style="margin:14px 0 18px;padding:12px 16px;border-left:3px solid #659980;border-radius:0 10px 10px 0;background:#f0f6f2;color:#344e46;font-size:15px;line-height:1.8"><span>${tips[step]}</span>${notice}<button type="button" data-aid="ask" class="aid-btn">使用本节提示提问 ↗</button></div>`
+ return `<div class="ai-study noprint" style="margin:14px 0 18px;padding:12px 16px;border-left:3px solid #659980;border-radius:0 10px 10px 0;background:#f0f6f2;color:#344e46;font-size:15px;line-height:1.8"><span>${prompt??tips[step]}</span>${notice}<button type="button" data-aid="ask" class="aid-btn">使用本节提示提问 ↗</button></div>`
 }
 const standalone5=location.protocol==='file:'||location.port==='4205'
 const home5=standalone5&&location.port==='4205'?'http://127.0.0.1:4210/index.html':'./index.html'
@@ -1981,7 +1995,7 @@ $('#menu5').onclick=()=>$('.sidebar').classList.toggle('is-open')
 $('#guide5').onclick=()=>$('#guideBox5').showModal()
 $('#backup5').onclick=()=>download('实验五草稿.json',JSON.stringify(d,null,2))
 let part2=1,part3=1,part4=1,part5=1,part6=1
-const sections6=['',heads[5],'6.2　加工误差如何影响光栅性能？','6.3　如何评价设计方案并提出改进建议？']
+const sections6=['',heads[5],'6.2　加工误差如何影响光栅性能？','6.3　如何评价设计方案并提出改进建议？','6.4　'+challenge64]
 const sections5=['',heads[4],'5.2　计算精度和采样密度如何影响验证结果？','5.3　设计方案是否满足要求？还留有多少裕量？']
 const sections4=['',heads[3],'4.2　如何求解五维光栅优化模型？','4.3　如何选择合适的光栅设计方案？']
 const sections3=['',heads[2],'3.2　如何建立有约束的数学优化模型？','3.3　如何处理不满足约束条件的设计方案？']
@@ -1994,15 +2008,15 @@ function render(){
  part4=Number(/^#4\.([23])$/.exec(location.hash)?.[1]||1)
  pause51()
  part5=Number(/^#5\.([23])$/.exec(location.hash)?.[1]||1)
- part6=Number(/^#6\.([23])$/.exec(location.hash)?.[1]||1)
+ part6=Number(/^#6\.([234])$/.exec(location.hash)?.[1]||1)
  i=part6>1?5:part5>1?4:part4>1?3:part3>1?2:part2>1?1:Math.max(0,titles.findIndex((_,j)=>location.hash==='#'+(j+1)))
  const sections=i===1?sections2:i===2?sections3:i===3?sections4:i===4?sections5:i===5?sections6:null
  const part=i===1?part2:i===2?part3:i===3?part4:i===4?part5:part6
- const subNames=i===1?['衍射效率','两种近似','计算精度']:i===2?['方案对比','约束建模','可行性优先']:i===3?['算法原理','五维求解','方案选择']:i===5?['器件模型','单参数公差','联合公差与决策']:['验证原理','数值验证','性能评价']
+ const subNames=i===1?['衍射效率','两种近似','计算精度']:i===2?['方案对比','约束建模','可行性优先']:i===3?['算法原理','五维求解','方案选择']:i===5?['器件模型','单参数公差','联合公差与改进','开放探索']:['验证原理','数值验证','性能评价']
  const subHref=k=>'#'+(i+1)+(k===1?'':'.'+k)
- const prev=sections&&part>1?subHref(part-1):i>=2&&i<=6?'#'+i+'.3':'#'+i
- const next=sections&&part<3?subHref(part+1):i===6?home5+'#/home':'#'+(i+2)
- const q=(sections&&part<3)||(i===3&&!d.opt)||(i===4&&(!d.verify||!choice()))||(i===5&&!choice())?null:questions[i]
+ const prev=sections&&part>1?subHref(part-1):i===6?'#6.4':i>=2?'#'+i+'.3':'#'+i
+ const next=sections&&part<sections.length-1?subHref(part+1):i===6?home5+'#/home':'#'+(i+2)
+ const q=(sections&&part!==3)||(i===3&&!d.opt)||(i===4&&(!d.verify||!choice()))||(i===5&&!choice())?null:questions[i]
  $('#side').innerHTML=['微分方程模型','梯度下降','有限差分','光栅优化','光栅工程优化'].map((t,j)=>`<a href="${urls5[j]||'#1'}" class="course-nav-item ${j===4?'selected':''}" ${j===4?'aria-current="page"':''}><span class="course-number">0${j+1}</span><span>实验${'一二三四五'[j]}<small>${t}</small></span><span class="nav-live-dot"></span></a>`).join('')
  $('#lab5').innerHTML=`<div class="course-heading"><div><a class="back-link" href="${home5}#/home">← 实验总览</a><div class="course-title-row"><span class="experiment-pill">实验五</span><span class="course-category">光通信 · 光栅优化强化版</span></div><h1>人工智能辅助的光栅逆向设计与工程优化</h1><p>从实验四的光栅设计出发，研究数值计算的精度、优化算法的性能以及实际加工条件对器件性能的影响。</p></div>
  <div class="course-progress"><div class="progress-text">实验进度<strong>${count()} / 6</strong></div><div class="progress-track"><span style="width:${count()*100/6}%"></span></div></div></div>
@@ -2010,7 +2024,7 @@ function render(){
  <section class="panel">${location.protocol==='file:'?'<div class="gn">第 02、03 环节和 4.1 动画可离线使用。运行 4.2 前请双击同目录的「启动实验五.cmd」。两种模式的记录分开保存。</div>':''}${targetMath5(task4(true))}${sections?`<nav class="sub22" aria-label="${titles[i]}小节">${subNames.map((v,j)=>`<a href="${subHref(j+1)}" ${part===j+1?'aria-current="page"':''}>${i+1}.${j+1}　${v}</a>`).join('')}</nav>`:''}<h2>${sections?sections[part]:heads[i]}</h2>${i>5?aiStudy5(i):''}${i===2&&part===1&&d.migrated?'<p class="gn">旧版草稿已单独保留。已沿用前两个环节的记录，第三环节起请按新模型重新完成。</p>':''}
  <div id="storageError" role="alert" class="bad">${storageError}</div><div id="status" role="status" class="${busy?'gn':'bad'}">${esc(msg)}</div>${body()}
  ${q?`<div class="quiz"><h3>随堂检查 · ${q[0]}</h3>${(i===3?[1,0]:q[5]?[0,1,2]:[0,1]).map(j=>`<label><input type="radio" name="answer" value="${j}" ${d.ans[i]===j?'checked':''}>${option12(q,j)}</label>`).join('')}${btn('check',d.done[i]?'已确认 · 再次检查':'检查并确认完成')}<p id="feedback" role="status">${d.done[i]?(i===4&&d.ans[i]==null?'已保留原随堂检查记录，可尝试新的裕量题。':q[4]):''}</p></div>`:''}${i===4&&part5===3&&d.verify&&choice()?'<p class="gn">目前的计算假设石英基底为半无限厚，光栅尺寸都能精确实现。考虑有限的基底厚度、背面反射、增透膜和加工误差后，原有的设计裕量还够吗？</p>':''}</section>
- <div class="stage-navigation">${i?`<a href="${prev}">← ${sections&&part>1?sections[part-1]:titles[i-1]}</a>`:'<span></span>'}<a class="next-step" href="${next}">${sections&&part<3?sections[part+1]:titles[i+1]||'实验总览'} →</a></div>`
+ <div class="stage-navigation">${i?`<a href="${prev}">← ${sections&&part>1?sections[part-1]:titles[i-1]}</a>`:'<span></span>'}<a class="next-step" href="${next}">${sections&&part<sections.length-1?sections[part+1]:titles[i+1]||'实验总览'} →</a></div>`
  if(i===3&&part4===1){
   frame41()
   const extra=$('#extra41')
@@ -2097,13 +2111,13 @@ document.oninput=({target:t})=>{
  const confirmBox=$('.course-link input[type=checkbox]')
  if(confirmBox)confirmBox.checked=false
  d.final=null
+ if(t.id==='explore64'){d.explore64=t.value;save();return}
  if(x!=null||w!=null){
   clearFrom(x!=null?0:2)
   t.nextElementSibling.textContent=t.value
   if(x!=null){d.x[x]=+t.value;$('#shape').innerHTML=shape(d.x)}
   else{anim41.index=0;d.w=[+t.value/100,(100-t.value)/100];t.nextElementSibling.textContent=d.w[0].toFixed(2);$('#score').innerHTML=score()}
  }else if(note!=null){d.notes[note]=t.value;if(i<6)d.done[i]=false}
- else if(t.name==='decision63'){d.decision63=+t.value;d.done[5]=false}
  else if(t.name==='answer'){d.ans[i]=+t.value;d.done[i]=false}
  if(i<6){
   if($('#feedback'))$('#feedback').textContent=''
@@ -2230,7 +2244,7 @@ $('#lab5').onclick=async e=>{
   }
  }else if(a==='check'){
   let q=questions[i],ok=[gratingTopWidth(d.x)>=100,ready23(),d.w.some(Boolean),ready43(),d.verify,ready63()][i]
-  let why=i===3&&!ready43()?(!choice()?'请在表格中选择一个方案。':'请填写选择理由。'):d.ans[i]!==q[3]?(d.ans[i]==null?'请先选择答案。':'再想一想。'+q[4]):!ok&&i===1?'请分别运行截断阶数和切片数两个实验。':!ok&&i===5?'请完成 6.1 三种模型、6.2 单参数与 6.3 联合公差计算，并选择工程决策。':!ok?'请先完成本页计算或修正参数。':i&&!d.notes[i]?.trim()?'请写下你的观察。':''
+  let why=i===3&&!ready43()?(!choice()?'请在表格中选择一个方案。':'请填写选择理由。'):d.ans[i]!==q[3]?(d.ans[i]==null?'请先选择答案。':'再想一想。'+q[4]):!ok&&i===1?'请分别运行截断阶数和切片数两个实验。':!ok&&i===5?'请完成 6.1 三种模型、6.2 单参数与 6.3 联合公差计算。':!ok?'请先完成本页计算或修正参数。':i&&!d.notes[i]?.trim()?(i===5?'请分析当前方案的主要问题，并写下至少一项改进建议。':'请写下你的观察。'):''
   if(why){$('#feedback').textContent=why;return}
   if(i===2)d.migrated=false
   if(!d.done[i])globalThis.courseAPI?.confirmStep?.(5)
