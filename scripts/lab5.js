@@ -1714,11 +1714,85 @@ function lesson62(){
  <p>实际加工中，多个参数可能同时出现偏差。即使每个参数都在允许的公差范围内，光栅的整体性能就一定能满足设计要求吗？</p>`
 }
 const delta63=row=>row.delta.map((v,j)=>labels[j]+(v>0?' +':' ')+v+(j===4?'°':' nm')).join('，')
+function nominal63(){
+ return d.tol?.[0]??(means61()?metrics(d.device[1]):null)
+}
+function scatter63(pick=-1){
+ const base=nominal63()
+ const pts=d.joint63.map(({s},k)=>({s,k})).filter(p=>p.s)
+ if(!pts.length)return '<p>所有组合均越界，无法绘制散点图。请复核参数范围和顶宽约束。</p>'
+ const all=base?[...pts,{s:base,k:-1}]:pts
+ const eff=all.map(p=>100*low62(p.s))
+ const left=Math.max(0,Math.floor(Math.min(89,...eff)-.5)),right=Math.min(100,Math.ceil(Math.max(91,...eff)+.5))
+ const high=Math.ceil(Math.max(.2,...all.map(p=>p.s[3]*1.1))*20)/20
+ const x=v=>72+490*(v-left)/(right-left),y=v=>305-263*v/high
+ const ticks=Array.from({length:6},(_,j)=>j/5)
+ const point=all.find(p=>p.k===pick)
+ const desc=({s,k})=>(k<0?'标称结构':'第 '+(k+1)+' 组')+' · 最低效率 '+percent3(low62(s))+' · 最大 PDL '+s[3].toFixed(5)+' dB'
+ return `<div class="scatter63">
+ <svg viewBox="0 0 590 372" role="img" aria-label="联合偏差散点图，横轴为最低效率，纵轴为最大 PDL，右下方绿色区域满足两项要求">
+ <text x="14" y="22">最大 PDL / dB</text>
+ <rect x="72" y="42" width="490" height="263" fill="#fafcfb" stroke="#cbdad7"/>
+ <rect x="${x(90)}" y="${y(.15)}" width="${562-x(90)}" height="${305-y(.15)}" fill="#d8f2df"/>
+ ${ticks.map(t=>{
+  const e=left+(right-left)*t,p=high*t
+  return `<path d="M${x(e)} 42V305 M72 ${y(p)}H562" stroke="#d5e1df"/>
+   <text x="${x(e)}" y="328" text-anchor="middle">${+e.toFixed(1)}</text>
+   <text x="62" y="${y(p)+5}" text-anchor="end">${p.toFixed(2)}</text>`
+ }).join('')}
+ <path d="M${x(90)} 42V305 M72 ${y(.15)}H562" stroke="#24725a" stroke-width="1.8" stroke-dasharray="6 4"/>
+ <text x="${x(90)}" y="33" text-anchor="middle" fill="#216452">90%</text>
+ <text x="555" y="${y(.15)-7}" text-anchor="end" fill="#216452">0.15 dB</text>
+ <text x="317" y="359" text-anchor="middle">最低衍射效率 / %</text>
+ ${pts.map(p=>`<circle data-point63="${p.k}" cx="${x(100*low62(p.s))}" cy="${y(p.s[3])}" r="5.5" stroke="white" stroke-width="1.2" fill="${pass62(p.s)?'#13765a':'#386d99'}"><title>${desc(p)}</title></circle>`).join('')}
+ ${base?`<polygon transform="translate(${x(100*low62(base))} ${y(base[3])})" points="0,-13 3,-4 12,-4 5,2 8,11 0,6 -8,11 -5,2 -12,-4 -3,-4" fill="#efaa34" stroke="#684719"><title>标称结构</title></polygon>`:''}
+ ${point&&pick>=0?`<circle cx="${x(100*low62(point.s))}" cy="${y(point.s[3])}" r="10" fill="none" stroke="#162f31" stroke-width="2" pointer-events="none"/>`:''}
+ </svg></div>
+ <small>每个圆点代表一组有效偏差，位置可能重合。${base?'金色五角星代表标称结构。':'完成 6.1 或 6.2 后可对照标称结构。'}绿色区域内（含边界）同时满足两项要求。</small>
+ <p><label>查看组合 <select id="inspect63"><option value="-1">${base?'标称结构':'选择组合'}</option>${pts.map(({k})=>`<option value="${k}" ${k===pick?'selected':''}>第 ${k+1} 组</option>`).join('')}</select></label>　点击圆点或选择组号查看详情。</p>
+ ${point?`<div aria-live="polite">${desc(point)}${pick>=0?'<br>'+delta63(d.joint63[pick]):''}</div>`:''}`
+}
+function inspect63(k){
+ const el=$('#scatter63')
+ if(!el||!d.joint63)return
+ const focused=document.activeElement?.id==='inspect63'
+ el.innerHTML=scatter63(k)
+ if(focused)$('#inspect63').focus({preventScroll:true})
+}
+function counts63(){
+ const valid=d.joint63.filter(r=>r.s)
+ return {valid,eff:valid.filter(r=>low62(r.s)>=.9).length,pol:valid.filter(r=>r.s[3]<=.15).length,both:valid.filter(r=>pass62(r.s)).length}
+}
+function conclusion63(){
+ const {valid,eff,pol,both}=counts63()
+ if(!valid.length)return '没有有效的联合偏差组合，暂时无法判断加工误差的影响。'
+ const issue=s=>[low62(s)<.9?'最低效率低于 90%':'',s[3]>.15?'最大 PDL 超过 0.15 dB':''].filter(Boolean).join('，')
+ const base=nominal63()
+ const lines=[]
+ if(d.verify)lines.push(pass62(metrics(d.verify))?'理想模型在 3003 个验证工况下满足两项基本要求。':'理想模型在独立验证时已出现以下问题，'+issue(metrics(d.verify))+'。')
+ if(base)lines.push(pass62(base)?'镀膜器件在标称尺寸下满足两项基本要求。':'镀膜器件在标称尺寸下，'+issue(base)+'。')
+ else lines.push('请先完成 6.1 或 6.2，核对标称性能。')
+ const risks=[]
+ if(eff<valid.length)risks.push('最低效率不足')
+ if(pol<valid.length)risks.push('PDL 超限')
+ if(!risks.length)lines.push('已计算的联合偏差组合均满足两项要求，仍需检查公差范围内部。')
+ else{
+  const added=[]
+  if(base&&low62(base)>=.9&&eff<valid.length)added.push((valid.length-eff)+' 组的最低效率降到 90% 以下')
+  if(base&&base[3]<=.15&&pol<valid.length)added.push((valid.length-pol)+' 组的最大 PDL 超过 0.15 dB')
+  if(added.length)lines.push('加入联合偏差后，'+added.join('，')+'。')
+  else lines.push('在有效组合中，'+(valid.length-both)+' 组存在'+risks.join('或')+'。')
+  lines.push(eff===pol?'改进时应同时关注最低效率和偏振性能。':eff>pol?'PDL 超限更常见，可优先研究如何减小两种偏振的效率差。':'最低效率不足更常见，可优先改善最不利工况下的衍射效率。')
+ }
+ return lines.join('')
+}
 function summary63(){
  const valid=d.joint63.filter(r=>r.s)
  const n=valid.filter(r=>pass62(r.s)).length
  const lines=[`32 组公差端点中，完成计算 ${valid.length} 组，几何越界跳过 ${32-valid.length} 组，${n} 组通过全部 155 个工况的基本要求。`]
  if(!valid.length)return lines
+ const counts=counts63()
+ lines.push('最低效率满足要求 '+counts.eff+' 组，最大 PDL 满足要求 '+counts.pol+' 组。')
  const eff=valid.reduce((a,b)=>low62(a.s)<=low62(b.s)?a:b)
  const pol=valid.reduce((a,b)=>a.s[3]>=b.s[3]?a:b)
  const base=d.tol?.[0]
@@ -1728,37 +1802,51 @@ function summary63(){
 }
 function joint63(){
  if(!d.joint63)return ''
- return `<div class="gn">${summary63().join('<br>')}</div>
+ const {valid,eff,pol,both}=counts63()
+ return `<div id="scatter63">${scatter63()}</div>
+ <p class="gn">32 组中有效 ${valid.length} 组，越界 ${32-valid.length} 组。${valid.length?'其中 '+eff+' 组最低效率 ≥ 90%，'+pol+' 组最大 PDL ≤ 0.15 dB，<b>'+both+' 组同时满足两项要求</b>。':''}</p>
  <details><summary>展开 32 组联合偏差明细</summary>
+ ${valid.length?'<p>'+summary63().slice(2).join('<br>')+'</p>':''}
  <small>前四列尺寸偏差以 nm 为单位，底角偏差以度为单位。几何越界的组合未求解。</small>
  ${table(['序号','Δw','Δh₁','Δh₂','Δh₃','Δβ','最低效率','最大 PDL / dB','基本要求'],d.joint63.map(({delta,s},k)=>[k+1,...delta,...(s?[percent3(low62(s)),s[3].toFixed(5),pass62(s)?'通过':'未通过']:['—','—','越界'])]))}</details>`
 }
 function checklist63(){
- const x=choice().x
- const status=s=>!s?'待计算':pass62(s)?'通过':'未通过'
- const group=rows=>{
-  if(!rows)return '待计算'
-  const valid=rows.filter(Boolean),ok=valid.filter(pass62).length
-  return ok+' / '+rows.length+' 通过'+(valid.length<rows.length?'，'+(rows.length-valid.length)+' 组越界':'')
+ const models=means61()
+ const row=(label,s)=>[label,...(s?[percent3(low62(s)),s[3].toFixed(5),pass62(s)?'满足':low62(s)<.9?(s[3]>.15?'两项需改进':'效率不足'):'PDL 超限']:['—','—','待计算'])]
+ const group=(label,rows)=>{
+  const valid=rows?.filter(Boolean)
+  if(!valid?.length)return [label,'—','—',rows?'全部越界':'待计算']
+  return [label,percent3(Math.min(...valid.map(low62))),Math.max(...valid.map(s=>s[3])).toFixed(5),valid.filter(pass62).length+' / '+valid.length+' 组满足']
  }
- return table(['复核项目','依据','基本要求'],[
-  ['几何约束','顶宽 '+fmt(gratingTopWidth(x))+' nm 及设计范围',gratingTopWidth(x)>=100&&x.every((v,j)=>v>=limits[j][0]&&v<=limits[j][1])?'通过':'未通过'],
-  ['优化搜索','04 · 9 点',status(choice().s)],
-  ['独立验证','05 · 3003 点',status(d.verify&&metrics(d.verify))],
-  ...model61.map((label,j)=>[label,'6.1 · 155 点',status(means61()&&metrics(means61()[j]))]),
-  ['单参数公差','6.2 · 每组 155 点',group(d.tol?.slice(1))],
-  ['联合公差','6.3 · 每组 155 点',group(d.joint63?.map(r=>r.s))]
- ])
+ const x=choice().x
+ return table(['评价阶段','最低效率','最大 PDL / dB','基本要求'],[
+  ['设计要求','≥ 90%','≤ 0.15','同时满足'],
+  row('优化搜索 · 9 点',choice().s),
+  row('独立验证 · 3003 点',d.verify&&metrics(d.verify)),
+  ...['理想光栅','有限石英基底','背面镀膜（标称）'].map((v,j)=>row(v+' · 155 点',models?metrics(models[j]):j===2?nominal63():null)),
+  group('单参数偏差 · 每组 155 点',d.tol?.slice(1)),
+  group('联合偏差 · 每组 155 点',d.joint63?.map(r=>r.s))
+ ])+`<small>标称顶宽 ${fmt(gratingTopWidth(x))} nm，${gratingTopWidth(x)>=100&&x.every((v,j)=>v>=limits[j][0]&&v<=limits[j][1])?'满足几何约束':'请复核几何约束'}。后两行分别取有效组合中的最低效率和最大 PDL，两项极值可能来自不同组合。越界组合不计入分母。</small>
+ ${d.joint63?`<p class="gn"><b>实验结论</b>　${conclusion63()}</p>`:''}`
 }
 function lesson63(){
- return `<p>底宽、三层高度和底角各取两个公差端点，共有 ${mi5`2^5=32`} 种组合。对背面镀膜结构逐组计算，仍使用 6.2 的 155 个工况和相同求解精度。</p>
+ return `<h3>多个加工误差同时出现，光栅性能会怎样？</h3>
+ <p>底宽和三层高度各取 ±10 nm，底角取 ±0.2°。五个参数同时变化，共有 ${mi5`2^5=32`} 种端点组合。沿用 6.2 的 155 个工况和相同的求解精度，逐组评价背面镀膜器件。</p>
  <div class="actions">${btn('joint63','开始联合公差分析')}</div>${joint63()}
- <p><b>如何解释通过组数？</b> 这里只检查公差范围的角点。内部可能有更差的结构，且没有给出加工误差的概率分布，通过比例不能当作生产良率。</p>
- <h3>工程评价清单</h3>${checklist63()}
- <small>不同阶段的模型与采样范围不同。未达标的方案也可以完成实验，需要说明原因和下一步建议。</small>
- <h3>你的工程决策</h3>${aiStudy5(5)}
+ <p><b>怎样理解通过组数？</b> 32 组组合只覆盖公差范围的角点，内部可能出现更差的结果。实际加工误差的概率分布未知，通过比例不能当作生产良率。</p>
+ <h3>设计方案的性能在哪一步发生了变化？</h3>
+ <p>先对照理想光栅、有限石英基底和背面镀膜三行，再比较标称结构与加工偏差下的结果。</p>${checklist63()}
+ <h3>你会怎样改进设计？</h3>
+ <p>回到第三环节的优化模型，结合表中数据，选择一个值得优先改进的方向。</p>
+ <ul><li><b>物理模型</b>　优化时就考虑有限厚度的石英基底和背面增透膜，会有什么影响？</li>
+ <li><b>目标函数</b>　如果希望进一步降低最大 PDL，可以怎样调整目标函数？</li>
+ <li><b>约束条件</b>　要为加工误差留出裕量，哪些设计指标需要收紧？</li>
+ <li><b>加工偏差</b>　如何在搜索时比较不同方案对加工误差的敏感程度？</li></ul>
+ <p><b>根据现有证据，你建议下一步怎么做？</b></p>
  ${decisions63.map((v,k)=>`<label class="decision63"><input type="radio" name="decision63" value="${k}" ${d.decision63===k?'checked':''}> ${v}</label>`).join('')}
- ${note(5,'引用至少一项光谱结果和一项公差结果，说明决策理由、主要风险和下一步验证计划。如果重新设计，你会怎样改进原来的优化模型？')}
+ ${note(5,'请引用一项标称性能数据和一项公差结果，说明判断依据，提出至少一项具体的改进建议，并说明如何验证改进效果。')}
+ ${aiStudy5(5)}
+ <p class="gn">工程设计需要兼顾理论性能、实际器件结构和加工条件。把验证中发现的问题带回模型，调整设计后再次验证，才能判断改进是否有效。</p>
  <details class="extra63"><summary>拓展学习 · 蒙特卡洛统计、生产良率估计与鲁棒性逆向优化（选读）</summary>
  <p><b>蒙特卡洛统计</b>　根据实测偏差建立联合分布，保留相关性，重复抽样并计算每个样本的最低效率与最大 PDL。增加样本量，观察分位数是否稳定。</p>
  <p><b>生产良率估计</b>　定义合格事件为器件在规定工况下同时满足全部指标。对有代表性的独立样本，用合格数除以样本数估计良率，报告置信区间，并与实际批次对照。</p>
@@ -1859,7 +1947,7 @@ function reportText5(){
   if(v)line(label,v)
   else rows.push(label+' 超出设计范围或违反顶宽约束，已跳过')
  })
- if(d.joint63)rows.push(...summary63())
+ if(d.joint63)rows.push(...summary63(),'工程评价　'+conclusion63())
  rows.push("工程决策　"+(decisions63[d.decision63]||"待选择"))
  if(d.predict12!=null)rows.push(prediction12(),compare12())
  responses5().forEach((a,j)=>rows.push(titles[j]+(d.done[j]?'（已确认）':'（待确认）')+a,d.notes[j]||''))
@@ -2029,6 +2117,7 @@ document.oninput=({target:t})=>{
  save()
 }
 document.onchange=({target:t})=>{
+ if(t.id==='inspect63')return inspect63(+t.value)
  if(t.dataset.choice31!=null)return
  if(t.dataset.view6){
   if(busy||t.dataset.view6==='offset')return
@@ -2071,6 +2160,7 @@ function download(name,text){
 }
 $('#reset').onclick=()=>{if(!busy&&confirm('清空新版实验五草稿？旧版草稿和实验四不受影响。')){localStorage.removeItem(key);bridge.reset(5);;localStorage.setItem(key,JSON.stringify({mode:'feasible-v3'}));location.hash='1';location.reload()}}
 $('#lab5').onclick=async e=>{
+ if(e.target.dataset.point63!=null)return inspect63(+e.target.dataset.point63)
  if(!busy&&e.target.dataset.model61!=null){
   ui61.model=+e.target.dataset.model61
   $('#model61').innerHTML=illustration61();return
