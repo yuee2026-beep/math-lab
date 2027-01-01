@@ -20,26 +20,74 @@ const initial=j=>({...(j===6?{lr:.08,w0:0,b0:0}:{}),angle:180,h:.3,n:[1,0,2,1000
 const key='mojing.vector.matlab.v3',oldKey='mojing.vector.matlab.v2',url=j=>'#/experiment/2/'+ids[j]
 const emptyLab2=()=>({params:lessons.map((_,j)=>initial(j)),notes:lessons.map(()=>''),code:starter,extra:extraStarter,ai:'',last:0,
  confirmed:lessons.map(()=>null),tasks:lessons.map(()=>({seen:{},pick:null,grade:null})),sign:'',firstX:''})
+const maxSteps2=[1,10,7,1000,10,200,40]
+const evidenceKeys2=[['angle'],[],['a'],['eps'],['h'],['tilt','side','mode'],[]]
+function restoreSeen2(j,seen){
+ const restored={}
+ for(const [k,raw] of Object.entries(seen||{})){
+  if(!/^[0-3]$/.test(k)||!Number.isInteger(raw?.n)||raw.n<0||raw.n>maxSteps2[j])continue
+  const p=restoreParams2(j,raw)
+  if(raw.n===p.n&&evidenceKeys2[j].every(name=>raw[name]===p[name]))restored[k]=p
+ }
+ return restored
+}
 let i=0,d=emptyLab2()
 try{
  const saved=JSON.parse(localStorage.getItem(key))
- if(saved)d=saved
+ if(saved&&typeof saved==='object'&&!Array.isArray(saved)){
+  // A previous build may have fewer chapters. Restore independent fields so
+  // a missing section does not make the entire experiment inaccessible.
+  for(const k of ['code','extra','ai','sign','firstX'])if(typeof saved[k]==='string')d[k]=saved[k]
+  if(Number.isInteger(saved.last)&&ids[saved.last])d.last=saved.last
+  if(Number.isFinite(saved.saved))d.saved=saved.saved
+  if(typeof saved.final?.body==='string'&&Number.isFinite(saved.final.time))d.final=saved.final
+  if(Array.isArray(saved.legacy))d.legacy=saved.legacy
+  for(let j=0;j<lessons.length;j++){
+   if(typeof saved.notes?.[j]==='string')d.notes[j]=saved.notes[j]
+   d.params[j]=restoreParams2(j,saved.params?.[j])
+   const t=saved.tasks?.[j],c=saved.confirmed?.[j]
+   if(t&&typeof t==='object')d.tasks[j]={...d.tasks[j],...t,seen:restoreSeen2(j,t.seen)}
+   if(j===4&&typeof t?.tried!=='object')delete d.tasks[j].tried
+   if(c?.checked&&c.seen&&Number.isFinite(c.time))d.confirmed[j]={...c,seen:restoreSeen2(j,c.seen)}
+  }
+ }
  else{
   const old=JSON.parse(localStorage.getItem(oldKey))
-  if(old)Object.assign(d,{code:old.code??starter,extra:old.extra??d.extra,ai:old.ai||'',final:old.final,legacy:old.notes})
+  if(old){
+   for(const k of ['code','extra','ai'])if(typeof old[k]==='string')d[k]=old[k]
+   if(typeof old.final?.body==='string'&&Number.isFinite(old.final.time))d.final=old.final
+   if(Array.isArray(old.notes))d.legacy=old.notes
+  }
  }
 }catch{}
-d.confirmed ??= lessons.map(()=>null)
-d.tasks ??= lessons.map(()=>({seen:{},pick:null,grade:null}))
-d.sign ??= ''
-d.firstX ??= ''
-if(d.params?.[6]&&d.params[6].lr==null&&!d.params[6].n)d.params[6]=initial(6)
+function restoreParams2(j,raw){
+ const p=initial(j)
+ if(!raw||typeof raw!=='object')return p
+ const between=(v,min,max)=>Number.isFinite(v)&&v>=min&&v<=max
+ if(j===0&&between(raw.angle,0,360))p.angle=raw.angle
+ if(j===2&&[1,2].includes(raw.a))p.a=raw.a
+ if(j===3&&[1e-3,1e-6,1e-9].includes(raw.eps))p.eps=raw.eps
+ if(j===4&&between(raw.h,.1,1.2))p.h=raw.h
+ if(j===5){
+  if([0,1,2,3].includes(raw.mode))p.mode=raw.mode
+  if([0,.2].includes(raw.tilt))p.tilt=raw.tilt
+  if([-1,1].includes(raw.side))p.side=raw.side
+ }
+ if([1,2,5,6].includes(j)&&Number.isInteger(raw.n)&&between(raw.n,0,maxSteps2[j]))p.n=raw.n
+ if(j===6){
+  if(raw.lr==null&&p.n>0)p.lr=.2 // legacy training used 0.08 times the residual sum
+  else if([.08,.2].includes(raw.lr))p.lr=raw.lr
+  if(between(raw.w0,-.5,3.5))p.w0=raw.w0
+  if(between(raw.b0,-1,3))p.b0=raw.b0
+ }
+ return p
+}
 if(d.params?.[6]?.n===0&&!d.confirmed[6]?.checked&&d.tasks[6]){
  d.tasks[6].seen={};d.tasks[6].grade=null
 }
 const firstOK=()=>d.sign==='minus' && /^0*1[.]20*$/.test(d.firstX.normalize('NFKC').trim())
 const firstRecord=()=>firstOK()?'梯度下降首步　取负梯度方向，h = 0.2，位移 (−0.8, −0.8)，新位置 (1.2, 1.2)。':'梯度下降首步　待完成'
-const done=j=>!!d.confirmed[j]?.checked && passed(j)
+const done=j=>!!d.confirmed[j]?.checked && passed(j) && tasks[j].every((_,k)=>matches(j,k,d.confirmed[j].seen[k]))
 const count=()=>ids.slice(0,6).filter((_,j)=>done(j)).length
 const when=t=>new Date(t).toLocaleString('zh-CN',{hour12:false})
 const current=()=>!!d.final && count()===6 && d.final.body===report()
@@ -654,7 +702,7 @@ function fitGraphics(rows){
 function fitScript(f){
  if(f!=='regression')return scripts[f]
  const p=d.params[6]
- return scripts[f].replace('K = 40; h = 0.2; p = [0;0];', 'K = 40; h = '+(p.lr??.2)+'; p = ['+(p.w0??0)+';'+(p.b0??0)+'];')
+ return scripts[f].replace('K = 40; h = 0.2; p = [0;0];', 'K = '+(p.n||40)+'; h = '+(p.lr??.2)+'; p = ['+(p.w0??0)+';'+(p.b0??0)+'];')
 }
 function fitLesson(p,art,msg){
  const [,w,b]=calc(6,p).at(-1)

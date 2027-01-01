@@ -17,7 +17,15 @@ export function snapshot(n, state, attemptId, snapshotId, aiUsage){
     return {taskId:id,title,code,observation,confirmed:true}
   })
   const slots=n===3?[...d.tasks.map(t=>t.img),d.six]:[]
-  const results=n===5?{mode:d.mode,initial:d.x,convergence:d.base,scans23:d.scan23,tolerance23:d.tolerance23,responses:state.responses,finalDimensions:d.opt?.[d.pick]?.x,weights:d.w,budget:d.n,algorithms:d.opt,selected:d.pick,verification:d.verify,device:d.device,tolerances:d.tol}:
+  const results=n===5?{
+      mode:d.mode,initial:d.x,convergence:d.base,scans23:d.scan23,tolerance23:d.tolerance23,
+      responses:state.responses,finalDimensions:d.opt?.[d.pick]?.x,
+      // The main search fixes the objective even when the student changes section 3.
+      modelWeights:d.explorationWeights??d.w,weights:d.w,
+      customSearch:!!d.extra42,searchInitial:d.start42??d.x,source42:d.source42,seed42:d.seed42,
+      budget:d.n,algorithms:d.opt,selected:d.pick,verification:d.verify,
+      ideal61:d.ideal61,device:d.device,tolerances:d.tol,joint63:d.joint63
+    }:
     n===4?{dimensions:d.x,finalDimensions:d.run?.at(-1)?.slice(1,6),source:d.source,
       wavelength:d.wave,trial:d.trial,trials:d.trials,weight:d.weight,history:d.run,responses:state.responses,
       grid:{wavelengthNm:[1525,1570,0.5],incidenceDeg:[47,55,0.25],order:'每个角度依次记录 91 个波长，列为 TE、TM'},verification:d.verified}:

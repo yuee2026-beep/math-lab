@@ -25,12 +25,12 @@ export function normaliseDraft(input, localScope = null) {
   draft.lastRoute = /^\/experiment\/1\/(intro|data|a|b|c|d|summary|extension)$/.test(input.lastRoute) ? input.lastRoute : draft.lastRoute;
   for (const id of STAGE_IDS) {
     const source = input.stages[id];
-    if (!source || typeof source.code !== 'string' || source.code.length > 200000 || typeof source.note !== 'string' || source.note.length > 10000) throw new Error('草稿中的代码或笔记格式不正确，或文件过大。');
+    if (!source || typeof source.code !== 'string' || source.code.length > 200000 || source.code.includes('\0') || typeof source.note !== 'string' || source.note.length > 10000 || source.note.includes('\0')) throw new Error('草稿中的代码或笔记格式不正确，或文件过大。');
     const target = draft.stages[id];
     target.code = source.code; target.note = source.note;
     target.savedCode = typeof source.savedCode === 'string' && source.savedCode.length <= 200000 ? source.savedCode : '';
     target.savedNote = typeof source.savedNote === 'string' && source.savedNote.length <= 10000 ? source.savedNote : '';
-    target.savedAt = Number.isFinite(source.savedAt) && target.savedCode ? source.savedAt : null;
+    target.savedAt = Number.isFinite(source.savedAt) && target.savedCode.trim() && target.savedCode.trim() !== STAGES[id].template.trim() && !target.savedCode.includes('\0') && !target.savedNote.includes('\0') ? source.savedAt : null;
     target.checks = Array.isArray(source.checks) ? source.checks.filter(x => Number.isInteger(x) && x >= 0 && x < 3) : [];
     target.hints = Array.isArray(source.hints) ? source.hints.filter(x => Number.isInteger(x) && x >= 0 && x < 3) : [];
   }
@@ -59,6 +59,8 @@ export function saveStage(draft, id, now = Date.now()) {
   if (draft.receipt) throw new Error('本次实验已提交，请新建实验记录。');
   const stage = draft.stages[id];
   if(stage?.code.length>200000) throw new Error('单题代码不能超过 200,000 个字符。');
+  if(stage?.note.length>10000) throw new Error('单题观察不能超过 10,000 个字符。');
+  if(stage?.code.includes('\0') || stage?.note.includes('\0')) throw new Error('代码或观察中含有无效字符，请检查后重新保存。');
   if (!stage || stage.code.trim() === STAGES[id].template.trim() || !stage.code.trim()) throw new Error('请先在模板中补充你的代码，再保存本题答案。');
   stage.savedCode = stage.code; stage.savedNote = stage.note; stage.savedAt = now; draft.updatedAt = now;
 }

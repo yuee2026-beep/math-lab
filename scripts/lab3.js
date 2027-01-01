@@ -1092,7 +1092,37 @@ function curveLines(f,line,X,Y){
 const $=id=>document.getElementById(id),key='mojing.lab3.v1',esc=t=>String(t??'').replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;').replaceAll('"','&quot;')
 let d={}
 try{d=JSON.parse(localStorage.getItem(key))||{}}catch{}
-function init(){d.tasks??=Array.from({length:7},()=>({}));d.runs??={};d.n??=20;d.cn??=20;d.depth??=.2;d.vals??=[30,30,20,80];d.tol=1e-10;d.k??=0;d.M??=12}
+function init(){
+ const obj=x=>x&&typeof x==='object'&&!Array.isArray(x)
+ const valid=(x,min,max)=>Number.isInteger(x)&&x>=min&&x<=max
+ if(!obj(d))d={}
+ d.tasks=Array.from({length:7},(_,j)=>{
+  const t=obj(d.tasks?.[j])?d.tasks[j]:{}
+  for(const k of ['pred','reason','note','data','code','img','A','B','C',...Array.from({length:9},(_,m)=>'a'+m)]){
+   if(t[k]!=null&&typeof t[k]!=='string')t[k]=Number.isFinite(t[k])?String(t[k]):''
+  }
+  return t
+ })
+ if(!valid(d.last,0,7))d.last=0
+ if(typeof d.summary!=='string')d.summary=''
+ if(typeof d.six!=='string')delete d.six
+ if(!obj(d.bound))delete d.bound
+ if(d.bound)for(const k of ['flat','free'])if(!Number.isFinite(d.bound[k]))delete d.bound[k]
+ const runs={}
+ for(const tol of [1e-3,1e-6,1e-10]){
+  const row=d.runs?.[tol]
+  if(Array.isArray(row)&&row.length===3&&row.every(Number.isFinite))runs[tol]=row
+ }
+ d.runs=runs
+ if(![20,40].includes(d.n))d.n=20
+ if(![10,20,40,80].includes(d.cn))d.cn=20
+ if(!Number.isFinite(d.depth)||d.depth<0||d.depth>.4)d.depth=.2
+ d.vals=[30,30,20,80].map((v,k)=>valid(d.vals?.[k],0,100)?d.vals[k]:v)
+ d.tol=1e-10
+ if(!valid(d.k,0,50000))d.k=0
+ if(!valid(d.M,1,50))d.M=12
+ if(!valid(d.speed,1,20))d.speed=1
+}
 init()
 const titles=['物理建模','方程离散','直接求解','迭代求解','电场分析','精度检验','拓展应用','实验报告']
 const lessons=[

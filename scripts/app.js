@@ -89,22 +89,40 @@ function queueProgress(kind, stepId) {
   }).catch(error => { progressError = error.message; document.querySelectorAll('[data-progress-message]').forEach(el => el.textContent = `过程记录未同步：${error.message}`); });
 }
 function beginLearningStep(id) { finishLearningStep(); recordStep(draft,id); activeLearningStep = id; queueProgress('start', id); }
-async function refreshRemoteRecords() {
+async function refreshRemoteRecords(background=false) {
   if (!identity || remoteLoading) return;
   const student=identity;
+  const previous=remoteSubmissions, hadError=remoteError;
   remoteLoading = true;
-  remoteError=false;
-  if(route==='/records')render();
+  if(!background && route==='/records')render();
   try {
     const rows=await listSubmissions(config);
-    if(identity===student)remoteSubmissions=rows;
+    if(identity===student){remoteSubmissions=rows;remoteError=false;}
   } catch (error) {
-    if(identity===student){remoteError=true;toast(error.message);}
+    if(identity===student){remoteError=true;if(!background)toast(error.message);}
   } finally {
-    if(identity===student){remoteLoading=false;if(route==='/records')render();}
+    if(identity===student){
+      remoteLoading=false;
+      if(route==='/records'){
+        const panel=root.querySelector('.remote-records');
+        if(!background || !panel?.replaceWith)render();
+        else if(hadError!==remoteError || JSON.stringify(previous)!==JSON.stringify(remoteSubmissions)){
+          const focus=document.activeElement;
+          const restore=panel.contains(focus)?focus.dataset:null;
+          panel.outerHTML=remoteRecordsView();
+          if(restore)Array.from(root.querySelectorAll('.remote-records [data-action]'))
+            .find(b=>b.dataset.action===restore.action&&b.dataset.id===restore.id)?.focus({preventScroll:true});
+        }
+      }
+    }
   }
 }
 let remoteError=false;
+function checkFeedback(returned=false){
+  if(route!=='/records'||!identity||document.hidden||document.body.classList.contains?.('modal-open'))return;
+  if(returned||remoteError||remoteSubmissions.some(s=>!s.grade||['queued','sending-result','sending-report'].includes(s.sync.state)))
+    return refreshRemoteRecords(true);
+}
 function connectedPanel() {
   if (loginFailure && !identity) return `<div class="connection-banner" role="alert" style="background:#fff5df;color:#793e13;border-color:#eed1a3"><div><strong>iLAB 身份验证未完成</strong> <span>${e(loginFailure)}</span></div><span>当前仅在本机保存，无法提交。请从项目页重新开始实验，获取新票据。</span><a class="btn btn-secondary" href="https://www.ilab-x.com/details/page?id=14447" rel="noreferrer">返回 iLAB 项目页</a></div>`;
 
@@ -118,7 +136,7 @@ function aiDisclosure() {
 const syncLabel = state => ({ 'awaiting-review':'待教师评阅', queued:'等待回传', synced:config.environment==='mock'?'本机模拟回执已收到，未上传真实平台':'iLAB 结果与报告均已接收', 'needs-login':'需要从 iLAB 重新进入后回传', unknown:'iLAB 接收状态待核对', conflict:'平台记录冲突，请联系教师', failed:'回传未完成', 'sending-result':'正在回传成绩', 'sending-report':'正在回传报告' }[state] || state);
 function remoteRecordsView() {
   if (!identity) return '';
-  return `<section class="remote-records"><div class="section-heading"><h2>已提交的实验与教师反馈</h2><button class="btn btn-secondary" data-action="refresh-records">刷新批阅结果</button></div>${remoteLoading ? '<p>正在读取记录…</p>' : !remoteSubmissions.length ? (remoteError?'<p role="alert">提交记录加载失败，请恢复连接后刷新批阅结果。</p>':'<p>尚无正式提交记录。</p>') : (remoteError?'<p role="alert">刷新失败，以下仅显示上次读取的记录。请恢复连接后重试。</p>':'')+remoteSubmissions.map(s=>`<article class="panel remote-record"><span class="soft-badge">${s.grade ? '已评阅' : '待评阅'}</span><h3>${e(s.title || "人口预测：微分方程模型")}</h3><p>${formatDate(s.submittedAt)} · 回执 ${e(s.id)}</p>${s.grade ? `<strong class="grade-score">${s.grade.score}<small> / 100</small></strong><p class="teacher-feedback">${e(s.grade.feedback)}</p>` : '<p>教师正在等待评阅，成绩暂未产生。</p>'}<p>${e(syncLabel(s.sync.state))}</p>${s.sync.message ? `<p>${e(s.sync.message)}</p>` : ''}<button class="btn btn-secondary" data-action="view-submission" data-id="${e(s.id)}">查看提交内容</button>${s.grade && s.sync.state !== 'synced' && s.sync.state !== 'conflict' ? `<button class="btn btn-quiet" data-action="retry-sync" data-id="${e(s.id)}">核对并重试 iLAB 回传</button>` : ''}</article>`).join('')}<button class="btn btn-quiet" data-action="new-attempt">新建实验一记录</button><p class="muted">其他实验请返回对应实验页面新建记录。</p></section>`;
+  return `<section class="remote-records"><div class="section-heading"><h2>已提交的实验与教师反馈</h2><button class="btn btn-secondary" data-action="refresh-records">刷新批阅结果</button></div>${remoteLoading && !remoteSubmissions.length ? '<p>正在读取记录…</p>' : !remoteSubmissions.length ? (remoteError?'<p role="alert">提交记录加载失败，请恢复连接后刷新批阅结果。</p>':'<p>尚无正式提交记录。</p>') : (remoteError?'<p role="alert">刷新失败，以下仅显示上次读取的记录。请恢复连接后重试。</p>':'')+remoteSubmissions.map(s=>`<article class="panel remote-record"><span class="soft-badge">${s.grade ? '已评阅' : '待评阅'}</span><h3>${e(s.title || "人口预测：微分方程模型")}</h3><p>${formatDate(s.submittedAt)} · 回执 ${e(s.id)}</p>${s.grade ? `<strong class="grade-score">${s.grade.score}<small> / 100</small></strong><p class="teacher-feedback">${e(s.grade.feedback)}</p>` : '<p>报告已提交，等待教师评阅。</p>'}<p>${e(syncLabel(s.sync.state))}</p>${s.sync.message ? `<p>${e(s.sync.message)}</p>` : ''}<button class="btn btn-secondary" data-action="view-submission" data-id="${e(s.id)}">查看提交内容</button>${s.grade && s.sync.state !== 'synced' && s.sync.state !== 'conflict' ? `<button class="btn btn-quiet" data-action="retry-sync" data-id="${e(s.id)}">核对并重试 iLAB 回传</button>` : ''}</article>`).join('')}<button class="btn btn-quiet" data-action="new-attempt">新建实验一记录</button><p class="muted">其他实验请返回对应实验页面新建记录。</p></section>`;
 }
 function scheduleSave() {
   draft.updatedAt = Date.now(); storageState = storage ? 'saving' : 'unavailable'; updateSaveState();
@@ -344,7 +362,11 @@ document.addEventListener('click', async event => {
     else if (action === 'logout') { queueProgress('stop'); await persistNow(); await progressWrites; try { visits?.stop(); await logout(config); } finally { identity = null; remoteSubmissions = []; remoteError=remoteLoading=false; if(globalThis.courseAPI){location.reload();return} await loadIdentityDraft(); navigate(); } }
     else if (action === 'refresh-records') await refreshRemoteRecords();
     else if (action === 'show-records') { closeModal(); location.assign(link('/records')); }
-    else if (action === 'retry-sync') { el.disabled = true; await retrySync(config, el.dataset.id); await refreshRemoteRecords(); }
+    else if (action === 'retry-sync') {
+      el.disabled = true;
+      try { await retrySync(config, el.dataset.id); await refreshRemoteRecords(); }
+      finally { el.disabled=false; }
+    }
     else if (action === 'view-submission') { const s = await getSubmission(config, el.dataset.id); openModal(s.snapshot.title, (s.snapshot.report?'<pre class="modal-code">'+e(s.snapshot.report)+'</pre>':'')+submissionFigures(s.snapshot)+s.snapshot.answers.map(a=>`<h3>${e(a.title)}</h3><pre class="modal-code">${e(a.code)}</pre><p>${e(a.observation)}</p>`).join(''), '', true); }
     else if (action === 'new-attempt') openModal('重新开始实验一「人口预测」？', '<p>将清空实验一的本机草稿，不影响其他实验。已经提交的代码和教师评阅仍保留在学习记录中。建议先下载当前草稿。</p>', button('取消','close-modal') + button('确认新建','confirm-new-attempt','','primary'));
     else if (action === 'confirm-new-attempt') { await globalThis.courseAPI?.access?.enter(); queueProgress('stop'); await progressWrites; resetAttemptState(); draft = createDraft(); draft.scope = identity ? 'student:' + identity.id : 'guest'; await persistNow(); closeModal(); location.assign(link(stagePath('intro'))); }
@@ -480,7 +502,9 @@ document.addEventListener('visibilitychange', () => {
     // Other entry pages may hold an older copy of this student's lab 1 draft.
     if (route.startsWith('/experiment/1/') || storageState === 'saving') persistNow().catch(()=>{});
   } else if (activeLearningStep) queueProgress('start', activeLearningStep);
+  else if (route==='/records') return checkFeedback(true);
 });
+setInterval(() => checkFeedback(),15000);
 setInterval(() => { if (identity && activeLearningStep && document.visibilityState === 'visible') queueProgress('heartbeat'); }, 90000);
 window.addEventListener('lab-resume',()=>{if(activeLearningStep)queueProgress('start',activeLearningStep)});
 window.addEventListener('hashchange', navigate);

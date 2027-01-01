@@ -823,6 +823,7 @@ function responses(){
 }
 function reportIssue(){
  if(pending)return '计算进行中，请等本轮计算完成再提交。'
+ if(d.legacyRun)return '旧版方案缺少逐点 PDL，请重新完成第 05 环节搜索和第 06 环节验证。'
  if(count()!==6||!d.run||!d.verified)return '请完成六个环节和独立验证。'
  if(!d.note.trim())return '请先填写设计评价与心得。'
  if(d.note.length>50000)return '设计评价与心得最多 50000 个字符。'
@@ -853,6 +854,7 @@ function preflight7(){
  const missing=titles.slice(0,6).flatMap((t,j)=>d.done[j]?[]:[`<a href="${url(j)}">补做「${t}」${j===4?'（'+tasks5().filter(a=>!a[0]).map(a=>a[1]).join('、')+'）':''}</a>`])
  if(!d.run&&d.done[4])missing.push(`<a href="${url(4)}">完成联合优化</a>`)
  if(!d.verified&&d.done[5])missing.push(`<a href="${url(5)}">完成独立验证</a>`)
+ if(d.legacyRun)missing.push(`<a href="${url(4)}">${reportIssue()}</a>`)
  if(!d.note.trim())missing.push('<button type="button" data-reflect7 style="color:#89451c;cursor:pointer;border:0;background:none;text-decoration:underline;font:inherit;padding:0">填写第 5 部分的总结与反思</button>')
  if(d.note.length>50000||d.prompt.length+d.ai.length+1>50000)missing.push(reportIssue())
  return `<b>提交前检查　${count()} / 6 个环节已确认</b>${missing.length?'<div style="display:grid;justify-items:start;gap:5px;margin-top:6px">'+missing.join('')+'</div>':'　内容已齐，可以保存报告。'}`
@@ -899,7 +901,7 @@ function finalView(){
  <div class="rpair"><div><b>${x?'联合优化方案':'初始结构'}</b>${shape(x||start)}</div>
  <div>${table(['参数','初始','单参数','联合优化'],labels.map((t,j)=>[t+(j===4?' (°)':' (nm)'),...[params[0],params[2],x].map(a=>a?a[j].toFixed(3):'—')]))}
  <small>单参数方案取平均效率最高的扫描高度。第 02 环节自由探索的尺寸单独记录。</small></div></div>
- <details><summary>查看波长探索与自由搭建记录</summary>入射角 51°，波长 ${d.wave} nm。<br>${sizes5(d.x)}</details>
+ <details><summary>查看波长探索与自由搭建记录</summary>入射角 51°，波长 ${d.wave} nm。<br>${sizes5(d.x)}${d.trial?'<br>第 2 步 63 点试算（TE 最低 / TM 最低 / 平均效率 / 最大 PDL）　'+summary(d.trial):''}</details>
  ${chapter(3,'优化过程与结果分析')}
  <p>单参数扫描用 63 个工况观察趋势，联合优化用 9 个工况筛选候选方案，最后在相同的 3003 个工况下比较三种设计。</p>
  ${d.scan?`<div class="rpair">${heightPlot4((bestMean4[0]-900)/5,111,false)}${heightPlot4((bestLoss4[0]-900)/5,111,true)}</div><p>${reflect4()}</p>`:'<p>完成第 04 环节后显示高度扫描曲线。</p>'}
@@ -910,6 +912,7 @@ function finalView(){
  ${record('我的提问',d.prompt)}${record('AI 的建议与我的选择理由',d.ai)}
  <div class="noprint"><a href="${url(4)}">返回第 05 环节核对记录</a>${aiStudy4(6)}</div>
  ${chapter(5,'实验总结与反思')}
+ ${d.previousNote4?`<details class="noprint"><summary>查看上一方案的心得草稿（不计入本次报告）</summary><p>${e(d.previousNote4.label)}</p><div class="rtext">${e(d.previousNote4.text)}</div></details>`:''}
  <label class="noprint">设计评价与心得<textarea id="note" rows="6" placeholder="引用数据说明哪项指标改善最多。你如何验证 AI 的建议？如果存在加工偏差，下一步准备怎样检查？">${e(d.note)}</textarea></label>
  <div id="printNote7" class="rprint">${e(d.note||'尚未填写')}</div>
  <details><summary>查看六个环节的随堂判断</summary>${table(['环节','我的回答'],responses().map((a,k)=>[titles[k],e(a||'待确认')]))}</details>
@@ -959,7 +962,24 @@ function show(){
  if(i===5&&d.run)bindVerify6()
  if(document.querySelector('#lab4')?.hasAttribute?.('data-submitted'))globalThis.courseAPI?.lockOptics?.()
 }
-function resetRun(){delete d.legacyRun;delete d.run;delete d.verified;delete d.source;invalidate(4,5)}
+function resetRun(){
+ if(d.run&&d.note.trim()){
+   d.previousNote4={label:modes[d.weight]+' · '+sizes5(d.run.at(-1).slice(1,6)),text:d.note}
+   d.note=''
+ }
+ delete d.legacyRun;delete d.run;delete d.verified;delete d.source;invalidate(4,5)
+}
+function validCalculation4(action,v,x){
+ const stats=s=>s.length===4&&s.every(Number.isFinite)&&s.every((n,j)=>n>=0&&(j===3||n<=1.000001))
+ if(!Array.isArray(v))return false
+ if(action==='trial')return stats(v)
+ if(action==='verify')return v.length===3003&&v.every(pair=>Array.isArray(pair)&&pair.length===2&&pair.every(n=>Number.isFinite(n)&&n>=0&&n<=1.000001))
+ return v.length===9&&v.every((r,j)=>{
+   if(!Array.isArray(r)||r.length!==11||!r.every(Number.isFinite)||r[0]!==j||!stats(r.slice(6,10)))return false
+   const dims=r.slice(1,6)
+   return top(dims)>=100&&dims.every((n,k)=>n>=limits[k][0]&&n<=limits[k][1])&&(j?r[10]<=v[j-1][10]:dims.every((n,k)=>n===x[k]))
+ })
+}
 function ready(){
  return [true,top(d.x)>=100,d.base,d.scan&&(d.trials.length>=3||d.done[3]),d.run&&d.ai.trim()&&d.prompt.trim(),d.verified][i]
 }
@@ -983,8 +1003,9 @@ async function compute(action){
    throw Error(info.message||'计算服务返回 HTTP '+res.status)
  }
  const v=await res.json()
+ if(!validCalculation4(action,v,x))throw Error('返回的数据不完整或与当前结构不匹配，请重新计算。')
  if(action==='trial'){d.trial=v;markDraft7()}
- if(action==='optimize'){resetRun();d.run=v;d.source='实时优化'}
+ if(action==='optimize'&&(d.source!=='实时优化'||d.legacyRun||JSON.stringify(v)!==JSON.stringify(d.run))){resetRun();d.run=v;d.source='实时优化'}
  if(action==='verify'){d.verified=v;invalidate(5)}
  save()
  }catch(err){
@@ -1062,7 +1083,7 @@ export function bindOptics(render,toast){
  if(k==='add'&&!d.trials.includes(d.h)){d.trials.push(d.h);invalidate(3)}
  if(k==='scan')return startHeight4()
  if(k==='copy'){try{await navigator.clipboard.writeText(d.prompt);toast('提问已复制')}catch{$('#prompt').select();toast('请手动复制选中的文字')}return}
- if(k in modes&&k!==d.weight){d.weight=k;resetRun()}
+ if(k in modes&&k!==d.weight){resetRun();d.weight=k}
  if(k==='play')return play()
  if(k==='check'){
  const q=questions[i]

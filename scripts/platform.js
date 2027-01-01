@@ -43,6 +43,13 @@ export async function prepare(){
     setTimeout(route,0)
   }
   function save(n,r){api.store.setItem('attempt:'+n,JSON.stringify(r))}
+  function currentAttempt(n){
+    const raw=api.store.getItem('attempt:'+n)
+    if(raw===null)return null
+    const r=JSON.parse(raw)
+    if(typeof r?.id!=='string'||!r.id)throw Error('实验记录编号无效。')
+    return r
+  }
   function message(v){if(status)status.textContent=v}
   let phase, workButton, counter, lastCount=0;
   function beginWork(){
@@ -108,8 +115,15 @@ export async function prepare(){
     else el.prepend(host)
     const aiContext={n,step:index,root:el,host,api};
     if(!student){mountAI({...aiContext,attemptId:'guest'});message(notice||'练习仅保存在本机。请先从实验总览登录，再开始需要提交的实验。');return}
-    record=JSON.parse(api.store.getItem('attempt:'+n)||'null')||{id:crypto.randomUUID()}
-    save(n,record)
+    try{
+      record=currentAttempt(n)
+      if(!record){record={id:crypto.randomUUID()};save(n,record)}
+    }catch{
+      record=null;active=null;last=null
+      mountAI(null)
+      message('无法读取或保存本机实验记录，已暂停计时和提交。请先备份草稿，检查浏览器存储并刷新，或查看学习记录核对已有提交。')
+      return
+    }
     if(!record.receipt){
       counter=document.createElement('span');counter.textContent='请完成至少 10 个有用时的学习步骤';
       host.append(counter);
@@ -135,6 +149,7 @@ export async function prepare(){
       let again=document.createElement('button')
       again.textContent='新建实验记录'
       again.onclick=()=>{if(confirm('保留已提交报告，清空当前实验的本机草稿并重新开始？')){
+        if(currentAttempt(n)?.id!==record.id)return message('其他页面已更换实验记录，请刷新页面。')
         api.store.removeItem(reader().key)
         if(n===2)api.store.removeItem('mojing.vector.matlab.v2')
         api.store.removeItem('attempt:'+n)
@@ -153,7 +168,7 @@ export async function prepare(){
     const draftRecord=record
     const fields=declarationForm(form,record,aiDraft=>{
       try{
-        const current=JSON.parse(api.store.getItem('attempt:'+n)||'null')
+        const current=currentAttempt(n)
         if(current?.id!==draftRecord.id||current.receipt)return
         draftRecord.aiDraft=aiDraft
         save(n,{...current,aiDraft})
@@ -168,10 +183,16 @@ export async function prepare(){
       if(!ai.confirmed||!form.elements.calls.value||!Number.isSafeInteger(calls)||calls<0||calls>1000000)return message('请填写 AI 次数并核对声明。')
       if(!calls&&(ai.ai_models_used.length||ai.ai_usage_scenarios.length))return message('次数为 0 时请清空模型和场景。')
       if(calls&&(!ai.ai_models_used.length||ai.ai_models_used.some(m=>!m.model||!m.version)||!ai.ai_usage_scenarios.length))return message('请核对使用过的工具。')
-      const r=record,box=status
+      const r=draftRecord,box=status
+      function ensureCurrent(){
+        const current=currentAttempt(n)
+        if(active!==n||record?.id!==r.id||current?.id!==r.id||current.receipt)
+          throw Error('当前记录已在其他页面提交或更换，请刷新并核对学习记录。')
+      }
       try{
         submitting=true
         form.querySelector('[type=submit]').disabled=true
+        ensureCurrent()
         const state=reader()
         if(state.issue){box.textContent=state.issue;return}
         if(!state.ready){box.textContent='请先完成并确认各必做环节，再提交报告。';return}
@@ -181,16 +202,18 @@ export async function prepare(){
         }
         const signature=JSON.stringify({...packet,snapshotId:''})
         const hash=Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256',new TextEncoder().encode(signature)))).join('-')
+        ensureCurrent()
         if(r.hash===hash)packet.snapshotId=r.snapshotId
         Object.assign(r,{hash,snapshotId:packet.snapshotId});save(n,r)
         box.textContent='正在核对学习记录和回执…'
         await queue.catch(()=>{})
         const progress=await sendActivity(config,r.id,'heartbeat')
         if(progress.progress<10)throw Error('仅记录到 '+progress.progress+' 个有效步骤，请回到实验各节阅读并实际操作，至少完成 10 步。')
+        ensureCurrent()
         const receipt=await submitSnapshot(config,packet)
         delete r.aiDraft
         r.receipt=receipt.receiptId
-        if(JSON.parse(api.store.getItem('attempt:'+n)||'null')?.id===r.id)save(n,r)
+        if(currentAttempt(n)?.id===r.id)save(n,r)
         if(active===n && record?.id===r.id){last=null;route()}
       }catch(err){
         const rejected=err.status>=400 && err.status<500 && err.status!==408

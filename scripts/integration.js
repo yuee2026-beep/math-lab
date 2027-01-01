@@ -68,7 +68,20 @@ export async function sendActivity(config,attemptId,kind,stepId,actions=[]){
   }
   return callBackend(config,'/api/activity',{attemptId,kind,stepId,actions});
 }
-export const listSubmissions = async config => (await callBackend(config, '/api/submissions')).submissions;
+export async function listSubmissions(config, signal=AbortSignal.timeout(15000)) {
+  const rows=new Map(), session=sessionToken();
+  for(let page=1; ;page++){
+    if(session!==sessionToken())throw Error('登录身份已变化，请重新打开学习记录。');
+    const path='/api/submissions'+(page===1?'':'?page='+page);
+    const {submissions,pagination}=await callBackend(config,path,undefined,signal);
+    if(session!==sessionToken())throw Error('登录身份已变化，请重新打开学习记录。');
+    if(!Array.isArray(submissions))throw Error('提交记录格式异常，请刷新重试。');
+    for(const row of submissions)rows.set(row.id,row);
+    if(!pagination || !submissions.length || !(page*pagination.limit<pagination.total))break;
+    if(pagination.page!==page || !(pagination.limit>0))throw Error('提交记录分页异常，请刷新重试。');
+  }
+  return [...rows.values()];
+}
 export const getSubmission = async (config, id) => (await callBackend(config, `/api/submissions/${id}`)).submission;
 export const retrySync = (config, id) => callBackend(config, `/api/submissions/${id}/sync`, {});
 export async function submitSnapshot(config, snapshot) {
@@ -81,7 +94,7 @@ export async function submitSnapshot(config, snapshot) {
     // Recover a lost reply by reading the exact submission, never repeating the POST.
     const signal=AbortSignal.timeout(10000);
     try {
-      const {submissions}=await callBackend(config,'/api/submissions',undefined,signal);
+      const submissions=await listSubmissions(config,signal);
       const row=submissions.find(s=>s.attemptId===snapshot.attemptId && s.experimentId===snapshot.experimentId);
       if(!row?.id || !snapshot.snapshotId)throw error;
       const {submission}=await callBackend(config,'/api/submissions/'+encodeURIComponent(row.id),undefined,signal);
