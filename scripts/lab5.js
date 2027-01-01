@@ -125,8 +125,8 @@ function paint(rows){
 }
 
 const key='mojing.grating5.feasible.v3',names=['随机搜索','梯度下降','差分进化'],colors=['#116960','#bf602c','#5058a0']
-const titles=['工程设计与挑战','数值建模与求解','优化模型构建','优化求解与方案选择','设计方案验证与评价','工程复核','实验报告']
-const heads=['1.1　回顾实验四：我们已经完成了什么？','2.1　光栅的衍射效率是如何计算的？','3.1　目标函数值越小，设计方案就越好吗？','4.1　优化算法是如何搜索最优解的？','5.1　为什么需要对优化结果进行独立验证？','6.1　为什么通过数值验证的设计方案仍可能不达标？','我的光栅优化报告']
+const titles=['工程设计与挑战','数值建模与求解','优化模型构建','优化求解与方案选择','设计方案验证与评价','工程评价与设计改进','实验报告']
+const heads=['1.1　回顾实验四：我们已经完成了什么？','2.1　光栅的衍射效率是如何计算的？','3.1　目标函数值越小，设计方案就越好吗？','4.1　优化算法是如何搜索最优解的？','5.1　为什么需要对优化结果进行独立验证？','6.1　实际器件结构如何影响光栅性能？','我的光栅优化报告']
 const questions=[
 ['固定底宽和高度，增大底角会怎样？','顶宽减小','顶宽增大',1,'底角越接近 90°，两侧向内收缩得越少。'],
 ['能量守恒误差很小，能说明正一级效率已经收敛吗？','不能，还要比较截断阶数','能，功率守恒就够了',0,'总功率守恒时，各级次之间的功率分配仍可能随截断阶数变化。'],
@@ -1445,7 +1445,7 @@ function acceptance53(teaching=false){
 function lesson53(){
  return `${locked51()}${acceptance53(true)}
  <h3>你的判断</h3>
- ${note(4,'根据独立验证结果，你认为该设计方案能否进入下一阶段的工程复核？请结合验收结果和设计裕量说明理由。')}
+ ${note(4,'根据独立验证结果，你认为该设计方案能否进入下一阶段的工程评价与设计改进？请结合验收结果和设计裕量说明理由。')}
  ${aiStudy5(4)}`
 }
 function cross52(){
@@ -1581,11 +1581,13 @@ function conclusion61(){
  const change=(v,w,fmt)=>fmt(v)===fmt(w)?'保持在 '+fmt(w):'由 '+fmt(v)+(w>v?' 升至 ':' 降至 ')+fmt(w)
  const compare=(v,w)=>'最低衍射效率'+change(low62(v),low62(w),percent3)+'，最大 PDL '+change(v[3],w[3],x=>x.toFixed(4)+' dB')+'。'
  const n=failures.length
- const reason=Array.from(new Set(failures.map(v=>v[5]))).length===1?'（'+failures[0][5]+'）':''
- const summary=n?'镀膜后有 '+n+' 个工况未满足基本光学要求'+reason+'。':'镀膜后，155 个采样工况均满足基本光学要求。'
+ const goals=[low62(c)<.90&&'提高最低衍射效率',c[3]>.15&&'降低最大 PDL'].filter(Boolean).join('、')
+ const summary=n
+  ?'在 '+coated.length+' 个采样工况中，'+(coated.length-n)+' 个满足基本光学要求。针对'+(n===coated.length?'全部':'剩余')+' '+n+' 个工况，可以进一步'+goals+'。'
+  :coated.length+' 个采样工况均满足基本光学要求。还可以考察加工偏差对设计裕量的影响。'
  return `<div class="gn"><b>实验结论</b>
  <p>考虑有限厚度的石英基底和背面反射后，${compare(a,b)}</p>
- <p>在背面加入增透膜后，${compare(b,c)}${summary}</p></div>
+ <p>在背面加入增透膜后，${compare(b,c)}平均效率为 ${percent3(c[2])}。${summary}</p></div>
  ${n?`<details ${n<=4?'open':''}><summary>查看镀膜后未达标的工况（${n} 个）</summary>
  ${table(['波长','入射角','TE 效率','TM 效率','PDL','未达标原因'],failures)}</details>`:''}`
 }
@@ -1629,6 +1631,7 @@ function lesson61(){
  <p>固定光栅尺寸、求解精度和采样位置，按相干传播模型计算。A 统计进入石英的功率，B 和 C 统计从背面射入空气的功率。</p>
  <div class="actions">${btn('models61','计算并比较三种模型')}</div>
  <div id="spectra61">${spectra61()}</div>
+ <p class="gn"><b>思考</b>　如果在优化过程中就考虑有限厚度的石英基底和背面增透膜，能否进一步改善光栅的整体性能？</p>
  <p>以上计算都假设光栅尺寸与设计值完全一致。如果底宽、各层高度或底角出现加工偏差，哪些参数对器件性能的影响最大？</p>`
 }
 function drawing62(){
@@ -1714,11 +1717,11 @@ function lesson63(){
  return `<p>底宽、三层高度和底角各取两个公差端点，共有 ${mi5`2^5=32`} 种组合。对背面镀膜结构逐组计算，仍使用 6.2 的 9 个工况和相同求解精度。</p>
  <div class="actions">${btn('joint63','开始联合公差分析')}</div>${joint63()}
  <p><b>如何解释通过组数？</b> 这里只检查公差范围的角点。内部可能有更差的结构，且没有给出加工误差的概率分布，通过比例不能当作生产良率。</p>
- <h3>工程复核清单</h3>${checklist63()}
+ <h3>工程评价清单</h3>${checklist63()}
  <small>不同阶段的模型与采样范围不同。未达标的方案也可以完成实验，需要说明原因和下一步建议。</small>
  <h3>你的工程决策</h3>${aiStudy5(5)}
  ${decisions63.map((v,k)=>`<label class="decision63"><input type="radio" name="decision63" value="${k}" ${d.decision63===k?'checked':''}> ${v}</label>`).join('')}
- ${note(5,'引用至少一项光谱结果和一项公差结果，说明选择的理由、主要风险和下一步验证计划。')}
+ ${note(5,'引用至少一项光谱结果和一项公差结果，说明决策理由、主要风险和下一步验证计划。如果重新设计，你会怎样改进原来的优化模型？')}
  <details class="extra63"><summary>拓展学习 · 蒙特卡洛统计、生产良率估计与鲁棒性逆向优化（选读）</summary>
  <p><b>蒙特卡洛统计</b>　根据实测偏差建立联合分布，保留相关性，重复抽样并计算每个样本的最低效率与最大 PDL。增加样本量，观察分位数是否稳定。</p>
  <p><b>生产良率估计</b>　定义合格事件为器件在规定工况下同时满足全部指标。对有代表性的独立样本，用合格数除以样本数估计良率，报告置信区间，并与实际批次对照。</p>
@@ -1852,7 +1855,7 @@ $('#menu5').onclick=()=>$('.sidebar').classList.toggle('is-open')
 $('#guide5').onclick=()=>$('#guideBox5').showModal()
 $('#backup5').onclick=()=>download('实验五草稿.json',JSON.stringify(d,null,2))
 let part2=1,part3=1,part4=1,part5=1,part6=1
-const sections6=['',heads[5],'6.2　加工误差会如何影响光栅性能？','6.3　你的设计方案可以加工了吗？']
+const sections6=['',heads[5],'6.2　加工误差如何影响光栅性能？','6.3　如何评价设计方案并提出改进建议？']
 const sections5=['',heads[4],'5.2　计算精度和采样密度如何影响验证结果？','5.3　设计方案是否满足要求？还留有多少裕量？']
 const sections4=['',heads[3],'4.2　如何求解五维光栅优化模型？','4.3　如何选择合适的光栅设计方案？']
 const sections3=['',heads[2],'3.2　如何建立有约束的数学优化模型？','3.3　如何处理不满足约束条件的设计方案？']
