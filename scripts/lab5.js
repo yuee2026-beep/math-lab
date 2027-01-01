@@ -837,7 +837,6 @@ function model32(){
  <label>最低效率权重 a <input type="range" min="0" max="100" step="1" data-w="0" value="${Math.round(100*d.w[0])}" style="width:min(65%,420px);vertical-align:middle"> <output>${d.w[0].toFixed(2)}</output></label>
  <div id="score">${score()}</div>${fixed3(cases3.slice(2))}
  <p><b>想一想</b>　结合方案 C 和 D 的表现，你会怎样选择权重 ${mi5`a`}？为什么？</p>
- <small>调整权重会清除已有的搜索和验证结果。网页版第 04 环节按固定权重 0.80 回放，自定义权重优化请使用本地版。</small>
  <p class="gn"><b>本节结论</b>　约束决定哪些方案可以接受，目标函数决定在可行方案中优先选择哪一个。</p>
  <p>如果搜索时遇到的两个方案都不满足约束，算法该怎样决定下一步往哪里走？</p>`
 }
