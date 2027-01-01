@@ -417,6 +417,27 @@ body[data-experiment="1"] {
 #lab5 .plot32 svg{display:block;width:100%;max-width:700px;margin:12px auto 0;fill:#314d46;font:15px system-ui,sans-serif}
 #lab5 .plot32 p{margin:8px 0 0;text-align:center}
 @media(max-width:550px){#lab5 .plot32{padding:8px}#lab5 .plot32 svg{font-size:19px}#lab5 .plot32 figcaption{font-size:13px;gap:4px 12px}}
+#lab5 #report .item7{border-top:1px solid #dae5df;padding:12px 0}
+#lab5 #report .item7 h4{margin:0 0 6px;color:#244b40}
+#lab5 #report .item7 a,#lab5 #report .edit7{font-weight:400;font-size:14px;margin-left:10px;color:#286853}
+#lab5 #report .data7{font-size:15px;color:#485f59}
+#lab5 #report .answer7{margin:7px 0;white-space:pre-wrap;overflow-wrap:anywhere;background:#f3f7f4;padding:10px 14px;border-left:3px solid #80a18b}
+#lab5 #printSummary7{display:none}
+#lab5 .extra7{margin:18px 0}
+@media print{
+ @page{size:A4;margin:16mm}
+ #lab5:has(#report) .course-heading,#lab5:has(#report) .panel>details,#lab5 #report a,#lab5 #report textarea,#lab5 .extra7,#lab5 #saved,#lab5 #report .ai-study button{display:none!important}
+ #lab5:has(#report) .panel{break-inside:auto;box-shadow:none}
+ #lab5 #report #printSummary7,#lab5 #report .ai-study{display:block!important}
+ #lab5 #report .ai-study>span{display:none}
+ #lab5 #report,#lab5 #report :is(p,div,small,label,span,th,td){font-size:10.5pt!important;line-height:1.5}
+ #lab5 #report .gt{overflow:visible}
+ #lab5 #report table{min-width:0;width:100%}
+ #lab5 #report :is(th,td){padding:4px;white-space:normal}
+ #lab5 #report :is(.item7,tr,.ai-study){break-inside:avoid}
+ #lab5 #report :is(h3,h4){break-after:avoid}
+ #lab5 #report .page7{break-before:page}
+}
 </style><style id="reading-labs">@media screen {
 body:has(:is(#lab2,#lab4,#lab5,#tabs.chapter-nav)) {
   --bg:#f6f8f5; --ink:#193c33; --muted:#556e65; --line:#dce6df; --green:#176049;
@@ -514,4 +535,4 @@ body:has(:is(#lab2,#lab4,#lab5,#tabs.chapter-nav)) {
 <div class="app-body"><header class="topbar"><div class="topbar-left"><button id="menu5" class="icon-btn" aria-label="切换导航">☰</button><span class="topbar-root">课程空间　›</span>实验五</div><div class="topbar-actions"><button class="topbar-backup" id="backup5">草稿备份</button><button class="btn btn-secondary" id="reset">重新开始实验</button></div></header>
 <main id="lab5" class="course-page"></main><footer class="page-footer">人工智能辅助工程建模与优化设计虚拟仿真实验系统</footer></div>
 <dialog id="guideBox5" style="max-width:min(420px,90vw);border:1px solid #c8ded6;border-radius:16px;color:var(--ink);line-height:1.9"><h2>实验五使用指南</h2><p>先核对设计任务书，再按顺序完成六个环节。每一步都要回答随堂问题并确认。修改尺寸、权重或候选方案后，需要重新计算受影响的结果。</p><p>草稿备份可下载当前记录。请在实验报告页检查数据和总结。正式提交需从教学平台登录。</p><form method="dialog"><button class="btn btn-primary">知道了</button></form></dialog>
-<link rel="stylesheet" href="./src/platform.css"><link rel="stylesheet" href="./src/ai.css"><script type="module" src="./src/lab5.js?v=open64b"></script></body></html>
+<link rel="stylesheet" href="./src/platform.css"><link rel="stylesheet" href="./src/ai.css"><script type="module" src="./src/lab5.js?v=report7a"></script></body></html>
