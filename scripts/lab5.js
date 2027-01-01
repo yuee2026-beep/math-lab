@@ -126,7 +126,7 @@ function paint(rows){
 
 const key='mojing.grating5.feasible.v3',names=['随机搜索','梯度下降','差分进化'],colors=['#116960','#bf602c','#5058a0']
 const titles=['工程设计与挑战','数值建模与求解','优化模型构建','优化求解与方案选择','设计方案验证与评价','工程复核','实验报告']
-const heads=['1.1　回顾实验四：我们已经完成了什么？','2.1　光栅的衍射效率是如何计算的？','3.1　目标函数值越小，设计方案就越好吗？','4.1　优化算法是如何搜索最优解的？','5.1　为什么需要对优化结果进行独立验证？','6.1　实际器件与理想模型有什么不同？','我的光栅优化报告']
+const heads=['1.1　回顾实验四：我们已经完成了什么？','2.1　光栅的衍射效率是如何计算的？','3.1　目标函数值越小，设计方案就越好吗？','4.1　优化算法是如何搜索最优解的？','5.1　为什么需要对优化结果进行独立验证？','6.1　为什么通过数值验证的设计方案仍可能不达标？','我的光栅优化报告']
 const questions=[
 ['固定底宽和高度，增大底角会怎样？','顶宽减小','顶宽增大',1,'底角越接近 90°，两侧向内收缩得越少。'],
 ['能量守恒误差很小，能说明正一级效率已经收敛吗？','不能，还要比较截断阶数','能，功率守恒就够了',0,'总功率守恒时，各级次之间的功率分配仍可能随截断阶数变化。'],
@@ -185,10 +185,12 @@ function reset43(){
 }
 const dims=x=>labels.map((l,j)=>l+' '+(+x[j].toFixed(5))+(j===4?'°':' nm')).join('　')
 const count=()=>d.done.filter(Boolean).length
-function chart(lines,legend,axis,l,r,offset=0){
- let vals=lines.flat(),a=Math.min(...vals),b=Math.max(...vals),pad=Math.max(.00001,(b-a)*.08)
+function chart(lines,legend,axis,l,r,offset,limit){
+ let vals=lines.flat().concat(limit),a=Math.min(...vals),b=Math.max(...vals),pad=Math.max(.00001,(b-a)*.08)
  a-=pad;b+=pad
- return `<div class="chart scene">${legend.map((t,k)=>`<b style="color:${colors[k+offset]}">━ ${t}　</b>`).join('')}<svg viewBox="0 0 660 250">${[0,.25,.5,.75,1].map(u=>`<path d="M84 ${202-183*u}H634" stroke="#ceddd6"/><text x="76" y="${207-183*u}" text-anchor="end">${(a+u*(b-a)).toFixed(b<1?5:2)}</text>`).join('')}${lines.map((v,k)=>`<polyline stroke="${colors[k+offset]}" stroke-width="2.7" fill="none" points="${v.map((y,j)=>[84+550*j/(v.length-1),202-183*(y-a)/(b-a)].join(',')).join(' ')}"/>`).join('')}<text x="84" y="234">${l}</text><text x="360" y="234" text-anchor="middle">${axis}</text><text x="634" y="234" text-anchor="end">${r}</text></svg></div>`
+ const yLimit=202-183*(limit-a)/(b-a)
+ const requirement=limit===90?'效率下限 90%':'PDL 上限 0.15 dB'
+ return `<div class="chart scene">${legend.map((t,k)=>`<b style="color:${colors[k+offset]}">━ ${t}　</b>`).join('')}<b style="color:#a12e26">┄ ${requirement}</b><svg viewBox="0 0 660 250" role="img" aria-label="${axis}，${requirement}">${[0,.25,.5,.75,1].map(u=>`<path d="M84 ${202-183*u}H634" stroke="#ceddd6"/><text x="76" y="${207-183*u}" text-anchor="end">${(a+u*(b-a)).toFixed(b<1?5:2)}</text>`).join('')}${lines.map((v,k)=>`<polyline stroke="${colors[k+offset]}" stroke-width="2.7" fill="none" points="${v.map((y,j)=>[84+550*j/(v.length-1),202-183*(y-a)/(b-a)].join(',')).join(' ')}"/>`).join('')}<path d="M84 ${yLimit}H634" stroke="#a12e26" stroke-width="2" stroke-dasharray="7 5"/><text x="84" y="234">${l}</text><text x="360" y="234" text-anchor="middle">${axis}</text><text x="634" y="234" text-anchor="end">${r}</text></svg></div>`
 }
 const baseline=()=>d.base?table(['切片 N','阶数 M','TE 最低 %','TM 最低 %','平均 %','最大 PDL / dB','守恒误差','耗时 / ms'],d.base.map(r=>[r[6]??50,r[0],...r.slice(1,4).map(v=>(100*v).toFixed(4)),r[4].toFixed(5),r[5].toExponential(2),r[7]?.toFixed(1)??'—'])):''
 const tol=()=>d.tol?comparison(d.tol.flatMap((s,j)=>s?[[j?labels[(j-1)%5]+(j>5?' +':' −')+(j%5?'10 nm':'0.2°'):'标称结构',s]]:[]))+(d.tol.includes(null)?'<p>超出设计范围或违反顶宽约束的扰动已跳过，共 '+d.tol.filter(x=>!x).length+' 项。</p>':''):''
@@ -1546,7 +1548,7 @@ async function run52(request){
  d.seconds52=(performance.now()-start)/1000
  d.done[4]=false
 }
-const model61=['半无限石英','裸基底','背面增透膜']
+const model61=['A 理想光栅','B 实际光栅','C 镀膜光栅']
 const angles61=[47,49,51,53,55]
 const ui61={model:0,metric:0,param:0,offset:0}
 const decisions63=['建议进入样品试制与实测验证','建议进一步优化后再试制','证据不足，需补充计算或实验验证']
@@ -1561,44 +1563,73 @@ function reset63(){
 function modelTable61(){
  const data=means61()
  if(!data)return ''
- return table(['同一结构','TE 最低','TM 最低','平均效率','最大 PDL / dB','基本通过','判断'],data.map((rows,j)=>{
-  const s=metrics(rows)
-  return [model61[j],...s.slice(0,3).map(percent3),s[3].toFixed(5),coverage4(rows).n+' / 155',grade(s)]
- }))
+ const stats=data.map(metrics)
+ const rows=['TE 最低效率','TM 最低效率','平均效率','最大 PDL'].map((name,j)=>[name,...stats.map(v=>j===3?v[j].toFixed(4)+' dB':percent3(v[j]))])
+ rows.push(['达标工况数',...data.map(v=>coverage4(v).n+' / '+v.length)],
+  ['基本光学要求',...stats.map(v=>pass62(v)?'<b style="color:#176342">✓ 达标</b>':'<b style="color:#a12e26">✗ 未达标</b>')])
+ return table(['评价指标',...model61],rows)
+}
+function conclusion61(){
+ const [ideal,bare,coated]=means61(),[a,b,c]=[ideal,bare,coated].map(metrics)
+ const failures=[]
+ coated.forEach(([te,tm],i)=>{
+  if(qualifies4(te,tm))return
+  const pdl=pdl4(te,tm)
+  const reasons=[te<.90&&'TE 效率不足',tm<.90&&'TM 效率不足',pdl>.15&&'PDL 超限'].filter(Boolean)
+  failures.push([(1525+1.5*(i%31))+' nm',angles61[Math.floor(i/31)]+'°',percent3(te),percent3(tm),pdl.toFixed(4)+' dB',reasons.join('、')])
+ })
+ const change=(v,w,fmt)=>fmt(v)===fmt(w)?'保持在 '+fmt(w):'由 '+fmt(v)+(w>v?' 升至 ':' 降至 ')+fmt(w)
+ const compare=(v,w)=>'最低衍射效率'+change(low62(v),low62(w),percent3)+'，最大 PDL '+change(v[3],w[3],x=>x.toFixed(4)+' dB')+'。'
+ const n=failures.length
+ const reason=Array.from(new Set(failures.map(v=>v[5]))).length===1?'（'+failures[0][5]+'）':''
+ const summary=n?'镀膜后有 '+n+' 个工况未满足基本光学要求'+reason+'。':'镀膜后，155 个采样工况均满足基本光学要求。'
+ return `<div class="gn"><b>实验结论</b>
+ <p>考虑有限厚度的石英基底和背面反射后，${compare(a,b)}</p>
+ <p>在背面加入增透膜后，${compare(b,c)}${summary}</p></div>
+ ${n?`<details ${n<=4?'open':''}><summary>查看镀膜后未达标的工况（${n} 个）</summary>
+ ${table(['波长','入射角','TE 效率','TM 效率','PDL','未达标原因'],failures)}</details>`:''}`
 }
 function graph61(fine=false){
  const models=fine?d.fine61.pair:means61().map(v=>v.slice(d.angle*31,d.angle*31+31))
  const k=ui61.metric
  return `<b>${['TE 正一级效率 / %','TM 正一级效率 / %','PDL / dB'][k]} · ${angles61[d.angle]}°</b>`+
- chart(models.map(v=>v.map(r=>k===2?pdl4(...r):100*r[k])),fine?model61.slice(1):model61,'波长 / nm',fine?1545:1525,fine?1550:1570,fine?1:0)
+ chart(models.map(v=>v.map(r=>k===2?pdl4(...r):100*r[k])),fine?model61.slice(1):model61,'波长 / nm',fine?1545:1525,fine?1550:1570,fine?1:0,k===2 ? .15:90)
 }
 function spectra61(){
  if(!means61())return ''
  return `${modelTable61()}
+ <small>三组均采用 ${mi5`M=5`}、30 个切片，比较 1525–1570 nm 的 31 个波长和 47°–55° 的 5 个入射角。第五环节使用更高精度和 3003 个工况，因此这里重新计算 A 作为对照。</small>
+ <h3>为什么透射效率会随波长振荡？</h3>
+ <p>固定入射角，比较三条曲线。观察裸基底与镀膜后光谱的起伏，并检查曲线是否越过红色虚线。</p>
  <div class="actions"><label>入射角 <select data-view6="angle">${angles61.map((v,k)=>`<option value="${k}" ${k===d.angle?'selected':''}>${v}°</option>`).join('')}</select></label>
  <label>观察指标 <select data-view6="metric">${['TE 效率','TM 效率','PDL'].map((v,k)=>`<option value="${k}" ${ui61.metric===k?'selected':''}>${v}</option>`).join('')}</select></label></div>
  ${graph61()}<p>表格汇总全部 155 点，曲线只显示选定角度。波长间隔 1.5 nm，可能漏掉密集的干涉峰谷。</p>
- <details ${d.fine61?'open':''}><summary>局部光谱 · 放大观察 1545–1550 nm</summary>
+ <details ${d.fine61?'open':''}><summary>放大观察 1545–1550 nm 光谱</summary>
  <p>固定当前角度，步长改为 0.02 nm，比较裸基底与镀膜后的 251 个波长点。</p>
  <div class="actions">${btn('spectrum61','计算 '+angles61[d.angle]+'° 局部光谱',true)}</div>
- ${d.fine61?.angle===d.angle?graph61(true):''}</details>`
+ ${d.fine61?.angle===d.angle?graph61(true):''}</details>
+ ${conclusion61()}`
 }
 function illustration61(){
  const k=ui61.model
  return `<div class="actions">${model61.map((s,j)=>`<button type="button" data-model61="${j}" aria-pressed="${k===j}" class="btn btn-${k===j?'primary':'secondary'}">${s}</button>`).join('')}</div>
- <div class="optic12">${device12(k,choice().x)}</div><p>${words12[k][1]}</p>
+ <div class="optic12">${device12(k,choice().x)}</div><p><b>${['半无限石英基底','858 μm 石英基底，背面未镀膜','858 μm 石英基底，背面镀增透膜'][k]}</b>　${k===0?'第五环节计算的是进入石英的正一级透射功率，模型中没有背面反射。':words12[k][1]}</p>
  <small>光路为示意图。绿色为目标透射光，紫色为返回光。线宽不代表计算值。</small>`
 }
 function lesson61(){
- return `<p>保持光栅尺寸不变，比较进入石英的功率与穿过 858 μm 石英基底后出射到空气的功率。背面反射会怎样改变两种偏振的透射效率？</p>
+ const verified=d.verify?.length===3003?metrics(d.verify):null
+ const last=verified?(gratingTopWidth(choice().x)<100?'未达标':grade(verified)):null
+ return `${verified?`<p class="gn"><b>第五环节验收 · ${last}</b>　3003 个工况下，最低衍射效率为 ${percent3(low62(verified))}，最大 PDL 为 ${verified[3].toFixed(5)} dB。</p>`:'<p>可先<a href="#5.2">完成第五环节的数值验证</a>，再对照验收结果。</p>'}
+ <p>实际器件中，光还要穿过 858 μm 厚的石英基底，从背面进入空气。即使光栅尺寸完全符合设计要求，背面反射会怎样改变透射效率和 PDL？</p>
+ <p>切换下方模型，先比较 A 与 B 的光路，再看 C 中的增透膜对返回光有何影响。</p>
  <div id="model61">${illustration61()}</div>
- <details><summary>为什么厚度会影响光谱？</summary><p>某一传播级次在基底中往返产生的传播相位为</p>
+ <details><summary>原理拓展 · 为什么基底厚度会影响光谱？</summary><p>某一传播级次在基底中往返产生的传播相位为</p>
  ${eq5`\Delta\varphi=\frac{4\pi n_s H\cos\theta_s}{\lambda}`}
  <p>其中，${mi5`n_s`} 是石英折射率，${mi5`H`} 是厚度，${mi5`\theta_s`} 是该级次在石英中的传播角。波长或角度变化会改变相位，返回光与其他光波相干叠加，形成干涉条纹。增透膜可减弱反射，但不同波长、角度和偏振下的改善程度可能不同。</p></details>
- <div class="gn">三组均采用 ${mi5`M=5`}、30 片，1525–1570 nm 的 31 个波长和 5 个角度。这里按相干传播抽样比较，不能直接用 05 的高精度 3003 点结果替代第一组。</div>
- <div class="actions">${btn('models61','计算三种模型 · 各 155 点')}</div>
+ <p>固定光栅尺寸、求解精度和采样位置，按相干传播模型计算。A 统计进入石英的功率，B 和 C 统计从背面射入空气的功率。</p>
+ <div class="actions">${btn('models61','计算并比较三种模型')}</div>
  <div id="spectra61">${spectra61()}</div>
- <p>即使标称尺寸下表现良好，实际加工偏差会消耗多少设计裕量？</p>`
+ <p>以上计算都假设光栅尺寸与设计值完全一致。如果底宽、各层高度或底角出现加工偏差，哪些参数对器件性能的影响最大？</p>`
 }
 function drawing62(){
  const {param:j,offset:v}=ui61,delta=[0,0,0,0,0],x=choice().x
