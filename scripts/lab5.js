@@ -131,7 +131,7 @@ const questions=[
 ['固定底宽和高度，增大底角会怎样？','顶宽减小','顶宽增大',1,'底角越接近 90°，两侧向内收缩得越少。'],
 ['能量守恒误差很小，能说明正一级效率已经收敛吗？','不能，还要比较截断阶数','能，功率守恒就够了',0,'总功率守恒时，各级次之间的功率分配仍可能随截断阶数变化。'],
 ['A 的效率更高但 PDL 超限，B 满足基本约束，应优先验证哪一个？','A，因为效率更高','B，因为满足基本约束',1,'先判断可行性，再比较可行方案的目标 F。'],
-['一轮搜索中排名第一，能证明算法总是最好吗？','不能，还要更换初值、种子和预算','能，已经比较了三种算法',0,'一次试验只能比较这次设置下找到的候选。'],
+['一次优化实验能否说明某种算法始终优于其他算法？','不能，算法的表现可能受到初始结构、随机种子和评价次数的影响。','能，已经在相同条件下比较了三种算法。',0,'优化算法的表现与具体问题和实验条件有关，不能仅凭一次实验判断哪种算法始终最优。'],
 ['3003 个点都通过，能保证整个连续区间都通过吗？','能','不能',1,'有限采样仍可能漏掉窄峰或窄谷。'],
 ['单参数扰动全部通过，能否保证多项同时偏差也通过？','不能，还需联合扰动检验','可以',0,'多项误差可能叠加，单因素分析只反映局部敏感性。']]
 let d={mode:'feasible-v3',source42:0,seed42:42,x:[790,180,1100,220,82.7],w:[.8,.2],n:48,notes:[],done:[],ans:[],pick:null,angle:2},busy=false,msg='',i
@@ -1269,7 +1269,7 @@ function lesson43(){
  <p><b>想一想</b>　${prompt}</p>
  ${choice()?`<div class="gn" role="status"><b>已选方案 · ${names[d.pick]}</b>　${grade(choice().s)==='未达标'?'该方案尚未达标。请说明哪项约束未满足，以及继续验证它的理由。':'该方案在 9 个搜索工况下满足基本要求。'}</div>
  ${note(3,'选择理由　结合最低效率、平均效率和最大 PDL，说明你为什么选择这组结构进行独立验证。')}
- <p><b>只检查 9 个工况，能代表整个工作区间吗？</b>　第五环节将固定所选结构，提高 RCWA 计算精度，并将波长和入射角加密至 3003 个工况，检验原来的判断是否仍然成立。</p>`:
+ <p><b>仅凭 9 个工况的计算结果，就能确定所选方案满足设计要求吗？</b></p><p>下一环节，我们将提高 RCWA 的计算精度，在 3003 个工况下重新评价所选方案，检验其是否满足整个工作区间的设计要求。</p>`:
  '<p class="gn">请在表格中选择一个准备进行独立验证的方案，再说明选择理由。</p>'}
  ${repeats43()}${aiStudy5(3)}`
 }
@@ -1776,7 +1776,7 @@ function render(){
  <nav class="chapter-nav" aria-label="实验五学习步骤">${titles.map((t,j)=>`<a class="chapter ${i===j?'current':''} ${d.done[j]?'done':''}" href="#${j+1}" ${i===j?'aria-current="step"':''}>${j===6?'':`<span>${d.done[j]?'✓':'0'+(j+1)}</span>`}${t}</a>`).join('')}</nav>
  <section class="panel">${location.protocol==='file:'?'<div class="gn">第 02、03 环节和 4.1 动画可离线使用。运行 4.2 前请双击同目录的「启动实验五.cmd」。两种模式的记录分开保存。</div>':''}${targetMath5(task4(true))}${sections?`<nav class="sub22" aria-label="${titles[i]}小节">${subNames.map((v,j)=>`<a href="${subHref(j+1)}" ${part===j+1?'aria-current="page"':''}>${i+1}.${j+1}　${v}</a>`).join('')}</nav>`:''}<h2>${sections?sections[part]:heads[i]}</h2>${i>5?aiStudy5(i):''}${i===2&&part===1&&d.migrated?'<p class="gn">旧版草稿已单独保留。已沿用前两个环节的记录，第三环节起请按新模型重新完成。</p>':''}
  <div id="storageError" role="alert" class="bad">${storageError}</div><div id="status" role="status" class="${busy?'gn':'bad'}">${esc(msg)}</div>${body()}
- ${q?`<div class="quiz"><h3>随堂检查 · ${q[0]}</h3>${(q[5]?[0,1,2]:[0,1]).map(j=>`<label><input type="radio" name="answer" value="${j}" ${d.ans[i]===j?'checked':''}>${option12(q,j)}</label>`).join('')}${btn('check',d.done[i]?'已确认 · 再次检查':'检查并确认完成')}<p id="feedback" role="status">${d.done[i]?q[4]:''}</p></div>`:''}</section>
+ ${q?`<div class="quiz"><h3>随堂检查 · ${q[0]}</h3>${(i===3?[1,0]:q[5]?[0,1,2]:[0,1]).map(j=>`<label><input type="radio" name="answer" value="${j}" ${d.ans[i]===j?'checked':''}>${option12(q,j)}</label>`).join('')}${btn('check',d.done[i]?'已确认 · 再次检查':'检查并确认完成')}<p id="feedback" role="status">${d.done[i]?q[4]:''}</p></div>`:''}</section>
  <div class="stage-navigation">${i?`<a href="${prev}">← ${sections&&part>1?sections[part-1]:titles[i-1]}</a>`:'<span></span>'}<a class="next-step" href="${next}">${sections&&part<3?sections[part+1]:titles[i+1]||'实验总览'} →</a></div>`
  if(i===3&&part4===1){
   frame41()
