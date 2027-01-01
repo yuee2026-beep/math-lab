@@ -125,8 +125,8 @@ function paint(rows){
 }
 
 const key='mojing.grating5.feasible.v3',names=['随机搜索','梯度下降','差分进化'],colors=['#116960','#bf602c','#5058a0']
-const titles=['工程设计与挑战','数值建模与求解','优化模型构建','优化求解与方案选择','独立验证','工程复核','实验报告']
-const heads=['1.1　回顾实验四：我们已经完成了什么？','2.1　光栅的衍射效率是如何计算的？','3.1　目标函数值越小，设计方案就越好吗？','4.1　优化算法是如何搜索最优解的？','5.1　为什么还需要独立验证？','6.1　实际器件与理想模型有什么不同？','我的光栅优化报告']
+const titles=['工程设计与挑战','数值建模与求解','优化模型构建','优化求解与方案选择','设计方案验证与评价','工程复核','实验报告']
+const heads=['1.1　回顾实验四：我们已经完成了什么？','2.1　光栅的衍射效率是如何计算的？','3.1　目标函数值越小，设计方案就越好吗？','4.1　优化算法是如何搜索最优解的？','5.1　为什么需要对优化结果进行独立验证？','6.1　实际器件与理想模型有什么不同？','我的光栅优化报告']
 const questions=[
 ['固定底宽和高度，增大底角会怎样？','顶宽减小','顶宽增大',1,'底角越接近 90°，两侧向内收缩得越少。'],
 ['能量守恒误差很小，能说明正一级效率已经收敛吗？','不能，还要比较截断阶数','能，功率守恒就够了',0,'总功率守恒时，各级次之间的功率分配仍可能随截断阶数变化。'],
@@ -1741,12 +1741,12 @@ function body(){
   if(!ready43()&&!d.verify)return '<p>请先返回 <a href="#4.3">4.3 选择方案并填写选择理由</a>，再锁定尺寸进行独立验证。</p>'
   if(part5===1)return lesson51()
   if(part5===2)return lesson52()
-  return d.verify?lesson53():'<p>请先<a href="#5.2">完成 5.2 独立验证</a>，再查看验收清单。</p>'
+  return d.verify?lesson53():'<p>请先<a href="#5.2">完成 5.2 数值验证</a>，再查看验收清单。</p>'
  }
  if(i===5)return step6()
  return `<div id="report"><p id="saved">已确认 ${count()} / 6　·　${d.final?'本机已保存 '+esc(d.final):'本机草稿'}</p>
  ${targetMath5(rules)}<h3>初始结构与收敛性</h3>${dims(d.x)}${d.scan23?`<p>1547.5 nm · 51° · 连续两次最大变化小于 ${tolerance23()} 个百分点</p><h4>截断阶数 · 固定 50 片</h4>${results23('m',true)}<h4>切片数 · 固定 9 阶</h4>${results23('n',true)}${energy23()}`:''}<h4>初始结构 · 9 个工况</h4>${baseline()}<h3>目标函数与算法</h3>${weightMath5(weights42())}<br>${setup42()}${compare()}${selected}
- <h3>独立验证</h3>${verify()}<h3>有限衬底与加工误差</h3>${report63()}
+ <h3>设计方案验证与评价</h3>${verify()}<h3>有限衬底与加工误差</h3>${report63()}
  ${titles.slice(0,6).map((t,j)=>`<h3>${t}　${d.done[j]?'✓':'待确认'}</h3>${esc(responses5()[j])}<pre>${esc(d.notes[j])}</pre>`).join('')}</div>
  ${note(6,'总结设计取舍，并说明本次验证的局限。')}<div class="actions">${btn('submit','保存报告到本机')}${btn('download','下载报告',true)}${btn('print','打印 / 保存 PDF',true)}</div>`
 }
@@ -1822,7 +1822,7 @@ $('#guide5').onclick=()=>$('#guideBox5').showModal()
 $('#backup5').onclick=()=>download('实验五草稿.json',JSON.stringify(d,null,2))
 let part2=1,part3=1,part4=1,part5=1,part6=1
 const sections6=['',heads[5],'6.2　加工误差会如何影响光栅性能？','6.3　你的设计方案可以加工了吗？']
-const sections5=['',heads[4],'5.2　计算精度和采样密度如何影响优化结果？','5.3　设计方案是否达标？还留有多少裕量？']
+const sections5=['',heads[4],'5.2　计算精度和采样密度如何影响验证结果？','5.3　设计方案是否满足要求？还留有多少裕量？']
 const sections4=['',heads[3],'4.2　如何求解五维光栅优化模型？','4.3　如何选择合适的光栅设计方案？']
 const sections3=['',heads[2],'3.2　如何建立有约束的数学优化模型？','3.3　如何处理不满足约束条件的设计方案？']
 const sections2=['',heads[1],'2.2　如何将连续的物理问题转化为数值计算问题？','2.3　怎样判断数值计算结果是否可靠？']
@@ -1838,7 +1838,7 @@ function render(){
  i=part6>1?5:part5>1?4:part4>1?3:part3>1?2:part2>1?1:Math.max(0,titles.findIndex((_,j)=>location.hash==='#'+(j+1)))
  const sections=i===1?sections2:i===2?sections3:i===3?sections4:i===4?sections5:i===5?sections6:null
  const part=i===1?part2:i===2?part3:i===3?part4:i===4?part5:part6
- const subNames=i===1?['衍射效率','两种近似','计算精度']:i===2?['方案对比','约束建模','可行性优先']:i===3?['算法原理','五维求解','方案选择']:i===5?['器件模型','单参数公差','联合公差与决策']:['采样范围','精度与采样','验收与裕量']
+ const subNames=i===1?['衍射效率','两种近似','计算精度']:i===2?['方案对比','约束建模','可行性优先']:i===3?['算法原理','五维求解','方案选择']:i===5?['器件模型','单参数公差','联合公差与决策']:['验证原理','数值验证','性能评价']
  const subHref=k=>'#'+(i+1)+(k===1?'':'.'+k)
  const prev=sections&&part>1?subHref(part-1):i>=2&&i<=6?'#'+i+'.3':'#'+i
  const next=sections&&part<3?subHref(part+1):i===6?home5+'#/home':'#'+(i+2)
