@@ -147,6 +147,13 @@ try{
   }
  }
 }catch{}
+if(d.toleranceGrid!==155){
+ if(d.tol||d.joint63){
+  delete d.tol;delete d.joint63;delete d.decision63
+  d.done[5]=false;d.final=null
+ }
+ d.toleranceGrid=155
+}
 if(!d.quiz53){
  d.quiz53=true
  if(d.ans[4]!=null){d.legacyQuiz53=d.ans[4];d.ans[4]=null}
@@ -568,7 +575,8 @@ function compare12(){
  const impacts=[1,3,5].map((k,j)=>t[k]&&t[k+5]?{label:controls12[j][0],drop:low(t[0])-Math.min(low(t[k]),low(t[k+5]))}:null)
  if(impacts.includes(null))return '部分扰动超出设计范围，无法完整比较三项预测。'
  const worst=Math.max(...impacts.map(r=>r.drop))
- return '在第 06 步选定的镀膜结构上，按 9 个工况下最低效率的降幅比较，'+impacts.map(r=>r.label+' '+pct(r.drop)+' 个百分点').join('，')+'。'+(worst>0?'降幅最大的是'+impacts.filter(r=>r.drop===worst).map(r=>r.label).join('、')+'。':'三项均未降低最低效率。')+'请核对本次结构与 1.1 的方案是否相同。'
+ const tied=impacts.filter(r=>r.drop===worst)
+ return '在 1.2 的三个参数中，'+(worst>0?'最低效率降幅最大的是'+tied.map(r=>r.label).join('、')+'，'+(tied.includes(impacts[d.predict12])?'与你的预测一致。':'与你的预测不同。'):'三项均未降低最低效率。')+'请核对 4.3 所选方案与 1.1 的结构是否相同。'
 }
 
 const levels22=Object.keys(cuts22).map(Number)
@@ -1664,23 +1672,52 @@ function ranking62(){
   ${order.map(o=>`<div class="impact62"><span>${o.label}（${k?o.pdlDir:o.effDir}）</span><strong>${signed51(o[key])}</strong></div><div class="bar62"><div style="width:${100*Math.abs(o[key])/peak}%;background:${o[key]<0?'#5471a0':k?'#b26937':'#097b71'}"></div></div>`).join('')||'无完整的正负方向数据'}</section>`
  }).join('')+'</div><small>括号标出较不利的偏差方向。条长表示变化的绝对值，负值表示两个端点均改善了该指标。仅对正负两端均有效的参数排序。</small>'
 }
+function conclusion62(){
+ const [base,...rows]=d.tol
+ const cases=rows.flatMap((r,j)=>r?[{
+  name:labels[j%5]+(j<5?' −':' +')+(j%5===4?'0.2°':'10 nm'),
+  loss:100*(low62(base)-low62(r)),rise:r[3]-base[3]
+ }]:[])
+ if(!cases.length)return '所有偏差均超出计算范围，请检查结构参数。'
+ const worst=key=>{
+  const v=Math.max(...cases.map(r=>r[key]))
+  return v>0?cases.filter(r=>r[key]===v).map(r=>r.name).join('、'):''
+ }
+ const eff=worst('loss'),pdl=worst('rise')
+ const loss=Math.max(...cases.map(r=>r.loss)).toFixed(3)+' 个百分点'
+ const rise=Math.max(...cases.map(r=>r.rise)).toFixed(5)+' dB'
+ const result=eff&&eff===pdl
+  ?eff+' 时，最低效率降幅最大，下降 '+loss+'，最大 PDL 的增幅也最大，上升 '+rise+'。'
+  :(eff?eff+' 时，最低效率降幅最大，为 '+loss+'。':'最低效率均未下降。')+
+   (pdl?pdl+' 时，最大 PDL 增幅最大，为 '+rise+'。':'最大 PDL 均未升高。')
+ const better=cases.find(r=>r.loss<0&&r.rise<0)
+ return (cases.length<10?'以下仅比较 '+cases.length+' 个有效偏差。':'')+result+
+  (better?better.name+' 时，最低效率提高 '+(-better.loss).toFixed(3)+' 个百分点，最大 PDL 降低 '+(-better.rise).toFixed(5)+' dB。':'')
+}
 function lesson62(){
- return `<p class="gn">${prediction12()}　这次用第四环节选定的结构检验预测。</p>
- <p>在镀膜器件上，每次只改变一个参数。底宽及三个层高各取 ${mi5`\pm10\,\mathrm{nm}`}，底角取 ${mi5`\pm0.2^\circ`}。滑块只演示尺寸变化，不会修改设计或计算数据。</p>
+ return `<p class="gn">${prediction12()}　这次用 4.3 选定的结构检验预测。</p>
+ <p>以 6.1 的背面镀膜器件为基准，每次只改变一个参数。拖动滑块观察形状变化，不会改变设计值和计算范围。</p>
  <div id="controls62">${controls62()}</div>
- <details><summary>从有限差分到公差敏感性</summary><p>沿第 ${mi5`i`} 个参数方向做正、负扰动，用中心差分估计局部变化率。</p>
- ${eq5`\frac{\partial f}{\partial x_i}(\mathbf x)\approx\frac{f(\mathbf x+\Delta x_i\mathbf e_i)-f(\mathbf x-\Delta x_i\mathbf e_i)}{2\Delta x_i}`}
- <p>其中 ${mi5`\mathbf e_i`} 是第 ${mi5`i`} 个坐标方向的单位向量。尺寸和角度单位不同，这里直接比较各自公差范围两端相对标称值的最不利变化。</p></details>
- <p>以下结果均取 3 个波长和 3 个角度，${mi5`M=5`}、30 片。两项分别计算，最不利方向可以不同。</p>
- <div class="actions">${btn('tol','计算标称结构和 10 组偏差')}</div>
- ${d.tol?`<p>标称最低效率 ${percent3(low62(d.tol[0]))}，最大 PDL ${d.tol[0][3].toFixed(5)} dB。</p>${ranking62()}<p class="gn">${compare12()||'比较两个排名，判断最需要控制哪一项参数。'}</p><details><summary>查看全部单参数计算结果</summary>${tol()}</details>`:''}
- <p>如果几个尺寸同时偏离标称值，上述排名还能保证器件达标吗？</p>`
+ <p>底宽和三层高度分别取 ${mi5`\pm10\,\mathrm{nm}`}，底角取 ${mi5`\pm0.2^\circ`}。对标称结构和 10 组偏差，均沿用 6.1 的 31 个波长和 5 个入射角，共 155 个工况（${mi5`M=5`}，30 片）。</p>
+ <p>比较正、负两个方向，分别找出最低效率下降最多和最大 PDL 上升最多的方向。两者可能不同。</p>
+ <details><summary>怎样计算最低效率降幅和最大 PDL 增量？</summary>
+ <p>用 0 表示标称结构，− 和 + 表示该参数的两个公差端点。每个结构都在相同的 155 个工况下取最低效率 η 和最大 PDL（记为 P）。效率以小数代入。</p>
+ ${eq5`D_\eta=100[\eta_0-\min(\eta_-,\eta_+)]`}
+ ${eq5`D_P=\max(P_-,P_+)-P_0`}
+ <p>前者以百分点计，后者以 dB 计。比较结果取决于给定的偏差范围。</p></details>
+ <div class="actions">${btn('tol','计算并比较各参数的影响')}</div>
+ ${d.tol?`<p>标称最低效率 ${percent3(low62(d.tol[0]))}，最大 PDL ${d.tol[0][3].toFixed(5)} dB。</p>${ranking62()}
+ <p class="gn"><b>实验结论</b>　${conclusion62()}</p>
+ ${d.predict12!=null?`<p>${compare12()}</p>`:''}
+ <details><summary>查看全部单参数计算结果</summary>${tol()}</details>`:''}
+ <p><b>思考</b>　加工误差一定会使光栅性能变差吗？如果某个参数发生偏差后，最低效率反而提高，最大 PDL 同时降低，这对进一步优化设计有什么启示？</p>
+ <p>实际加工中，多个参数可能同时出现偏差。即使每个参数都在允许的公差范围内，光栅的整体性能就一定能满足设计要求吗？</p>`
 }
 const delta63=row=>row.delta.map((v,j)=>labels[j]+(v>0?' +':' ')+v+(j===4?'°':' nm')).join('，')
 function summary63(){
  const valid=d.joint63.filter(r=>r.s)
  const n=valid.filter(r=>pass62(r.s)).length
- const lines=[`32 组公差端点中，完成计算 ${valid.length} 组，几何越界跳过 ${32-valid.length} 组，${n} 组通过全部 9 个工况的基本要求。`]
+ const lines=[`32 组公差端点中，完成计算 ${valid.length} 组，几何越界跳过 ${32-valid.length} 组，${n} 组通过全部 155 个工况的基本要求。`]
  if(!valid.length)return lines
  const eff=valid.reduce((a,b)=>low62(a.s)<=low62(b.s)?a:b)
  const pol=valid.reduce((a,b)=>a.s[3]>=b.s[3]?a:b)
@@ -1709,12 +1746,12 @@ function checklist63(){
   ['优化搜索','04 · 9 点',status(choice().s)],
   ['独立验证','05 · 3003 点',status(d.verify&&metrics(d.verify))],
   ...model61.map((label,j)=>[label,'6.1 · 155 点',status(means61()&&metrics(means61()[j]))]),
-  ['单参数公差','6.2 · 每组 9 点',group(d.tol?.slice(1))],
-  ['联合公差','6.3 · 每组 9 点',group(d.joint63?.map(r=>r.s))]
+  ['单参数公差','6.2 · 每组 155 点',group(d.tol?.slice(1))],
+  ['联合公差','6.3 · 每组 155 点',group(d.joint63?.map(r=>r.s))]
  ])
 }
 function lesson63(){
- return `<p>底宽、三层高度和底角各取两个公差端点，共有 ${mi5`2^5=32`} 种组合。对背面镀膜结构逐组计算，仍使用 6.2 的 9 个工况和相同求解精度。</p>
+ return `<p>底宽、三层高度和底角各取两个公差端点，共有 ${mi5`2^5=32`} 种组合。对背面镀膜结构逐组计算，仍使用 6.2 的 155 个工况和相同求解精度。</p>
  <div class="actions">${btn('joint63','开始联合公差分析')}</div>${joint63()}
  <p><b>如何解释通过组数？</b> 这里只检查公差范围的角点。内部可能有更差的结构，且没有给出加工误差的概率分布，通过比例不能当作生产良率。</p>
  <h3>工程评价清单</h3>${checklist63()}
@@ -1734,7 +1771,7 @@ function step6(){
 }
 function report63(){
  if(!choice())return ''
- return `${modelTable61()}${ranking62()}${tol()}<p>${prediction12()}　${compare12()}</p>${joint63()}${checklist63()}
+ return `${modelTable61()}${ranking62()}${d.tol?'<p>'+conclusion62()+'</p>':''}${tol()}<p>${prediction12()}　${compare12()}</p>${joint63()}${checklist63()}
  <p><b>工程决策</b>　${decisions63[d.decision63]||'待选择'}</p>`
 }
 function store6(action,result){
@@ -1816,6 +1853,7 @@ function reportText5(){
  }
  if(d.ideal61)line("半无限石英 155 点",metrics(d.ideal61))
  d.device?.forEach((v,j)=>line((j?'背面增透膜':'裸衬底')+' '+v.length+' 点',metrics(v)))
+ if(d.tol)rows.push('单参数公差 · 每组 155 个工况',conclusion62())
  d.tol?.forEach((v,j)=>{
   const label=j?labels[(j-1)%5]+(j>5?' +':' −')+(j%5?'10 nm':'0.2°'):'标称结构'
   if(v)line(label,v)
@@ -2140,7 +2178,7 @@ $('#lab5').onclick=async e=>{
      const j=method??d.pick
      if(weights42()[0]!==.8||d.seed42!==42||d.source42!==0)throw Error('请恢复默认回放设置。')
      if(!cache[j]){
-      const r=await fetch(new URL('./rcwa5-'+d.n+'-'+j+'.json?v=63b',import.meta.url))
+      const r=await fetch(new URL('./rcwa5-'+d.n+'-'+j+'.json?v=155c',import.meta.url))
       if(!r.ok)throw Error('HTTP '+r.status)
       cache[j]=await r.json()
      }
@@ -2149,6 +2187,7 @@ $('#lab5').onclick=async e=>{
      if(a==='opt')return [data.opt[j]]
      if(extra.op==='verify5')return {block:extra.block,rows:data.verify.slice(extra.block*273,(extra.block+1)*273),searchRows:data.opt[j].searchRows}
      if(a==='spectrum61')return data.spectra[d.angle]
+     if((a==='tol'||a==='joint63')&&data.toleranceGrid!==155)throw Error('公差数据正在更新，请刷新后重试。')
      return data[a]
     }
     if(a==='opt'){
