@@ -1118,6 +1118,28 @@ function setup42(){
  return `${source42[d.source42]}　·　种子 ${d.seed42}　·　每种算法 ${d.n} 次<br>${x?dims(x):'当前未读取到实验四方案'}`
 }
 const first42=o=>o.h.findIndex(v=>v<0)+1
+function conclusion42(opts){
+ if(opts.length!==names.length||opts.some(o=>o.h?.length!==d.n))return ''
+ const results=opts.map((o,k)=>({name:names[k],first:first42(o),score:-o.loss}))
+ const valid=results.filter(r=>r.first&&r.score>0)
+ const list=rows=>rows.map(r=>r.name).join('、')
+ let text,question
+ if(!valid.length){
+  text='三种算法都未找到可行方案，暂时无法比较可行方案的得分。'
+  question='进入 4.3，比较各方案的约束违反程度。你会选择哪个方案继续改进？'
+ }else{
+  const first=Math.min(...valid.map(r=>r.first)),best=Math.max(...valid.map(r=>r.score))
+  const early=valid.filter(r=>r.first===first),high=valid.filter(r=>r.score===best)
+  const same=list(early)===list(high)
+  text=list(early)+(early.length>1?'均':'')+'在第 '+first+' 次评价时最先满足基本要求，'+(same?'并':list(high)+'最终')+(high.length>1?'并列':'')+'获得最高可行得分 F = '+best.toFixed(6)+'。'
+  if(!early.some(r=>high.includes(r)))text+='本次最早达标的算法，最终得分并非最高。'
+  const missed=results.filter(r=>!valid.includes(r))
+  if(missed.length)text+=list(missed)+'在本轮未找到可行方案。'
+  question='进入 4.3，综合考虑首次达标所需的评价次数和最终设计性能，你会选择哪种算法得到的光栅结构进行独立验证？'
+ }
+ return `<div class="gn"><b>本次实验结论 · 每种算法 ${d.n} 次评价</b><p>${text}</p>评价次数改变时，算法的相对表现也可能改变。一次实验不足以判断哪种算法始终最优。</div>
+ <p>${question}</p>`
+}
 function curves42(opts){
  if(!opts?.length)return ''
  function plot(isF){
@@ -1141,7 +1163,7 @@ function curves42(opts){
  <h3>约束违反程度 V · 越低越好</h3>${plot(false)}
  <h3>可行方案得分 F · 越高越好</h3>${plot(true)}
  <small>历史最优值。V 降至零表示进入可行域，F 从首次可行时开始绘制。相同数值的线段可能重合。</small>
- ${table(['算法','首次可行 / 次','最终 V','最高可行 F'],opts.map((o,k)=>[names[k],first42(o)||'未找到',Math.max(0,o.loss).toFixed(6),o.loss<0?(-o.loss).toFixed(6):'—']))}</div>`
+ ${table(['算法','首次可行 / 次','最终 V','最高可行 F'],opts.map((o,k)=>[names[k],first42(o)||'未找到',Math.max(0,o.loss).toFixed(6),o.loss<0?(-o.loss).toFixed(6):'—']))}${conclusion42(opts)}</div>`
 }
 let partial42=null
 function lesson42(){
@@ -1167,7 +1189,7 @@ function lesson42(){
  ${btn('opt',replay42?'回放三种算法':'运行三种算法')}</div>
  <small>${replay42?'回放相同设置下预先计算的 RCWA 结果。':'本地依次运行三种算法，每完成一种就更新图表。'}</small>
  <div id="live42" aria-live="polite">${curves42(partial42||d.opt)}</div>
- <p>把评价次数从 24 次增加到 48 次、96 次，最早找到可行方案的算法，最终得分也最高吗？</p>
+
  ${extra}`
 }
 function outlines43(opts){
