@@ -134,7 +134,7 @@ const questions=[
 ['一轮搜索中排名第一，能证明算法总是最好吗？','不能，还要更换初值、种子和预算','能，已经比较了三种算法',0,'一次试验只能比较这次设置下找到的候选。'],
 ['3003 个点都通过，能保证整个连续区间都通过吗？','能','不能',1,'有限采样仍可能漏掉窄峰或窄谷。'],
 ['单参数扰动全部通过，能否保证多项同时偏差也通过？','不能，还需联合扰动检验','可以',0,'多项误差可能叠加，单因素分析只反映局部敏感性。']]
-let d={mode:'feasible-v3',source42:0,seed42:42,x:[790,180,1100,220,82.7],w:[.8,.2],n:48,notes:[],done:[],ans:[],pick:0,angle:2},busy=false,msg='',i
+let d={mode:'feasible-v3',source42:0,seed42:42,x:[790,180,1100,220,82.7],w:[.8,.2],n:48,notes:[],done:[],ans:[],pick:null,angle:2},busy=false,msg='',i
 try{
  const saved=JSON.parse(localStorage.getItem(key)||'null')
  if(saved?.mode==='feasible-v3')Object.assign(d,saved)
@@ -162,7 +162,23 @@ function save(){
 const esc=t=>String(t??'').replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;')
 const btn=(a,t,b=false)=>`<button class="btn btn-${b?'secondary':'primary'}" data-act="${a}" ${busy?'disabled':''}>${t}</button>`
 const note=(j,t)=>`<label>${t}<textarea rows="3" data-note="${j}">${esc(d.notes[j])}</textarea></label>`
+// Old drafts proposed the best score automatically. Keep confirmed or evaluated work.
+if(d.opt&&!d.manual43){
+ if(!d.verify&&!d.done[3]&&!d.models61&&!d.device&&!d.tol){
+  if(d.notes[3]?.trim()&&d.opt[d.pick])d.reasons43={[d.pick]:d.notes[3]}
+  d.pick=null
+  d.notes[3]=''
+ }
+ d.manual43=true
+}
 const choice=()=>d.opt?.[d.pick]
+const ready43=()=>!!choice()&&!!d.notes[3]?.trim()
+function reset43(){
+ d.pick=null
+ d.manual43=true
+ d.notes[3]=''
+ delete d.reasons43
+}
 const dims=x=>labels.map((l,j)=>l+' '+(+x[j].toFixed(5))+(j===4?'°':' nm')).join('　')
 const count=()=>d.done.filter(Boolean).length
 function chart(lines,legend,axis,l,r,offset=0){
@@ -1208,10 +1224,23 @@ function outlines43(opts){
 }
 function compare(){
  if(!d.opt)return ''
+ const row=(label,read)=>[label,...d.opt.map(read)]
+ const metrics=[
+  row('TE 最低效率',o=>pct(o.s[0])+'%'),
+  row('TM 最低效率',o=>pct(o.s[1])+'%'),
+  row('平均效率',o=>pct(o.s[2])+'%'),
+  row('最大 PDL / dB',o=>o.s[3].toFixed(4)),
+  row('目标函数值 F',o=>rank3(o.s,weights42()).F.toFixed(6)),
+  row('首次可行 / 次',o=>first42(o)||'未找到'),
+  row('约束违反程度 V',o=>rank3(o.s,weights42()).V.toFixed(6)),
+  row('9 个工况下的判断',o=>grade(o.s)),
+  row('独立验证',(o,j)=>j===d.pick?'<strong>已选中</strong>':i===6?'—':`<button type="button" class="btn btn-secondary" data-act="pick${j}" aria-label="选择${names[j]}方案">选择</button>`)
+ ]
  return `${i===6?curves42(d.opt):''}${outlines43(d.opt)}
  ${table(['参数','起点',...names],labels.map((s,k)=>[s+(k===4?' / °':' / nm'),...[d.start42||d.x,...d.opt.map(o=>o.x)].map(x=>fmt(x[k]))]))}
- ${comparison(d.opt.map((o,j)=>[names[j],o.s]))}
- ${table(['算法','首次可行','得分 F','违反程度 V','独立验证'],d.opt.map((o,j)=>[names[j],first42(o)||'未找到',rank3(o.s,weights42()).F.toFixed(6),rank3(o.s,weights42()).V.toFixed(6),j===d.pick?'已选中':i===6?'—':btn('pick'+j,'选择',true)]))}`
+ <h3>光学性能与方案选择</h3>
+ <p>基本要求为 TE 和 TM 的最低效率均不低于 90%，最大 PDL 不超过 0.15 dB。先判断是否可行，再比较可行方案的得分。</p>
+ ${table(['评价指标',...names],metrics)}`
 }
 function remember42(){
  const key=JSON.stringify([d.start42,weights42(),d.n])
@@ -1232,10 +1261,17 @@ function repeats43(){
 }
 function lesson43(){
  if(!d.opt)return '<p>请先在 <a href="#4.2">4.2 运行三种算法</a>，再比较结构与性能。</p>'
- return `<p>以下截面按同一比例绘制。先看哪些算法找到了可行方案，再比较 F 和最差工况。只有 9 个工况的结果，能代表整个工作区间吗？</p>
+ const minPDL=Math.min(...d.opt.map(o=>o.s[3]))
+ const low=d.opt.findIndex(o=>o.s[3]===minPDL&&grade(o.s)==='未达标')
+ const prompt=low>=0?`${names[low]}方案的最大 PDL 最小，为什么仍未达到基本要求？`:'最大 PDL 最小的方案，最低效率也最高吗？'
+ return `<p>三种算法从同一结构出发，得到了不同的光栅。观察按相同比例绘制的截面，哪些尺寸变化最明显？这些方案的光学性能有何差异？</p>
  <div class="gn">${setup42()}<br>${weightMath5(weights42())}</div>${compare()}
- <p class="gn">已选 ${names[d.pick]}。${choice().loss>=0?'该方案未通过搜索工况，建议继续搜索或在 05 分析未达标原因。':'下一步将锁定这组尺寸，在 3003 个工况下独立复核。'}</p>
- ${repeats43()}${aiStudy5(3)}${note(3,'比较首次可行的评价次数和最终表现。你选择了哪个方案，为什么？')}`
+ <p><b>想一想</b>　${prompt}</p>
+ ${choice()?`<div class="gn" role="status"><b>已选方案 · ${names[d.pick]}</b>　${grade(choice().s)==='未达标'?'该方案尚未达标。请说明哪项约束未满足，以及继续验证它的理由。':'该方案在 9 个搜索工况下满足基本要求。'}</div>
+ ${note(3,'选择理由　结合最低效率、平均效率和最大 PDL，说明你为什么选择这组结构进行独立验证。')}
+ <p><b>只检查 9 个工况，能代表整个工作区间吗？</b>　第五环节将固定所选结构，提高 RCWA 计算精度，并将波长和入射角加密至 3003 个工况，检验原来的判断是否仍然成立。</p>`:
+ '<p class="gn">请在表格中选择一个准备进行独立验证的方案，再说明选择理由。</p>'}
+ ${repeats43()}${aiStudy5(3)}`
 }
 // Dense data are angle-major, with 91 wavelengths in each row.
 const nodes51=[0,16,32].flatMap(y=>[0,45,90].map(x=>91*y+x))
@@ -1586,7 +1622,7 @@ function lesson63(){
  <p>以上内容不计入本次完成条件，无需运行额外优化。</p></details>`
 }
 function step6(){
- if(!choice())return `<p>${prediction12()}</p><p>请先<a href="#4.3">在 04 选定结构</a>，完成 05 后再复核。</p>`
+ if(!choice()||(!ready43()&&!d.verify&&!d.models61))return `<p>${prediction12()}</p><p>请先<a href="#4.3">在 04 选定结构</a>，完成 05 后再复核。</p>`
  return locked51()+(part6===1?lesson61():part6===2?lesson62():lesson63())
 }
 function report63(){
@@ -1629,7 +1665,7 @@ function body(){
  if(i===2)return part3===1?intro31():part3===2?model32():handling33()
  if(i===3)return part4===1?lesson41():part4===2?lesson42():lesson43()
  if(i===4){
-  if(!x)return '<p>请先<a href="#4.3">在 04 选择一个候选方案</a>，再锁定尺寸进行验证。</p>'
+  if(!ready43()&&!d.verify)return '<p>请先返回 <a href="#4.3">4.3 选择方案并填写选择理由</a>，再锁定尺寸进行独立验证。</p>'
   if(part5===1)return lesson51()
   if(part5===2)return lesson52()
   return d.verify?lesson53():'<p>请先<a href="#5.2">完成 5.2 独立验证</a>，再查看验收清单。</p>'
@@ -1659,6 +1695,7 @@ function reportText5(){
  }
  d.base?.forEach(([m,a,b,c,g,e,n=50,ms])=>line('N='+n+' M='+m+(ms==null?'':' 耗时 '+ms.toFixed(1)+' ms')+' 守恒误差 '+e.toExponential(2),[a,b,c,g]))
  if(d.opt)rows.push('算法共同起点 '+source42[d.source42]+' '+dims(d.start42||d.x)+' 随机种子 '+d.seed42)
+ if(d.opt)rows.push(choice()?'独立验证方案 · '+names[d.pick]:'独立验证方案 · 待选择')
  d.opt?.forEach((o,j)=>line(names[j]+' 首次可行 '+(o.h?first42(o)||'未找到':'未记录')+(j===d.pick?'（选定）':'')+' F='+rank3(o.s,weights42()).F.toFixed(6)+' V='+rank3(o.s,weights42()).V.toFixed(6)+' '+dims(o.x),o.s))
  if(d.verify)rows.push(coverageText4(d.verify),'辅助指标：最大效率绝对差 '+pct(Math.max(...d.verify.map(([p,q])=>Math.abs(p-q))))+' 个百分点')
  if(d.verify&&d.verify.length!==3003)line('独立验证 '+d.verify.length+' 点',metrics(d.verify))
@@ -1693,7 +1730,7 @@ function aiStudy5(step){
   "请 AI 扮演光学器件制造工程师，提出三个交付加工前必须确认的问题。哪些可以通过数值模拟回答？哪些需要实际测量？",
   "把相邻两档截断阶数的结果交给 AI，请它把能量守恒误差和正一级效率的变化分开列。哪一列能直接回答你关心的精度问题？",
   "请 AI 判断提高平均效率能否弥补 PDL 超限，再用 A、B 的数据核对它的推理。",
-  "让 AI 根据两张曲线和结果表推荐一个方案。它是否区分了首次可行和最终得分？改变预算或种子，结论还会一样吗？",
+  "把你的选择理由交给 AI，请它指出一项可能忽略的约束。对照表中数据，判断是否需要修改理由。",
   "请 AI 分析三组结果，核对它是否区分了求解精度和采样密度的影响。为什么 3003 点全部达标也不能保证整个连续区域达标？",
   "请 AI 根据光谱和公差数据判断是否建议试制。核对它引用的工况和指标，指出哪一条结论还缺少证据。",
   "把报告里最有把握的一句结论交给 AI 质疑。用收敛记录、独立验证或公差数据回应，并写清还没有验证的工况。"
@@ -1713,7 +1750,7 @@ $('#backup5').onclick=()=>download('实验五草稿.json',JSON.stringify(d,null,
 let part2=1,part3=1,part4=1,part5=1,part6=1
 const sections6=['',heads[5],'6.2　加工误差会如何影响光栅性能？','6.3　你的设计方案可以加工了吗？']
 const sections5=['',heads[4],'5.2　提高计算精度和采样密度后，结果会发生怎样的变化？','5.3　你的设计方案通过验收了吗？']
-const sections4=['',heads[3],'4.2　怎样公平地比较不同的优化算法？','4.3　哪一种优化算法更适合光栅设计？']
+const sections4=['',heads[3],'4.2　怎样公平地比较不同的优化算法？','4.3　如何选择最终的光栅设计方案？']
 const sections3=['',heads[2],'3.2　如何建立有约束的数学优化模型？','3.3　如何处理不满足约束条件的设计方案？']
 const sections2=['',heads[1],'2.2　如何将连续的物理问题转化为数值计算问题？','2.3　怎样判断数值计算结果是否可靠？']
 function render(){
@@ -1763,7 +1800,7 @@ function clearFrom(j){
  d.final=null
  d.done.length=Math.min(j===4?3:j,d.done.length)
  if(j<2){delete d.base;delete d.scan23}
- if(j<=3){delete d.opt;d.pick=0;if(j===0&&d.source42===3)delete d.start42}
+ if(j<=3){delete d.opt;reset43();if(j===0&&d.source42===3)delete d.start42}
  if(j<=4){delete d.seconds52;delete d.verify;delete d.device;delete d.tol;reset63()}
 }
 onhashchange=()=>{$('.sidebar').classList?.remove('is-open');if(!busy)msg='';render();scrollTo(0,0)}
@@ -1951,13 +1988,21 @@ $('#lab5').onclick=async e=>{
    finally{busy=false}
   }
  }else if(a==='check'){
-  let q=questions[i],ok=[gratingTopWidth(d.x)>=100,ready23(),d.w.some(Boolean),d.opt,d.verify,ready63()][i]
-  let why=d.ans[i]!==q[3]?(d.ans[i]==null?'请先选择答案。':'再想一想。'+q[4]):!ok&&i===1?'请分别运行截断阶数和切片数两个实验。':!ok&&i===5?'请完成 6.1 三种模型、6.2 单参数与 6.3 联合公差计算，并选择工程决策。':!ok?'请先完成本页计算或修正参数。':i&&!d.notes[i]?.trim()?'请写下你的观察。':''
+  let q=questions[i],ok=[gratingTopWidth(d.x)>=100,ready23(),d.w.some(Boolean),ready43(),d.verify,ready63()][i]
+  let why=i===3&&!ready43()?(!choice()?'请在表格中选择一个方案。':'请填写选择理由。'):d.ans[i]!==q[3]?(d.ans[i]==null?'请先选择答案。':'再想一想。'+q[4]):!ok&&i===1?'请分别运行截断阶数和切片数两个实验。':!ok&&i===5?'请完成 6.1 三种模型、6.2 单参数与 6.3 联合公差计算，并选择工程决策。':!ok?'请先完成本页计算或修正参数。':i&&!d.notes[i]?.trim()?'请写下你的观察。':''
   if(why){$('#feedback').textContent=why;return}
   if(i===2)d.migrated=false
   if(!d.done[i])globalThis.courseAPI?.confirmStep?.(5)
   d.done[i]=true
- }else if(a.startsWith('pick')){clearFrom(4);d.pick=+a.slice(-1)}
+ }else if(/^pick[0-2]$/.test(a)){
+  const j=+a.slice(-1)
+  if(!d.opt?.[j]||j===d.pick)return
+  d.reasons43??={}
+  if(choice())d.reasons43[d.pick]=d.notes[3]||''
+  clearFrom(4)
+  d.pick=j
+  d.notes[3]=d.reasons43[j]??''
+ }
  else if(a==='print'){print();return}
  else if(a==='csv'){download('实验五工况.csv','波长(nm),角度(°),TE,TM,PDL(dB),基本达标,进阶达标,效率绝对差(百分点)\n'+d.verify.map(([p,q],k)=>[1525+k%91*.5,47+Math.floor(k/91)*.25,p,q,pdl4(p,q),+qualifies4(p,q),+qualifies4(p,q,true),100*Math.abs(p-q)].join(',')).join('\n'));return}
  else if(a==='download'){download('实验五报告.txt',reportText5());return}
@@ -2003,7 +2048,7 @@ $('#lab5').onclick=async e=>{
       if(el)el.innerHTML=curves42(partial42)
      }
      clearFrom(4);d.start42=x;d.opt=partial42
-     d.pick=d.opt.findIndex(o=>o.loss===Math.min(...d.opt.map(v=>v.loss)))
+     reset43()
      remember42()
     }else if(a==='verify')await run52(request)
     else if(['models61','spectrum61','tol','joint63'].includes(a))store6(a,await request())
