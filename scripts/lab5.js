@@ -744,13 +744,25 @@ const cases3=[
  {name:'C',x:[773.2198969021171,216.27687174456545,1161.6502944128604,199.88527821049868,83.87753842718134],s:[.9368715268819068,.9365032704350568,.9612111186561345,.05327167451412893]},
  {name:'D',x:[800.344073175203,127.24881172524215,1205.4784460477604,284.9264637432468,82.8392069615865],s:[.927334137302278,.9560172077456086,.9699198581594215,.14785094192817022]}
 ]
-function rank3(s){
- const low=Math.min(s[0],s[1]),F=d.w[0]*low+d.w[1]*s[2]
+const replay42=true
+const standard42=[.8,.2]
+// Keep earlier custom runs attached to the settings under which they were computed.
+if(!replay42&&d.extra42==null&&d.opt&&(d.source42!==0||d.seed42!==42||d.w[0]!==.8||String(d.start42)!==String(original5)))d.extra42=true
+if(replay42||!d.extra42){
+ d.extra42=false
+ d.source42=0
+ d.seed42=42
+ if(!d.opt)delete d.start42
+}
+if(![24,48,96].includes(d.n))d.n=48
+const weights42=()=>d.extra42?d.w:standard42
+function rank3(s,w=d.w){
+ const low=Math.min(s[0],s[1]),F=w[0]*low+w[1]*s[2]
  const V=(Math.max(0,.9-low)/.1)**2+(Math.max(0,s[3]-.15)/.15)**2
  return {low,F,V,L:V>0?V:-F}
 }
-const weight3=()=>`最低效率权重 a = ${d.w[0].toFixed(2)}，平均效率权重 1 − a = ${d.w[1].toFixed(2)}`
-const weightMath5=()=>`<span aria-label="${weight3()}">最低效率权重 ${mi5`a = ${d.w[0].toFixed(2)}`}，平均效率权重 ${mi5`1-a = ${d.w[1].toFixed(2)}`}</span>`
+const weight3=(w=d.w)=>`最低效率权重 a = ${w[0].toFixed(2)}，平均效率权重 1 − a = ${w[1].toFixed(2)}`
+const weightMath5=(w=d.w)=>`<span aria-label="${weight3(w)}">最低效率权重 ${mi5`a = ${w[0].toFixed(2)}`}，平均效率权重 ${mi5`1-a = ${w[1].toFixed(2)}`}</span>`
 const fixed3=cases=>`<details><summary>查看这两组结构和计算条件</summary>${cases.map(v=>`<p><b>${v.name}</b>　${dims(v.x)}</p>`).join('')}<p>固定教学样本，来自本地 RCWA 搜索。${mi5`M=5`}，30 片，1525、1547.5、1570 nm × 47°、51°、55°，每点均计算 TE 和 TM。显示值经四舍五入后仅供阅读，判定使用未舍入值。</p></details>`
 const percent3=v=>(100*v).toFixed(4)+'%'
 // A normalized loss for the 3.1 comparison only. The search still uses rank3.
@@ -1134,16 +1146,29 @@ function curves42(opts){
 let partial42=null
 function lesson42(){
  const options=(list,current)=>list.map(v=>`<option ${v===current?'selected':''}>${v}</option>`).join('')
- return `<p>一次随机抽样只需评价一个候选。梯度下降还要探测五个方向，差分进化每轮更新 8 个个体。因此三种算法按相同的<strong>目标函数评价次数</strong>比较，起点和差分探测均计入预算。</p>
- <div class="actions"><label>共同起点 <select id="source42" disabled>${source42.map((s,k)=>`<option value="${k}" ${k===d.source42?'selected':''} ${k===1&&!mine5?'disabled':''}>${s}${k===1&&!mine5?'（未读取）':''}</option>`).join('')}</select></label>
- <label>每种算法预算 <select id="budget">${options([24,48,96],d.n)}</select></label>
- <label>随机种子 <select id="seed42" disabled>${options([42,7,19,73,101],d.seed42)}</select></label></div>
- <div class="gn">${setup42()}<br>${weight3()}<br>每次评价 9 个工况，M = 5，30 片。几何无效的点不调用 RCWA。</div>
- ${d.source42===1&&mine5&&d.start42&&String(d.start42)!==String(mine5.x)?'<p>实验四记录已更新，本轮仍使用上次的尺寸。切换起点后重新选择即可载入新尺寸。</p>':''}
- <p>先预测哪种算法会最早满足基本要求，再同时比较两条曲线。</p>
- <div class="actions">${btn('opt','回放三种算法')}</div>
+ const custom=d.extra42
+ const extra=`<details ${custom?'open':''}><summary>拓展学习 · 初始结构和随机种子会影响结果吗？</summary>
+ <p>保持评价次数和权重不变，每次只改变一个条件。</p>
+ <p><b>改变初值</b>　从原始结构和实验四的优化结构分别出发，比较首次可行的评价次数。如果起点已经可行，第 1 次评价意味着什么？</p>
+ <p><b>改变随机种子</b>　固定起点，比较种子 42 和 7 的结果。随机搜索和差分进化的表现是否变化？为什么梯度下降的结果相同？</p>
+ ${replay42?'请在本地版开展这两项拓展实验。':custom?`<div class="actions"><label>共同起点 <select id="source42">${source42.map((name,k)=>`<option value="${k}" ${k===d.source42?'selected':''} ${k===1&&!mine5?'disabled':''}>${name}${k===1&&!mine5?'（未读取）':''}</option>`).join('')}</select></label>
+ <label>随机种子 <select id="seed42">${options([42,7,19,73,101],d.seed42)}</select></label></div>
+ ${d.source42===1&&mine5&&d.start42&&String(d.start42)!==String(mine5.x)?'<p>实验四记录已更新。切换起点后重新选择即可载入新尺寸。</p>':''}
+ <p>拓展实验沿用第三环节的权重。切换回主实验会清除本轮搜索和后续验证结果。</p>${btn('standard42','返回主实验',true)}`:
+ `<p>拓展实验沿用第三环节的权重。切换实验会清除本轮搜索和后续验证结果。</p>${btn('extra42','进入拓展实验',true)}`}</details>`
+ return `<p>在 4.1 中，我们只改变底宽和中层高度。现在同时调整底宽、三层高度和底角，在五维空间中搜索。让三种算法各迭代 10 轮，公平吗？</p>
+ ${table(['算法','一次更新需要评价哪些方案？'],[['随机搜索','随机抽取 1 个新方案。'],['梯度下降','沿 5 个参数方向分别探测，再评价试走后的方案。'],['差分进化','一轮依次为 8 个个体各评价 1 个候选方案。']])}
+ <p>一次更新需要的计算量不同。我们让三种算法从同一结构出发，在相同的设计范围内使用相同的评价标准，比较<strong>相同评价次数</strong>下的表现。起点和探测点都计入次数。</p>
+ <div class="gn"><b>${custom?'拓展实验':'主实验'}</b>　${setup42()}<br>${weightMath5(weights42())}
+ ${!custom&&d.w[0]!==.8?`<br>第三环节自选的 ${mi5`a=${d.w[0].toFixed(2)}`} 已保留。为统一比较，主实验固定使用 ${mi5`a=0.80`}。`:''}
+ <br>每次评价 9 个工况，${mi5`M=5`}，30 片。几何无效的点不调用 RCWA。</div>
+ <p><b>先看 V</b>　哪种算法最先把约束违反程度降到零？<br><b>再看 F</b>　评价次数用完时，哪种算法找到的可行方案得分最高？</p>
+ <div class="actions"><label>每种算法的评价次数 <select id="budget">${options([24,48,96],d.n)}</select></label>
+ ${btn('opt',replay42?'回放三种算法':'运行三种算法')}</div>
+ <small>${replay42?'回放相同设置下预先计算的 RCWA 结果。':'本地依次运行三种算法，每完成一种就更新图表。'}</small>
  <div id="live42" aria-live="polite">${curves42(partial42||d.opt)}</div>
- <small>网页版回放同一设置下的真实 RCWA 结果。种子影响随机搜索与差分进化，梯度下降使用确定性差分。</small>`
+ <p>把评价次数从 24 次增加到 48 次、96 次，最早找到可行方案的算法，最终得分也最高吗？</p>
+ ${extra}`
 }
 function outlines43(opts){
  const all=[d.start42||d.x,...opts.map(o=>o.x)]
@@ -1164,19 +1189,19 @@ function compare(){
  return `${i===6?curves42(d.opt):''}${outlines43(d.opt)}
  ${table(['参数','起点',...names],labels.map((s,k)=>[s+(k===4?' / °':' / nm'),...[d.start42||d.x,...d.opt.map(o=>o.x)].map(x=>fmt(x[k]))]))}
  ${comparison(d.opt.map((o,j)=>[names[j],o.s]))}
- ${table(['算法','首次可行','得分 F','违反程度 V','独立验证'],d.opt.map((o,j)=>[names[j],first42(o)||'未找到',rank3(o.s).F.toFixed(6),rank3(o.s).V.toFixed(6),j===d.pick?'已选中':i===6?'—':btn('pick'+j,'选择',true)]))}`
+ ${table(['算法','首次可行','得分 F','违反程度 V','独立验证'],d.opt.map((o,j)=>[names[j],first42(o)||'未找到',rank3(o.s,weights42()).F.toFixed(6),rank3(o.s,weights42()).V.toFixed(6),j===d.pick?'已选中':i===6?'—':btn('pick'+j,'选择',true)]))}`
 }
 function remember42(){
- const key=JSON.stringify([d.start42,d.w,d.n])
+ const key=JSON.stringify([d.start42,weights42(),d.n])
  const runs=d.runs42?.key===key?d.runs42.entries:{}
  runs[d.seed42]=d.opt.map(o=>o.loss)
  d.runs42={key,entries:runs}
 }
 function repeats43(){
  const entries=Object.values(d.runs42?.entries||{})
- if(!entries.length)return ''
+ if(!d.extra42||!entries.length)return ''
  return `<details><summary>拓展 · 同一设置下的 ${entries.length} 个随机种子</summary>
- <p>本地版可返回 4.2 改变种子再运行。相同种子只保留一次，改变起点尺寸、权重或预算后重新统计。仅对可行结果计算 F 的均值与总体标准差。</p>
+ <p>本地版可返回 4.2 的拓展学习改变种子再运行。相同种子只保留一次，改变起点尺寸、权重或预算后重新统计。仅对可行结果计算 F 的均值与总体标准差。</p>
  ${table(['算法','找到可行方案','最佳 F','平均 F','标准差'],names.map((name,j)=>{
   const vals=entries.map(r=>-r[j]).filter(v=>v>0),n=vals.length
   const mean=vals.reduce((a,b)=>a+b,0)/n
@@ -1186,7 +1211,7 @@ function repeats43(){
 function lesson43(){
  if(!d.opt)return '<p>请先在 <a href="#4.2">4.2 运行三种算法</a>，再比较结构与性能。</p>'
  return `<p>以下截面按同一比例绘制。先看哪些算法找到了可行方案，再比较 F 和最差工况。只有 9 个工况的结果，能代表整个工作区间吗？</p>
- <div class="gn">${setup42()}<br>${weightMath5()}</div>${compare()}
+ <div class="gn">${setup42()}<br>${weightMath5(weights42())}</div>${compare()}
  <p class="gn">已选 ${names[d.pick]}。${choice().loss>=0?'该方案未通过搜索工况，建议继续搜索或在 05 分析未达标原因。':'下一步将锁定这组尺寸，在 3003 个工况下独立复核。'}</p>
  ${repeats43()}${aiStudy5(3)}${note(3,'比较首次可行的评价次数和最终表现。你选择了哪个方案，为什么？')}`
 }
@@ -1235,11 +1260,11 @@ function change51(key){
  }else draw(+key)
 }
 function locked51(){
- return `<div class="gn"><b>结构已锁定 · ${names[d.pick]}</b>　${weightMath5()}<br>${dims(choice().x)}<br>本环节只复算，不更新尺寸。<a href="#4.3">返回选择方案</a></div>`
+ return `<div class="gn"><b>结构已锁定 · ${names[d.pick]}</b>　${weightMath5(weights42())}<br>${dims(choice().x)}<br>本环节只复算，不更新尺寸。<a href="#4.3">返回选择方案</a></div>`
 }
 function lesson51(){
  const s=choice().s
- return `${locked51()}<p>在 04 的 9 个工况下，目标 ${mi5`F=${rank3(s).F.toFixed(6)}`}，最低效率为 ${percent3(Math.min(s[0],s[1]))}，平均效率为 ${percent3(s[2])}，最大 PDL 为 ${s[3].toFixed(5)} dB。按基本要求判断，${grade(s)==='未达标'?'仍有工况未通过':'9 点均通过'}。采样点之间会不会出现更差的结果？</p>
+ return `${locked51()}<p>在 04 的 9 个工况下，目标 ${mi5`F=${rank3(s,weights42()).F.toFixed(6)}`}，最低效率为 ${percent3(Math.min(s[0],s[1]))}，平均效率为 ${percent3(s[2])}，最大 PDL 为 ${s[3].toFixed(5)} dB。按基本要求判断，${grade(s)==='未达标'?'仍有工况未通过':'9 点均通过'}。采样点之间会不会出现更差的结果？</p>
  <div class="actions">${sizes51.map(([nx,ny],j)=>`<button class="btn btn-secondary" data-grid51="${j}" aria-pressed="${view51.stage===j}">${nx*ny} 点</button>`).join('')}
  <button class="btn btn-primary" data-grid51="play">演示加密</button></div>
  <div id="grid51">${grid51()}</div>
@@ -1256,11 +1281,11 @@ function groups52(){
  const a=choice().searchRows,b=nodes51.map(k=>d.verify[k])
  return [{s:choice().s,rows:a},{s:metrics(b),rows:b},{s:metrics(d.verify),rows:d.verify}]
 }
-const diff52=(a,b)=>[...b.slice(0,3).map((v,j)=>signed51(100*(v-a[j]))),signed51(b[3]-a[3]),signed51(rank3(b).F-rank3(a).F)]
+const diff52=(a,b)=>[...b.slice(0,3).map((v,j)=>signed51(100*(v-a[j]))),signed51(b[3]-a[3]),signed51(rank3(b,weights42()).F-rank3(a,weights42()).F)]
 function results52(){
  const groups=groups52(),[a,b,c]=groups.map(v=>v.s)
  const fields=['TE 最低','TM 最低','平均效率','最大 PDL / dB','目标 F','基本达标率','进阶达标率','综合判定']
- const data=groups.map(({s,rows})=>[...s.slice(0,3).map(percent3),s[3].toFixed(5),rank3(s).F.toFixed(6),...[false,true].map(u=>rows?coverage4(rows,u).rate:'旧记录未保存'),grade(s)])
+ const data=groups.map(({s,rows})=>[...s.slice(0,3).map(percent3),s[3].toFixed(5),rank3(s,weights42()).F.toFixed(6),...[false,true].map(u=>rows?coverage4(rows,u).rate:'旧记录未保存'),grade(s)])
  return `${table(['评价指标','A · 搜索 9 点','B · 高精度 9 点','C · 高精度 3003 点'],fields.map((t,j)=>[t,...data.map(v=>v[j])]))}
  <h3>变化来自哪里？</h3>
  ${table(['后者减前者','TE 最低','TM 最低','平均效率','最大 PDL','F'],[['A → B 提高精度',...diff52(a,b)],['B → C 加密采样',...diff52(b,c)]])}
@@ -1589,7 +1614,7 @@ function body(){
  }
  if(i===5)return step6()
  return `<div id="report"><p id="saved">已确认 ${count()} / 6　·　${d.final?'本机已保存 '+esc(d.final):'本机草稿'}</p>
- ${targetMath5(rules)}<h3>初始结构与收敛性</h3>${dims(d.x)}${d.scan23?`<p>1547.5 nm · 51° · 连续两次最大变化小于 ${tolerance23()} 个百分点</p><h4>截断阶数 · 固定 50 片</h4>${results23('m',true)}<h4>切片数 · 固定 9 阶</h4>${results23('n',true)}${energy23()}`:''}<h4>初始结构 · 9 个工况</h4>${baseline()}<h3>目标函数与算法</h3>${weightMath5()}<br>${setup42()}${compare()}${selected}
+ ${targetMath5(rules)}<h3>初始结构与收敛性</h3>${dims(d.x)}${d.scan23?`<p>1547.5 nm · 51° · 连续两次最大变化小于 ${tolerance23()} 个百分点</p><h4>截断阶数 · 固定 50 片</h4>${results23('m',true)}<h4>切片数 · 固定 9 阶</h4>${results23('n',true)}${energy23()}`:''}<h4>初始结构 · 9 个工况</h4>${baseline()}<h3>目标函数与算法</h3>${weightMath5(weights42())}<br>${setup42()}${compare()}${selected}
  <h3>独立验证</h3>${verify()}<h3>有限衬底与加工误差</h3>${report63()}
  ${titles.slice(0,6).map((t,j)=>`<h3>${t}　${d.done[j]?'✓':'待确认'}</h3>${esc(responses5()[j])}<pre>${esc(d.notes[j])}</pre>`).join('')}</div>
  ${note(6,'总结设计取舍，并说明本次验证的局限。')}<div class="actions">${btn('submit','保存报告到本机')}${btn('download','下载报告',true)}${btn('print','打印 / 保存 PDF',true)}</div>`
@@ -1599,7 +1624,7 @@ function responses5(){
 }
 function reportText5(){
  const rows=['实验五 · 光栅逆向设计与工程优化（RCWA 预计算回放）','已确认 '+count()+' / 6','初始结构 '+dims(d.x),'逐点验收：基本效率 ≥ 90%、PDL ≤ 0.15 dB；进阶效率 ≥ 95%、PDL ≤ 0.05 dB。两种偏振均须达标，要求达标率 100%。',
- '可行性优先，最大化 F = a η最低 + (1−a) η平均。'+weight3()+'　每种算法 '+d.n+' 次','各项依次为 TE 最低、TM 最低、平均效率、最大 PDL']
+ '第三环节自选权重　'+weight3(),'五维优化 · 可行性优先，最大化 F = a η最低 + (1−a) η平均。'+weight3(weights42())+'　每种算法 '+d.n+' 次','各项依次为 TE 最低、TM 最低、平均效率、最大 PDL']
  const line=(label,v)=>rows.push(label+'　'+v.map((p,k)=>k===3?db4(p)+' dB':pct(p)+'%').join(' / ')+'　'+grade(v))
  if(d.scan23){
   rows.push('2.3 · 1547.5 nm · 51° · 连续两次最大变化小于 '+tolerance23()+' 个百分点')
@@ -1612,12 +1637,12 @@ function reportText5(){
  }
  d.base?.forEach(([m,a,b,c,g,e,n=50,ms])=>line('N='+n+' M='+m+(ms==null?'':' 耗时 '+ms.toFixed(1)+' ms')+' 守恒误差 '+e.toExponential(2),[a,b,c,g]))
  if(d.opt)rows.push('算法共同起点 '+source42[d.source42]+' '+dims(d.start42||d.x)+' 随机种子 '+d.seed42)
- d.opt?.forEach((o,j)=>line(names[j]+' 首次可行 '+(o.h?first42(o)||'未找到':'未记录')+(j===d.pick?'（选定）':'')+' F='+rank3(o.s).F.toFixed(6)+' V='+rank3(o.s).V.toFixed(6)+' '+dims(o.x),o.s))
+ d.opt?.forEach((o,j)=>line(names[j]+' 首次可行 '+(o.h?first42(o)||'未找到':'未记录')+(j===d.pick?'（选定）':'')+' F='+rank3(o.s,weights42()).F.toFixed(6)+' V='+rank3(o.s,weights42()).V.toFixed(6)+' '+dims(o.x),o.s))
  if(d.verify)rows.push(coverageText4(d.verify),'辅助指标：最大效率绝对差 '+pct(Math.max(...d.verify.map(([p,q])=>Math.abs(p-q))))+' 个百分点')
  if(d.verify&&d.verify.length!==3003)line('独立验证 '+d.verify.length+' 点',metrics(d.verify))
  if(choice()&&d.verify?.length===3003){
   const groups=groups52()
-  groups.forEach(({s,rows:r},j)=>line(['A 搜索 9 点','B 高精度 9 点','C 高精度 3003 点'][j]+' F='+rank3(s).F.toFixed(6)+(r?' '+coverageText4(r):''),s))
+  groups.forEach(({s,rows:r},j)=>line(['A 搜索 9 点','B 高精度 9 点','C 高精度 3003 点'][j]+' F='+rank3(s,weights42()).F.toFixed(6)+(r?' '+coverageText4(r):''),s))
   if(Number.isFinite(d.seconds52))rows.push('独立验证数据读取耗时 '+d.seconds52.toFixed(1)+' 秒')
   rows.push('变化量依次为 TE 最低、TM 最低、平均效率（百分点）、最大 PDL（dB）、F')
   for(const j of [0,1])rows.push(['A → B 提高精度','B → C 加密采样'][j]+' '+diff52(groups[j].s,groups[j+1].s).join(' / '))
@@ -1827,6 +1852,8 @@ document.onchange=({target:t})=>{
  if(t.id==='blend5'||t.dataset.offset!=null||t.name==='predict12')return
  if(t.id==='angle')d.angle=+t.value
  else if(['source42','budget','seed42'].includes(t.id)){
+  if(t.id!=='budget'&&!d.extra42)return
+  if(t.id==='budget'&&![24,48,96].includes(+t.value))return
   clearFrom(3)
   if(t.id==='source42'){d.source42=+t.value;delete d.start42}
   else if(t.id==='budget')d.n=+t.value
@@ -1888,7 +1915,11 @@ $('#lab5').onclick=async e=>{
  const a=e.target.dataset.act
  if(!a||busy)return
  msg=''
- if(a==='restore42'){clearFrom(2);d.w=[.8,.2]}else if(a==='base'||a==='slices23'){
+ if(!replay42&&(a==='extra42'||a==='standard42')){
+  clearFrom(3)
+  d.extra42=a==='extra42';d.source42=0;d.seed42=42
+  delete d.start42
+ }else if(a==='base'||a==='slices23'){
   if(gratingTopWidth(d.x)<100)msg='顶宽不足 100 nm，请先调整结构。'
   else{
    busy=true;render()
@@ -1913,10 +1944,10 @@ $('#lab5').onclick=async e=>{
   else msg='请确认全部六个环节并填写总结。'
  }else{
   if(location.protocol==='file:')msg='请双击「启动实验五.cmd」使用本机计算。'
-  else if(a==='opt'&&d.w[0]!==.8)msg='请先恢复回放权重。'
+
   else if(a==='opt'&&!(d.start42||initial42()))msg='请先选择可用的起点。'
   else if(a==='opt'&&gratingTopWidth(d.start42||initial42())<100)msg='顶宽不足 100 nm，请先调整结构。'
-  else if(a==='opt'&&!d.w.some(Boolean))msg='请先设置非零权重。'
+  else if(a==='opt'&&!weights42().some(Boolean))msg='请先设置非零权重。'
   else{
    busy=true;msg='正在读取 RCWA 预计算数据…'
    if(a==='opt')partial42=[]
@@ -1927,7 +1958,7 @@ $('#lab5').onclick=async e=>{
     const cache={}
     async function request(method,extra={}){
      const j=method??d.pick
-     if(d.w[0]!==.8||d.seed42!==42||d.source42!==0)throw Error('请恢复默认回放设置。')
+     if(weights42()[0]!==.8||d.seed42!==42||d.source42!==0)throw Error('请恢复默认回放设置。')
      if(!cache[j]){
       const r=await fetch(new URL('./rcwa5-'+d.n+'-'+j+'.json?v=63b',import.meta.url))
       if(!r.ok)throw Error('HTTP '+r.status)
@@ -1967,5 +1998,5 @@ $('#lab5').onclick=async e=>{
 syncFour5()
 render()
 
-bridge.readers[5]=(full=true)=>!full?{i,key}:({i,key,d:{...d,mode:'RCWA 预计算回放 · 权重为最低效率、平均效率、PDL（仅约束）',w:[...d.w,0]},ready:count()===6&&!!d.notes[6]?.trim()&&!!d.base&&!!choice()&&!!d.verify&&!!d.device&&!!d.tol,report:reportText5(),responses:responses5(),issue:reportIssue5(),lock:lock5});
+bridge.readers[5]=(full=true)=>!full?{i,key}:({i,key,d:{...d,mode:'RCWA 预计算回放 · 权重为最低效率、平均效率、PDL（仅约束）',explorationWeights:[...d.w],w:[...weights42(),0]},ready:count()===6&&!!d.notes[6]?.trim()&&!!d.base&&!!choice()&&!!d.verify&&!!d.device&&!!d.tol,report:reportText5(),responses:responses5(),issue:reportIssue5(),lock:lock5});
 bridge.attach(bridge.config,bridge.student,5);
