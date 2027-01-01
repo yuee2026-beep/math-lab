@@ -132,7 +132,7 @@ const questions=[
 ['能量守恒误差很小，能说明正一级效率已经收敛吗？','不能，还要比较截断阶数','能，功率守恒就够了',0,'总功率守恒时，各级次之间的功率分配仍可能随截断阶数变化。'],
 ['A 的效率更高但 PDL 超限，B 满足基本约束，应优先验证哪一个？','A，因为效率更高','B，因为满足基本约束',1,'先判断可行性，再比较可行方案的目标 F。'],
 ['一次优化实验能否说明某种算法始终优于其他算法？','不能，算法的表现可能受到初始结构、随机种子和评价次数的影响。','能，已经在相同条件下比较了三种算法。',0,'优化算法的表现与具体问题和实验条件有关，不能仅凭一次实验判断哪种算法始终最优。'],
-['3003 个点都通过，能保证整个连续区间都通过吗？','能','不能',1,'有限采样仍可能漏掉窄峰或窄谷。'],
+['某光栅的最大 PDL 为 0.14 dB，设计上限为 0.15 dB。加工后最大 PDL 增加了 0.02 dB，还达标吗？','A. 达标，原设计已经满足要求。','B. 不达标，加工后的最大 PDL 超过了设计上限。',1,'原有的 PDL 裕量只有 0.01 dB。加工后最大 PDL 为 0.16 dB，超过了 0.15 dB 的上限。'],
 ['单参数扰动全部通过，能否保证多项同时偏差也通过？','不能，还需联合扰动检验','可以',0,'多项误差可能叠加，单因素分析只反映局部敏感性。']]
 let d={mode:'feasible-v3',source42:0,seed42:42,x:[790,180,1100,220,82.7],w:[.8,.2],n:48,notes:[],done:[],ans:[],pick:null,angle:2},busy=false,msg='',i
 try{
@@ -147,6 +147,10 @@ try{
   }
  }
 }catch{}
+if(!d.quiz53){
+ d.quiz53=true
+ if(d.ans[4]!=null){d.legacyQuiz53=d.ans[4];d.ans[4]=null}
+}
 if(d.opt&&!d.start42){d.start42=[...d.x];d.source42=3}
 if(d.ans[0]==null||d.quiz12){
  d.quiz12=true
@@ -1368,7 +1372,29 @@ function groups52(){
  return [{s:choice().s,rows:a},{s:metrics(b),rows:b},{s:metrics(d.verify),rows:d.verify}]
 }
 const diff52=(a,b)=>[...b.slice(0,3).map((v,j)=>signed51(100*(v-a[j]))),signed51(b[3]-a[3]),signed51(rank3(b,weights42()).F-rank3(a,weights42()).F)]
+function changes52(a,b){
+ const low=s=>Math.min(s[0],s[1])
+ function change(label,delta,eff=true){
+  const value=Math.abs(delta).toFixed(eff?4:5)
+  if(delta===0)return label+'未变化'
+  if(Number(value)===0)return label+'无明显变化'
+  return label+(delta>0?'上升':'下降')+'了 '+value+(eff?' 个百分点':' dB')
+ }
+ const lower=100*(low(b)-low(a)),pdl=b[3]-a[3]
+ const extremes=lower===0&&pdl===0?'最低衍射效率和最大 PDL 均未变化':change('最低衍射效率',lower)+'，'+change('最大 PDL ',pdl,false)
+ return extremes+'，'+change('平均效率',100*(b[2]-a[2]))+'。'
+}
 function results52(){
+ const all=groups52().map(g=>g.s),[a,b,c]=all
+ const fields=['TE 最低效率','TM 最低效率','平均效率','最大 PDL / dB']
+ return `<h3>验证结果</h3>
+ ${table(['评价指标','A · 优化搜索','B · 提高精度','C · 加密采样'],fields.map((label,j)=>[label,...all.map(s=>j===3?s[j].toFixed(5):percent3(s[j]))]))}
+ <div class="gn"><b>实验结论</b>
+ <p><b>A → B　提高计算精度后</b>，${changes52(a,b)}</p>
+ <p><b>B → C　从 9 个工况加密到 3003 个工况后</b>，${changes52(b,c)}</p></div>
+ ${Number.isFinite(d.seconds52)?'<small>本次验证耗时 '+d.seconds52.toFixed(1)+' 秒</small>':''}`
+}
+function reportResults52(){
  const groups=groups52(),[a,b,c]=groups.map(v=>v.s)
  const fields=['TE 最低','TM 最低','平均效率','最大 PDL / dB','目标 F','基本达标率','进阶达标率','综合判定']
  const data=groups.map(({s,rows})=>[...s.slice(0,3).map(percent3),s[3].toFixed(5),rank3(s,weights42()).F.toFixed(6),...[false,true].map(u=>rows?coverage4(rows,u).rate:'旧记录未保存'),grade(s)])
@@ -1382,27 +1408,43 @@ function margins53(rows){
  const s=metrics(rows),low=Math.min(s[0],s[1])
  return [.90,.95].map((v,j)=>`${j?'进阶':'基本'}裕量　最低效率 ${signed51(100*(low-v))} 个百分点，最大 PDL ${signed51((j ? .05 : .15)-s[3])} dB`)
 }
-function acceptance53(){
- const s=metrics(d.verify),width=gratingTopWidth(choice().x),grade53=width<100?'未达标':grade(s)
- const rows=[...names51.map((t,j)=>{
-  const g=j===2,v=s[g?3:j]
-  return [t,g?'≤ 0.15 dB':'≥ 90%',g?'≤ 0.05 dB':'≥ 95%',g?v.toFixed(5)+' dB':percent3(v),g?v<=.15:v>=.9,g?v<=.05:v>=.95]
- }),['综合达标率','100%','100%',[false,true].map(u=>coverage4(d.verify,u).rate).join(' / '),...[false,true].map(u=>coverage4(d.verify,u).n===3003)],['顶宽','≥ 100 nm','≥ 100 nm',width.toFixed(3)+' nm',width>=100,width>=100]]
- return `<h3>采样验收 · ${grade53==='未达标'?'未达到基本要求':grade53==='进阶达标'?'达到进阶要求':'达到基本要求'}</h3>
- ${table(['验收项','基本要求','进阶要求','实际结果','基本 / 进阶'],rows.map(r=>[...r.slice(0,4),r.slice(4).map(v=>v?'通过':'未通过').join(' / ')]))}
- <small>综合达标率按基本 / 进阶分别列出。采用未舍入数值逐点判断，仅代表当前模型下的 3003 个工况。</small>
- <p>${worst51(d.verify).map(({k},j)=>names51[j]+'出现在 '+location51(k)).join('<br>')}</p>
- <div class="gn">${margins53(d.verify).join('<br>')}</div>
- <p>效率裕量用最低效率减去要求下限，PDL 裕量用要求上限减去最大 PDL。</p>
- ${eq5`\begin{aligned}\Delta\eta&=\eta_{\min}-\eta_{\mathrm{lower}},\\ \Delta\mathrm{PDL}&=\mathrm{PDL}_{\mathrm{upper}}-\mathrm{PDL}_{\max}.\end{aligned}`}
- <p>负值表示未达标。两项单位不同，不能直接比较数字大小，正裕量也不能保证加工后的性能。</p>`
+function acceptance53(teaching=false){
+ const s=metrics(d.verify),width=gratingTopWidth(choice().x),low=Math.min(s[0],s[1])
+ const base=coverage4(d.verify),advanced=coverage4(d.verify,true)
+ const mark=(ok,label)=>`<span style="color:${ok?'#176342':'#a12e26'}" aria-label="${ok?'通过':'未通过'}"> ${ok?'✓':'✗'}</span> ${label}`
+ const rows=names51.map((label,j)=>{
+  const pdl=j===2,v=s[pdl?3:j]
+  return [label,mark(pdl?v<=.15:v>=.90,pdl?'≤ 0.15 dB':'≥ 90%'),mark(pdl?v<=.05:v>=.95,pdl?'≤ 0.05 dB':'≥ 95%'),pdl?v.toFixed(5)+' dB':percent3(v)]
+ })
+ const widthCell=mark(width>=100,'≥ 100 nm')
+ rows.push(['光栅顶宽',widthCell,widthCell,width.toFixed(2)+' nm'])
+ const verdict=width<100?'光栅顶宽不足 100 nm，方案未达到基本要求。':base.n<base.total?'方案未达到基本要求。':advanced.n===advanced.total?'方案达到进阶要求。':'方案达到基本要求，尚未达到进阶要求。'
+ const margin=(value,unit,digits)=>{
+  const n=Math.abs(value).toFixed(digits),small=value!==0&&Number(n)===0
+  const shown=(value>0?'+':value<0?'−':'')+(small?Math.abs(value).toExponential(2):n)
+  return `<b style="color:${value>0?'#176342':value<0?'#a12e26':'#4e5960'}">${shown} ${unit}</b>`
+ }
+ return `<h3>设计方案是否达标？</h3>
+ ${table(['评价指标','基本要求','进阶要求','验证结果'],rows)}
+ <small>✓ 表示通过，✗ 表示未通过。判定使用未舍入的数值。</small>
+ <p class="gn"><b>验收结论</b>　在 ${base.total} 个工况中，${base.n} 个满足基本光学要求，${advanced.n} 个满足进阶光学要求。${verdict}</p>
+ <h3>为什么还要考虑设计裕量？</h3>
+ ${teaching?`<p>两种方案的最低衍射效率分别为 90.01% 和 94.00%，都达到 90% 的要求。如果加工后各下降 1 个百分点，哪一种仍然达标？</p>
+ <details><summary>查看分析</summary><p>两种方案的最低效率分别变为 89.01% 和 93.00%。只有第二种仍然达标，因为它原来有 4 个百分点的裕量，第一种只有 0.01 个百分点。</p></details>`:''}
+ <p>最低衍射效率取 TE 和 TM 两者中的较低值。效率越高越好，PDL 越低越好，因此两项裕量的减法顺序不同。</p>
+ ${eq5`\begin{aligned}\Delta\eta &= \eta_{\min}-\eta_{\mathrm{lower}},\\ \Delta\mathrm{PDL} &= \mathrm{PDL}_{\mathrm{upper}}-\mathrm{PDL}_{\max}.\end{aligned}`}
+ <p>效率裕量为最低效率减去要求下限，PDL 裕量为要求上限减去最大 PDL。</p>
+ ${table(['评价指标','基本要求裕量','进阶要求裕量'],[
+  ['最低衍射效率',...[.90,.95].map(v=>margin(100*(low-v),'个百分点',4))],
+  ['最大 PDL',...[.15,.05].map(v=>margin(v-s[3],'dB',5))]
+ ])}
+ <p>正值表示仍有余地，零表示恰好达标，负值表示未达标。两项裕量的单位不同，不能直接比较数值大小。</p>`
 }
 function lesson53(){
- return `${locked51()}${acceptance53()}
- <p>可以<a href="#3.2">重新设置权重</a>，或<a href="#4.2">更换起点与预算</a>。未达标也可以保留当前方案，继续分析原因。</p>
- ${aiStudy5(4)}
- ${note(4,'比较 A → B 与 B → C 的变化，指出最差工况及验收等级。结合裕量说明哪项指标值得优先复核。')}
- <p class="gn">目前仍假设石英基底为半无限、所有尺寸都能精确实现。考虑实际基底厚度、背面反射、增透膜以及制造误差后，性能还会怎样变化？</p>`
+ return `${locked51()}${acceptance53(true)}
+ <h3>你的判断</h3>
+ ${note(4,'根据独立验证结果，你认为该设计方案能否进入下一阶段的工程复核？请结合验收结果和设计裕量说明理由。')}
+ ${aiStudy5(4)}`
 }
 function cross52(){
  const index=view51.angle,rows=d.verify.slice(index*91,index*91+91)
@@ -1425,7 +1467,7 @@ function cross52(){
  return `<p>入射角 ${47+index*.25}° · 实线为 C 组，虚线标出基本与进阶要求。${show?'空心圆为 A 组。':'选择 47°、51° 或 55° 可叠加已有的 A 组数据。'}</p>${plot(false)}${plot(true)}`
 }
 function map52(){
- return `<h3>最差工况在原来的 9 点上吗？</h3>
+ return `<h3>最差工况在原来的 9 个采样点上吗？</h3>
  <div class="actions"><label><input type="checkbox" data-v52="overlay" ${view51.overlay?'checked':''}> 标出原始 9 点</label>
  <label><input type="checkbox" data-v52="limits" ${view51.limits?'checked':''}> 标出未达基本要求的区域</label></div>
  <small>蓝色方框标出搜索位置，紫色圆环标出各图极值，红色阴影表示该项未达标。移动指针或点按任意图可联动读数。</small>
@@ -1474,14 +1516,17 @@ function paint52(){
 }
 function lesson52(){
  return `${locked51()}
- <p>A 沿用 04 的搜索结果（${mi5`M=5`}，30 片）。B 和 C 均用 ${mi5`M=9`}、50 片，B 取自 C 中与搜索位置重合的 9 点。先比较相同的 9 点，再把波长步长缩小到 0.5 nm、角度步长缩小到 0.25°。</p>
- <div class="actions">${btn('verify',d.verify?'重新验证':'开始独立验证')}</div>
+ <p>固定所选光栅的五个结构参数。怎样区分计算精度和采样密度对结果的影响？</p>
+ ${table(['计算方案','RCWA 截断阶数 '+mi5`M`,'切片数','工况数'],[['A · 优化搜索','5','30','9'],['B · 提高精度','9','50','9'],['C · 加密采样','9','50','3003']])}
+ <p><b>A → B</b>　在第四环节的同一组 9 个工况下，提高截断阶数和切片数。</p>
+ <p><b>B → C</b>　保持求解精度不变，将波长步长缩小到 0.5 nm，入射角步长缩小到 0.25°。B 取自 C 中与原始采样位置重合的 9 个点。</p>
+  <div class="actions">${btn('verify',d.verify?'重新验证':'开始独立验证')}</div>
  <div id="progress52" role="status"></div>
  ${busy&&d.verify?'<p>下方保留上次完整结果，全部工况算完后更新。</p>':''}
- ${d.verify?results52()+map52():`<p>共 ${mi5`91\times 33=3003`} 个工况。计算期间可以查看进度。</p>`}`
+ ${d.verify?results52()+map52()+'<p>在这 3003 个工况下，你选择的光栅方案是否满足设计要求？各项指标还留有多大的裕量？</p>':`<p>共 ${mi5`91\times 33=3003`} 个工况。计算期间可以查看进度。</p>`}`
 }
 function verify(){
- return d.verify?results52()+acceptance53()+maps(d.verify):''
+ return d.verify?reportResults52()+acceptance53()+maps(d.verify):''
 }
 async function run52(request){
  const start=performance.now(),rows=[]
@@ -1706,7 +1751,7 @@ function body(){
  ${note(6,'总结设计取舍，并说明本次验证的局限。')}<div class="actions">${btn('submit','保存报告到本机')}${btn('download','下载报告',true)}${btn('print','打印 / 保存 PDF',true)}</div>`
 }
 function responses5(){
- return questions.map((q,j)=>d.ans[j]==null?'未作答':option12(q,d.ans[j]))
+ return questions.map((q,j)=>j===4&&d.ans[j]==null&&d.legacyQuiz53!=null?'原随堂检查 · 3003 个点全部达标能否保证连续区间达标？'+(d.legacyQuiz53?'不能':'能'):d.ans[j]==null?'未作答':option12(q,d.ans[j]))
 }
 function reportText5(){
  const rows=['实验五 · 光栅逆向设计与工程优化（RCWA 预计算回放）','已确认 '+count()+' / 6','初始结构 '+dims(d.x),'逐点验收：基本效率 ≥ 90%、PDL ≤ 0.15 dB；进阶效率 ≥ 95%、PDL ≤ 0.05 dB。两种偏振均须达标，要求达标率 100%。',
@@ -1759,7 +1804,7 @@ function aiStudy5(step){
   "把相邻两档截断阶数的结果交给 AI，请它把能量守恒误差和正一级效率的变化分开列。哪一列能直接回答你关心的精度问题？",
   "请 AI 判断提高平均效率能否弥补 PDL 超限，再用 A、B 的数据核对它的推理。",
   "把你的选择理由交给 AI，请它指出一项可能忽略的约束。对照表中数据，判断是否需要修改理由。",
-  "请 AI 分析三组结果，核对它是否区分了求解精度和采样密度的影响。为什么 3003 点全部达标也不能保证整个连续区域达标？",
+  "请 AI 复核你的判断。对照表中数据，检查它是否算对了两项裕量，是否区分了数值达标与加工后达标。",
   "请 AI 根据光谱和公差数据判断是否建议试制。核对它引用的工况和指标，指出哪一条结论还缺少证据。",
   "把报告里最有把握的一句结论交给 AI 质疑。用收敛记录、独立验证或公差数据回应，并写清还没有验证的工况。"
 ]
@@ -1777,7 +1822,7 @@ $('#guide5').onclick=()=>$('#guideBox5').showModal()
 $('#backup5').onclick=()=>download('实验五草稿.json',JSON.stringify(d,null,2))
 let part2=1,part3=1,part4=1,part5=1,part6=1
 const sections6=['',heads[5],'6.2　加工误差会如何影响光栅性能？','6.3　你的设计方案可以加工了吗？']
-const sections5=['',heads[4],'5.2　提高计算精度和采样密度后，结果会发生怎样的变化？','5.3　你的设计方案通过验收了吗？']
+const sections5=['',heads[4],'5.2　计算精度和采样密度如何影响优化结果？','5.3　设计方案是否达标？还留有多少裕量？']
 const sections4=['',heads[3],'4.2　如何求解五维光栅优化模型？','4.3　如何选择合适的光栅设计方案？']
 const sections3=['',heads[2],'3.2　如何建立有约束的数学优化模型？','3.3　如何处理不满足约束条件的设计方案？']
 const sections2=['',heads[1],'2.2　如何将连续的物理问题转化为数值计算问题？','2.3　怎样判断数值计算结果是否可靠？']
@@ -1804,7 +1849,7 @@ function render(){
  <nav class="chapter-nav" aria-label="实验五学习步骤">${titles.map((t,j)=>`<a class="chapter ${i===j?'current':''} ${d.done[j]?'done':''}" href="#${j+1}" ${i===j?'aria-current="step"':''}>${j===6?'':`<span>${d.done[j]?'✓':'0'+(j+1)}</span>`}${t}</a>`).join('')}</nav>
  <section class="panel">${location.protocol==='file:'?'<div class="gn">第 02、03 环节和 4.1 动画可离线使用。运行 4.2 前请双击同目录的「启动实验五.cmd」。两种模式的记录分开保存。</div>':''}${targetMath5(task4(true))}${sections?`<nav class="sub22" aria-label="${titles[i]}小节">${subNames.map((v,j)=>`<a href="${subHref(j+1)}" ${part===j+1?'aria-current="page"':''}>${i+1}.${j+1}　${v}</a>`).join('')}</nav>`:''}<h2>${sections?sections[part]:heads[i]}</h2>${i>5?aiStudy5(i):''}${i===2&&part===1&&d.migrated?'<p class="gn">旧版草稿已单独保留。已沿用前两个环节的记录，第三环节起请按新模型重新完成。</p>':''}
  <div id="storageError" role="alert" class="bad">${storageError}</div><div id="status" role="status" class="${busy?'gn':'bad'}">${esc(msg)}</div>${body()}
- ${q?`<div class="quiz"><h3>随堂检查 · ${q[0]}</h3>${(i===3?[1,0]:q[5]?[0,1,2]:[0,1]).map(j=>`<label><input type="radio" name="answer" value="${j}" ${d.ans[i]===j?'checked':''}>${option12(q,j)}</label>`).join('')}${btn('check',d.done[i]?'已确认 · 再次检查':'检查并确认完成')}<p id="feedback" role="status">${d.done[i]?q[4]:''}</p></div>`:''}</section>
+ ${q?`<div class="quiz"><h3>随堂检查 · ${q[0]}</h3>${(i===3?[1,0]:q[5]?[0,1,2]:[0,1]).map(j=>`<label><input type="radio" name="answer" value="${j}" ${d.ans[i]===j?'checked':''}>${option12(q,j)}</label>`).join('')}${btn('check',d.done[i]?'已确认 · 再次检查':'检查并确认完成')}<p id="feedback" role="status">${d.done[i]?(i===4&&d.ans[i]==null?'已保留原随堂检查记录，可尝试新的裕量题。':q[4]):''}</p></div>`:''}${i===4&&part5===3&&d.verify&&choice()?'<p class="gn">目前的计算假设石英基底为半无限厚，光栅尺寸都能精确实现。考虑有限的基底厚度、背面反射、增透膜和加工误差后，原有的设计裕量还够吗？</p>':''}</section>
  <div class="stage-navigation">${i?`<a href="${prev}">← ${sections&&part>1?sections[part-1]:titles[i-1]}</a>`:'<span></span>'}<a class="next-step" href="${next}">${sections&&part<3?sections[part+1]:titles[i+1]||'实验总览'} →</a></div>`
  if(i===3&&part4===1){
   frame41()
