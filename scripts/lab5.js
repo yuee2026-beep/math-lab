@@ -1320,19 +1320,47 @@ function change51(key){
 function locked51(){
  return `<div class="gn"><b>结构已锁定 · ${names[d.pick]}</b>　${weightMath5(weights42())}<br>${dims(choice().x)}<br>本环节只复算，不更新尺寸。<a href="#4.3">返回选择方案</a></div>`
 }
+// RCWA verification slice at 1570 nm, original start, seed 42, DE budget 48.
+const example51=[[0.9869191499399359,0.9662830197731931],[0.9873647098389858,0.9663184152358125],[0.9877418130429225,0.9663027938812551],[0.9880511803212031,0.966236958955499],[0.9882935364777892,0.9661217088011792],[0.98846960975119,0.9659578367629794],[0.9885801312121867,0.9657461310673531],[0.9886258341597226,0.965487374678184],[0.9886074535157298,0.9651823451302196],[0.9885257252191209,0.9648318143415744],[0.9883813856197634,0.9644365484069325],[0.9881751708726484,0.963997307372426],[0.9879078163327667,0.9635148449937141],[0.987580055951072,0.9629899084780115],[0.9871926216718535,0.9624232382113137],[0.9867462428318838,0.9618155674715618],[0.9862416455615872,0.9611676221287273],[0.9856795521885068,0.9604801203324284],[0.985060680643361,0.959753772188011],[0.9843857438687248,0.9589892794214879],[0.9836554492307656,0.9581873350341267],[0.9828704979339394,0.9573486229471136],[0.9820315844389427,0.9564738176368753],[0.9811393958839217,0.9555635837613641],[0.9801946115090965,0.9546185757778929],[0.9791979020847169,0.9536394375527046],[0.9781499293425719,0.9526268019626879],[0.9770513454108464,0.9515812904894709],[0.9759027922524266,0.9505035128061703],[0.9747049011066267,0.9493940663569439],[0.9734582919341511,0.9482535359295186],[0.972163572865309,0.9470824932209279],[0.9708213396512823,0.9458814963963357]]
+let dense51=true
+function peak51(){
+ const y=example51.map(pair=>pdl4(...pair))
+ const original=[0,16,32],coarse=Math.max(...original.map(j=>y[j])),peak=Math.max(...y),j=y.indexOf(peak)
+ const angle=k=>47+k*.25,X=k=>82+k*16,Y=k=>249-(y[k]-.09)*8000
+ const marker=(k,r,fill)=>`<circle cx="${X(k)}" cy="${Y(k)}" r="${r}" fill="${fill}" stroke="white" stroke-width="1.7"/>`
+ return `<svg viewBox="0 0 640 307" style="display:block;width:100%;max-width:700px;margin:auto" role="img" aria-label="1570 nm 下的 PDL，${dense51?'33 个角度中 '+angle(j)+'° 处最高，为 '+peak.toFixed(5):'3 个角度中 55° 处最高，为 '+coarse.toFixed(5)} dB">
+ <g fill="#28495a" font-size="15"><text x="20" y="22">PDL / dB</text>
+ ${[0,1,2,3,4,5].map(k=>`<path d="M82 ${249-40*k}H594" stroke="#d4e1e6"/><text x="72" y="${254-40*k}" text-anchor="end">${(.09+.005*k).toFixed(3)}</text>`).join('')}
+ ${[0,4,8,12,16,20,24,28,32].map(k=>`<text x="${X(k)}" y="271" text-anchor="middle">${angle(k)}°</text>`).join('')}
+ <text x="338" y="298" text-anchor="middle">入射角</text></g>
+ ${dense51?`<polyline fill="none" stroke="#087364" stroke-width="2.8" points="${y.map((_,k)=>X(k)+','+Y(k)).join(' ')}"/>
+ ${y.map((_,k)=>marker(k,3.6,'#087364')).join('')}
+ <path d="M${X(j)} ${Y(j)}V249" stroke="#087364" stroke-dasharray="5 4"/>
+ ${marker(j,7,'#087364')}
+ <text x="${X(j)}" y="27" fill="#07665d" text-anchor="middle" font-weight="bold" font-size="17">${angle(j)}° · ${peak.toFixed(5)} dB</text>`:''}
+ ${original.map(k=>marker(k,6.5,'#c83835')).join('')}
+ <text x="590" y="${Y(32)+26}" text-anchor="end" fill="#a82e2c" font-size="16">55° · ${coarse.toFixed(5)} dB</text></svg>
+ <p>红点是原来的 47°、51° 和 55°，其中 55° 处的 PDL 最大，为 ${coarse.toFixed(5)} dB。${dense51?`加密后，33 个角度中最高的 PDL 出现在 <b>${angle(j)}°</b>，为 <b>${peak.toFixed(5)} dB</b>。原来的采样漏掉了这个峰值，但它仍低于 0.15 dB 的限值。`:'51° 和 55° 之间会出现更高的 PDL 吗？切换到 33 个角度看看。'}</p>`
+}
 function lesson51(){
  const s=choice().s
- return `${locked51()}<p>在 04 的 9 个工况下，目标 ${mi5`F=${rank3(s,weights42()).F.toFixed(6)}`}，最低效率为 ${percent3(Math.min(s[0],s[1]))}，平均效率为 ${percent3(s[2])}，最大 PDL 为 ${s[3].toFixed(5)} dB。按基本要求判断，${grade(s)==='未达标'?'仍有工况未通过':'9 点均通过'}。采样点之间会不会出现更差的结果？</p>
+ return `${locked51()}
+ <p>你选定的方案在 9 个搜索工况下，最低效率为 ${percent3(Math.min(s[0],s[1]))}，平均效率为 ${percent3(s[2])}，最大 PDL 为 ${s[3].toFixed(5)} dB。${grade(s)==='未达标'?'部分工况未达标。':'这 9 个工况均满足基本要求。'}采样点之间会不会出现更差的结果？</p>
+ <h3>只看三个入射角，会漏掉什么？</h3>
+ <p>下面用一个固定案例说明采样的影响。案例取自差分进化算法评价 48 次后得到的结构，与你在 4.3 中的选择相互独立。固定波长为 1570 nm，保持 RCWA 求解精度不变，只改变入射角的采样间隔。</p>
+ <div class="actions">${['原始采样 · 3 个角度','加密采样 · 33 个角度'].map((label,k)=>`<button type="button" data-peak51="${k}" aria-pressed="${Boolean(k)===dense51}" class="btn btn-secondary">${label}</button>`).join('')}</div>
+ <div id="peak51" aria-live="polite">${peak51()}</div>
+ <h3>怎样同时检查波长和入射角？</h3>
+ <p>回到你的方案。波长范围为 1525～1570 nm，入射角范围为 47°～55°。每个点代表一组波长和入射角。点击“演示加密”，观察原来的 9 个点和新增采样点的位置。</p>
  <div class="actions">${sizes51.map(([nx,ny],j)=>`<button class="btn btn-secondary" data-grid51="${j}" aria-pressed="${view51.stage===j}">${nx*ny} 点</button>`).join('')}
  <button class="btn btn-primary" data-grid51="play">演示加密</button></div>
  <div id="grid51">${grid51()}</div>
- <p>在求解设置相同的前提下，3003 点包含原来的 9 点。多检查一些工况，最低效率只能降低或保持不变，最大 PDL 只能升高或保持不变。</p>
- <p>记 ${mi5`\Omega_9`}、${mi5`\Omega_{3003}`} 为两组采样点，${mi5`\Omega`} 为连续工作区域。</p>
- @D[\begin{aligned}
- \eta_{\min}(\Omega_9)&\ge\eta_{\min}(\Omega_{3003})\ge\eta_{\min}(\Omega),\\
- \mathrm{PDL}_{\max}(\Omega_9)&\le\mathrm{PDL}_{\max}(\Omega_{3003})\le\mathrm{PDL}_{\max}(\Omega).
- \end{aligned}]@
- <p>平均效率未必按同一方向变化。下一步先固定 9 点提高求解精度，再单独考察加密采样的影响。</p>
+ <p>在相同求解精度下，3003 个工况包含原来的 9 个工况。增加采样点后，最低效率只能降低或保持不变，最大 PDL 只能升高或保持不变。</p>
+ ${eq5`\eta_{\min}^{(3003)}\leq \eta_{\min}^{(9)}`}
+ ${eq5`\mathrm{PDL}_{\max}^{(3003)}\geq \mathrm{PDL}_{\max}^{(9)}`}
+ <p>平均效率则可能升高，也可能降低。</p>
+ <p class="gn"><b>本节结论</b>　有限采样点上的性能达标，不能保证整个工作区间都达标。加密采样有助于发现原先遗漏的最差工况。</p>
+ <p>除了采样密度，RCWA 的计算精度也会影响评价结果。如何区分这两种因素的影响？</p>
  ${d.verify?`<p>上次独立验证 · ${coverageText4(d.verify)}</p>`:''}`
 }
 function groups52(){
@@ -1929,6 +1957,12 @@ $('#lab5').onclick=async e=>{
  if(!busy&&e.target.dataset.model61!=null){
   ui61.model=+e.target.dataset.model61
   $('#model61').innerHTML=illustration61();return
+ }
+ if(!busy&&e.target.dataset.peak51!=null){
+  dense51=e.target.dataset.peak51==='1'
+  $('#peak51').innerHTML=peak51()
+  document.querySelectorAll('[data-peak51]').forEach(el=>el.setAttribute('aria-pressed',String((el.dataset.peak51==='1')===dense51)))
+  return
  }
  if(!busy&&e.target.dataset.grid51!=null){change51(e.target.dataset.grid51);return}
  if(!busy&&e.target.dataset.method!=null){
