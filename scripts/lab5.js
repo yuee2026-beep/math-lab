@@ -125,8 +125,8 @@ function paint(rows){
 }
 
 const key='mojing.grating5.feasible.v3',names=['随机搜索','梯度下降','差分进化'],colors=['#116960','#bf602c','#5058a0']
-const titles=['工程设计与挑战','数值建模与求解','优化模型构建','算法对比','独立验证','工程复核','实验报告']
-const heads=['1.1　回顾实验四：我们已经完成了什么？','2.1　光栅的衍射效率是如何计算的？','3.1　目标函数值越小，设计方案就越好吗？','4.1　不同的优化算法是怎样寻找最优解的？','5.1　为什么还需要独立验证？','6.1　实际器件与理想模型有什么不同？','我的光栅优化报告']
+const titles=['工程设计与挑战','数值建模与求解','优化模型构建','优化求解与方案选择','独立验证','工程复核','实验报告']
+const heads=['1.1　回顾实验四：我们已经完成了什么？','2.1　光栅的衍射效率是如何计算的？','3.1　目标函数值越小，设计方案就越好吗？','4.1　优化算法是如何搜索最优解的？','5.1　为什么还需要独立验证？','6.1　实际器件与理想模型有什么不同？','我的光栅优化报告']
 const questions=[
 ['固定底宽和高度，增大底角会怎样？','顶宽减小','顶宽增大',1,'底角越接近 90°，两侧向内收缩得越少。'],
 ['能量守恒误差很小，能说明正一级效率已经收敛吗？','不能，还要比较截断阶数','能，功率守恒就够了',0,'总功率守恒时，各级次之间的功率分配仍可能随截断阶数变化。'],
@@ -1679,7 +1679,7 @@ function store6(action,result){
 }
 function body(){
  const x=choice()?.x
- const selected=x?`<div class="gn">${names[d.pick]}　·　${dims(x)}</div>`:'<p>请先在「算法对比」中运行搜索并选定方案。</p>'
+ const selected=x?`<div class="gn">${names[d.pick]}　·　${dims(x)}</div>`:'<p>请先在「优化求解与方案选择」中运行搜索并选定方案。</p>'
  if(i===0)return `<p>实验四的任务是为光纤通信系统设计一块三层透射光栅。调整底宽、三层高度和底角后，正一级透射效率和偏振相关损耗发生了怎样的变化？</p>
  <div id="review5">${review5()}</div>
 
@@ -1778,7 +1778,7 @@ $('#backup5').onclick=()=>download('实验五草稿.json',JSON.stringify(d,null,
 let part2=1,part3=1,part4=1,part5=1,part6=1
 const sections6=['',heads[5],'6.2　加工误差会如何影响光栅性能？','6.3　你的设计方案可以加工了吗？']
 const sections5=['',heads[4],'5.2　提高计算精度和采样密度后，结果会发生怎样的变化？','5.3　你的设计方案通过验收了吗？']
-const sections4=['',heads[3],'4.2　怎样公平地比较不同的优化算法？','4.3　如何选择最终的光栅设计方案？']
+const sections4=['',heads[3],'4.2　如何求解五维光栅优化模型？','4.3　如何选择合适的光栅设计方案？']
 const sections3=['',heads[2],'3.2　如何建立有约束的数学优化模型？','3.3　如何处理不满足约束条件的设计方案？']
 const sections2=['',heads[1],'2.2　如何将连续的物理问题转化为数值计算问题？','2.3　怎样判断数值计算结果是否可靠？']
 function render(){
@@ -1793,7 +1793,7 @@ function render(){
  i=part6>1?5:part5>1?4:part4>1?3:part3>1?2:part2>1?1:Math.max(0,titles.findIndex((_,j)=>location.hash==='#'+(j+1)))
  const sections=i===1?sections2:i===2?sections3:i===3?sections4:i===4?sections5:i===5?sections6:null
  const part=i===1?part2:i===2?part3:i===3?part4:i===4?part5:part6
- const subNames=i===1?['衍射效率','两种近似','计算精度']:i===2?['方案对比','约束建模','可行性优先']:i===3?['二维搜索','五维优化','方案选择']:i===5?['器件模型','单参数公差','联合公差与决策']:['采样范围','精度与采样','验收与裕量']
+ const subNames=i===1?['衍射效率','两种近似','计算精度']:i===2?['方案对比','约束建模','可行性优先']:i===3?['算法原理','五维求解','方案选择']:i===5?['器件模型','单参数公差','联合公差与决策']:['采样范围','精度与采样','验收与裕量']
  const subHref=k=>'#'+(i+1)+(k===1?'':'.'+k)
  const prev=sections&&part>1?subHref(part-1):i>=2&&i<=6?'#'+i+'.3':'#'+i
  const next=sections&&part<3?subHref(part+1):i===6?home5+'#/home':'#'+(i+2)
