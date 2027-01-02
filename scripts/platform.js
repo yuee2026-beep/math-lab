@@ -1,6 +1,6 @@
 import {mountAI,declarationForm} from './ai-tools.js'
 import {studentAccess} from './student-access.js'
-import {loadConfig,readPortalCallback,authenticateTicket,clearSession,restoreSession,integrationReady,sendActivity,submitSnapshot} from './integration.js'
+import {sessionToken as readSessionToken,loadConfig,readPortalCallback,authenticateTicket,clearSession,restoreSession,integrationReady,sendActivity,submitSnapshot} from './integration.js'
 import {courses,stepName,snapshot} from './course.js'
 
 // Older Workers require a trailing zero for PDL. Only adapt the outgoing
@@ -9,19 +9,131 @@ function submissionForServer(packet,progress){
   if(packet.experimentId!==5 || progress.lab5WeightCount===2 || packet.results.weights.length!==2) return packet
   return {...packet,results:{...packet.results,weights:[...packet.results.weights,0]}}
 }
+// The draft namespace stays bound to the original identity until navigation.
+const projectURL='https://www.ilab-x.com/details/page?id=14447'
+export function identityNotice(api){
+  const {student,notice,config}=api
+  const managed=config.environment==='production'
+  const name=student?[student.displayName,student.username].filter(Boolean).join(' · 账号 '):''
+  const original=student?readSessionToken():null
+  let shown=false,dialog,warning='',checking,lastCheck=Date.now()
+  function link(){
+    const a=document.createElement('a')
+    a.href=projectURL
+    a.target='_blank'
+    a.rel='noopener noreferrer'
+    a.className='ilab-open'
+    a.textContent='前往 iLAB 登录 ↗'
+    return a
+  }
+  function prompt(){
+    if(!managed||dialog?.open)return
+    if(!dialog){
+      dialog=document.createElement('dialog')
+      dialog.className='ilab-login'
+      dialog.setAttribute('aria-labelledby','ilab-login-title')
+      dialog.innerHTML='<h2 id="ilab-login-title"></h2><p role="alert"></p><p>请在 iLAB 项目页点击「我要做实验」，打开新生成的链接。进入后核对姓名和账号，在新打开的标签页继续。</p><footer></footer>'
+      const stay=document.createElement('button')
+      stay.type='button'
+      stay.textContent=student?'留在本页备份草稿':'仅在本机练习'
+      stay.onclick=()=>dialog.close()
+      dialog.querySelector('footer').append(link(),stay)
+      document.body.append(dialog)
+    }
+    dialog.querySelector('h2').textContent=student?'登录已失效，请重新验证':notice?'iLAB 身份验证未完成':'尚未登录，无法提交实验'
+    dialog.querySelector('[role=alert]').textContent=student?
+      '计时和提交已暂停。请先备份草稿，再用原账号登录。同一设备和浏览器中已保存的草稿会按账号恢复，未同步的用时不会补记。':
+      (notice?notice+' ':'')+'本机练习不记录正式用时，不能提交。访客草稿不会自动转入学生账号。'
+    dialog.showModal()
+  }
+  function paint(){
+    if(!managed)return
+    const banner=document.querySelector('.connection-banner')
+    const course=document.querySelector('.course-link')
+    const panel=banner||course
+    if(!panel)return
+    const ok=student&&!api.expired
+    const target=banner?banner.querySelector('span'):course.querySelector('strong')
+    if(!target)return
+    target.textContent=ok?(warning||'已登录')+' · '+name:
+      (student?'登录已失效 · '+name:notice?'身份验证未完成 · '+notice:'未登录 · 仅限本机练习')+' · 不计时，不能提交'
+    panel.classList.toggle('ilab-warning',!ok||!!warning)
+    if(!ok&&!panel.querySelector('.ilab-open')){
+      const old=panel.querySelector('a[href*="ilab-x.com/details"]')
+      if(old)old.replaceWith(link())
+      else panel.append(link())
+    }
+    if(course&&banner)course.querySelector('strong').textContent=target.textContent
+    if(api.expired){
+      document.querySelectorAll('.avatar').forEach(el=>el.setAttribute('aria-label','登录已失效'))
+      document.querySelectorAll('[data-progress-message],.platform-state').forEach(el=>el.textContent='登录已失效，请先备份并从 iLAB 重新进入。')
+      document.querySelectorAll('.course-link [type=submit], [data-action="submit-final"], [data-action="confirm-submit"]').forEach(el=>{el.disabled=true;el.textContent='登录已失效，无法提交'})
+    }
+    if(!student&&!shown&&(notice||course||document.body.dataset.experiment||location.hash.startsWith('#/experiment/'))){
+      shown=true
+      prompt()
+    }
+  }
+  function expire(){
+    if(api.expired||!student)return
+    api.expired=true
+    api.access?.stop()
+    paint()
+    prompt()
+  }
+  function valid(){
+    if(managed&&student&&(!original||readSessionToken()!==original))expire()
+    return !api.expired
+  }
+  async function verify(force=false){
+    if(!student||document.hidden||!valid()||checking||(!force&&Date.now()-lastCheck<60000))return
+    lastCheck=Date.now()
+    checking=true
+    try{
+      const current=await restoreSession(config)
+      if(!current||current.id!==student.id)return expire()
+      warning=''
+    }catch{
+      warning='暂时无法核验登录，请检查网络'
+    }finally{checking=false;paint()}
+  }
+  if(managed&&student){
+    document.addEventListener('visibilitychange',()=>verify())
+    window.addEventListener('online',()=>verify(true))
+    window.addEventListener('focus',()=>verify())
+    setInterval(()=>verify(),180000)
+  }
+  return {paint,expire,valid,verify,prompt}
+}
+
 export async function prepare(){
   const callback=readPortalCallback(location.href)
-  if(callback.ticket)clearSession()
+  const fromPortal=callback.ticket!==null
+  if(fromPortal)clearSession()
   history.replaceState(null,'',callback.cleanUrl)
-  const config=await loadConfig()
+  let config
+  try{config=await loadConfig()}catch(error){
+    const panel=document.createElement('div')
+    panel.className='course-link ilab-warning'
+    panel.innerHTML='<strong>无法加载登录配置，实验尚未开始。请检查网络，再从 iLAB 项目页进入。</strong> <a class="ilab-open" href="'+projectURL+'" rel="noreferrer">返回 iLAB</a>'
+    document.body.prepend(panel)
+    throw error
+  }
   let student=null,notice=''
   if(integrationReady(config)){
-    try{student=callback.ticket?await authenticateTicket(config,callback.ticket):await restoreSession(config)}
-    catch(e){notice=e.message}
+    const previous=readSessionToken()
+    try{
+      student=fromPortal?await authenticateTicket(config,callback.ticket):await restoreSession(config)
+      if(previous&&!student)notice='登录已过期，请使用原账号重新进入。'
+    }catch(e){
+      notice=e.name==='TimeoutError'?'身份验证超时，请检查网络后重试。':
+        e instanceof TypeError||e instanceof SyntaxError?'暂时无法连接登录服务，请检查网络后重试。':e.message
+    }
   }
   const scope=student?'course:'+config.environment+':'+student.id+':':''
-  const api={student,config,notice,fromPortal:Boolean(callback.ticket),readers:{},scope,route(){},attach,reset,compute,confirmStep(n){if(active===n)event("save")},lockOptics}
+  const api={student,config,notice,fromPortal,readers:{},scope,route(){},attach,reset,compute,confirmStep(n){if(active===n)event("save")},lockOptics}
   globalThis.courseAPI=api
+  api.identity=identityNotice(api)
   if(student && location.hash!=='#/records'){
     api.access=studentAccess(config)
     await api.access.enter()
@@ -35,8 +147,11 @@ export async function prepare(){
   async function compute(path,options){
     const headers=new Headers(options.headers)
     const token=sessionStorage.getItem('math-lab.student.session')
+    if(student&&!api.identity.valid())throw Error('登录已失效，请重新验证。')
     if(token && student)headers.set('Authorization','Bearer '+token)
-    return fetch(path,{...options,headers})
+    const result=await fetch(path,{...options,headers})
+    if(result.status===401&&student&&token===readSessionToken()){clearSession();api.identity.expire()}
+    return result
   }
   let last,active,host,record,queue=Promise.resolve(),status,submitting=false
   function lockOptics(){
@@ -74,7 +189,7 @@ export async function prepare(){
     event('start');
   }
   function event(kind){
-    if(!active||!record||record.receipt||!student)return queue
+    if(!active||!record||record.receipt||!student||api.expired)return queue
     const step=phase,id=record.id
     queue=queue.catch(()=>{}).then(()=>sendActivity(config,id,kind,step))
     queue.then(result=>{
@@ -108,6 +223,10 @@ export async function prepare(){
     route()
   }
   function route(){
+    renderCourse()
+    api.identity.paint()
+  }
+  function renderCourse(){
     const n=api.single||Number(location.hash ? location.hash.split('/')[2] : document.body.dataset.experiment)
     const reader=api.readers[n]
     const el=document.querySelector(n===2?'#lab2':n===4?'#lab4':n===3?'#main':'#lab5')
@@ -129,7 +248,8 @@ export async function prepare(){
     if(api.single)document.body.prepend(host)
     else el.prepend(host)
     const aiContext={n,step:index,root:el,host,api};
-    if(!student){mountAI({...aiContext,attemptId:'guest'});message(notice||'练习仅保存在本机。请先从实验总览登录，再开始需要提交的实验。');return}
+    if(api.expired){message('请保留草稿，用同一账号重新进入。');return}
+    if(!student){mountAI({...aiContext,attemptId:'guest'});message(notice||(config.environment==='production'?'请从 iLAB 项目页重新进入。访客草稿不会自动转入学生账号。':'练习仅保存在本机。请先从实验总览登录，再开始需要提交的实验。'));return}
     try{
       record=currentAttempt(n)
       if(!record){record={id:crypto.randomUUID()};save(n,record)}
@@ -210,6 +330,7 @@ export async function prepare(){
       const r=draftRecord
       if(r.receipt)return
       function ensureCurrent(){
+        if(!api.identity.valid())throw Error("登录已失效，请重新验证。")
         const current=currentAttempt(n)
         if(active!==n||record?.id!==r.id||current?.id!==r.id||current.receipt)
           throw Error('当前记录已在其他页面提交或更换，请刷新并核对学习记录。')
@@ -284,4 +405,3 @@ export async function prepare(){
   }
   return api
 }
-

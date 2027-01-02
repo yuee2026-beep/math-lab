@@ -12,3 +12,19 @@ body:has(#lab5)>.course-link{margin-left:calc(var(--sidebar) + 20px);margin-righ
 
 .student-access{position:fixed;inset:0;margin:auto;width:min(420px,90vw);padding:28px;border:1px solid #d6e1d7;border-radius:18px;background:white;color:#194635;box-shadow:0 18px 56px #153c3030;font:15px/1.8 system-ui,sans-serif;text-align:left;box-sizing:border-box}
 .student-access::backdrop{background:#102e27a6}.student-access h2{font-size:21px;margin:0}.student-access p{margin:14px 0 22px;line-height:1.8;color:#395b50}.student-access button{font:inherit;border:0;border-radius:8px;padding:8px 14px;background:#225b47;color:white;cursor:pointer}.student-access button+button{background:#edf4ee;color:#194635}.student-access button[hidden]{display:none}
+
+/* Student identity and recovery. */
+.ilab-login{box-sizing:border-box;width:min(460px,92vw);max-height:90dvh;overflow:auto;position:fixed;inset:0;margin:auto;padding:26px;background:#fff;border:1px solid #d9e7df;border-radius:16px;color:#203e35;text-align:left;box-shadow:0 16px 54px #0f2e2433;font:15px/1.75 "Microsoft YaHei",sans-serif}
+.ilab-login::backdrop{background:#102b25a6}
+.ilab-login h2{font-size:21px;line-height:1.45;color:#173f34;margin:0 0 14px}
+.ilab-login p{font:inherit;color:#334f46;margin:12px 0}
+.ilab-login p[role=alert]{background:#fff5df;color:#77420c;padding:12px 14px;border-radius:9px}
+.ilab-login footer{display:flex;flex-wrap:wrap;gap:10px;margin-top:20px}
+.ilab-login footer button,.ilab-login a.ilab-open,.course-link a.ilab-open,.connection-banner a.ilab-open{display:inline-block;padding:9px 14px;border-radius:8px;font:600 14px/1.6 "Microsoft YaHei",sans-serif;text-decoration:none;background:#176049;color:white;cursor:pointer;border:1px solid #176049}
+.ilab-login footer button{background:white;color:#235847;border-color:#bdcfc8}
+.connection-banner.ilab-warning,.course-link.ilab-warning{background:#fff4db!important;color:#713a08!important;border:1px solid #dfb36f!important;overflow-wrap:anywhere}
+.ilab-warning strong,.ilab-warning span{color:#713a08!important}
+.ilab-warning [data-progress-message]:empty{display:none}
+.course-link.ilab-warning .ilab-open{margin:6px 12px}
+.connection-banner>span,.course-link>strong{overflow-wrap:anywhere}
+@media print{.ilab-login,.ilab-open{display:none!important}}

@@ -89,6 +89,7 @@ export function studentAccess(config) {
             poll=setTimeout(request,result.retryMs);
           }else throw Error('未能确认实验席位，请重试。');
         }catch(e){
+          if(e.status===401||globalThis.courseAPI?.expired){stop();resolve();return}
           if(version!==generation)return;
           show('暂时无法确认实验席位',e.message);
           resume.onclick=()=>{resume.hidden=true;request()};

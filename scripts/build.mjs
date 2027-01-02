@@ -73,12 +73,28 @@ for(const path of ['config.json','assets/favicon.svg','assets/.nojekyll']){
 }
 await copyFile(join(dist,'assets/favicon.svg'),join(dist,'favicon.svg'))
 await copyFile(join(dist,'assets/.nojekyll'),join(dist,'.nojekyll'))
-// Refresh only the experiment 4 module when its contents change.
-const lessonPage = join(dist,'lab4.html')
-const lessonVersion = createHash('sha256').update(await readFile(join(dist,'src/lab4.js'))).digest('hex').slice(0,12)
-const lessonMap = JSON.stringify({imports:{'./src/lab4.js':'./src/lab4.js?v='+lessonVersion}})
-const lessonHTML = await readFile(lessonPage,'utf8')
-await writeFile(lessonPage,lessonHTML.replace('</head>','<script type="importmap">'+lessonMap+'</script></head>'))
+// Keep existing course-specific mappings and refresh the shared login modules together.
+const versioned=async path=>path+'?v='+createHash('sha256').update(await readFile(join(dist,path))).digest('hex').slice(0,12)
+const shared={}
+for(const name of ['platform','integration','student-access']){
+  const path='./src/'+name+'.js'
+  shared[path]=await versioned(path)
+}
+const app=await readFile(join(dist,'src/app.js'),'utf8')
+for(const [path] of app.matchAll(/\.\/integration\.js\?[^'"]+/g))shared['./src/'+path.slice(2)]=shared['./src/integration.js']
+const css=await versioned('./src/platform.css')
+for(const page of ['index','lab1','lab2','lab3','lab4','lab5']){
+  const path=join(dist,page+'.html')
+  let html=await readFile(path,'utf8')
+  const map=/<script type="importmap">([\s\S]*?)<\/script>/
+  const existing=html.match(map)
+  const imports={...(existing?JSON.parse(existing[1]).imports:{}),...shared}
+  if(page==='lab4')imports['./src/lab4.js']=await versioned('./src/lab4.js')
+  const tag='<script type="importmap">'+JSON.stringify({imports})+'</script>'
+  html=existing?html.replace(map,()=>tag):html.replace('<script type="module"',tag+'<script type="module"')
+  if(!html.includes(tag))throw Error('Missing import map: '+page)
+  await writeFile(path,html.replace('./src/platform.css"',css+'"'))
+}
 for(const path of Object.values(files)){
   if(!path.endsWith('.js')&&!path.endsWith('.html'))continue
   const file=join(dist,path)

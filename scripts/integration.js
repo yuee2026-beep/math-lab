@@ -28,14 +28,20 @@ export class IntegrationUnavailableError extends Error {
 }
 const SESSION_KEY = 'math-lab.student.session';
 export function clearSession() { try { sessionStorage.removeItem(SESSION_KEY); } catch {} }
-function sessionToken() { try { return sessionStorage.getItem(SESSION_KEY); } catch { return null; } }
+export function sessionToken() { try { return sessionStorage.getItem(SESSION_KEY); } catch { return null; } }
 export async function callBackend(config, path, body, signal) {
   if (!integrationReady(config)) throw new IntegrationUnavailableError();
+  const api=globalThis.courseAPI
+  const guard=api?.config===config && path!==config.ilab.authPath ? api.identity : null
+  if(guard&&!guard.valid())throw Object.assign(new Error('登录已失效，请保留草稿并从 iLAB 重新进入。'),{status:401})
   const token = sessionToken();
   const response = await fetch(`${config.ilab.backendBaseUrl.replace(/\/$/, '')}${path}`, { method: body === undefined ? 'GET' : 'POST', credentials: 'omit', keepalive:path==='/api/activity', headers: { ...(body === undefined ? {} : { 'Content-Type': 'application/json' }), ...(token ? { Authorization: `Bearer ${token}` } : {}) }, body: body === undefined ? undefined : JSON.stringify(body), signal });
+  if(response.status===401 && token && token===sessionToken()){
+    clearSession()
+    guard?.expire()
+  }
   const result = await response.json();
   if(response.status===429 && (path==='/api/activity'||path===config.ilab.submitPath))globalThis.courseAPI?.access?.pause();
-  if (response.status === 401) clearSession();
   if (!response.ok || result.ok !== true) { const error = new Error(result.message || '服务未确认接收，请保留草稿后重试。'); error.status = response.status; throw error; }
   return result;
 }
@@ -50,13 +56,13 @@ export async function authenticateTicket(config, ticket) {
     throw error;
   }
   if (!result.student?.id || !result.student?.displayName) throw new Error('平台身份信息不完整，请重新进入。');
-  if (typeof result.sessionToken !== 'string') throw new Error('服务未建立有效登录会话。');
+  if (typeof result.sessionToken !== 'string'||!result.sessionToken) throw new Error('服务未建立有效登录会话。');
   try { sessionStorage.setItem(SESSION_KEY, result.sessionToken); } catch { throw new Error('请允许当前标签页的会话存储后再登录。'); }
   return { id: String(result.student.id), displayName: String(result.student.displayName), username: result.student.username };
 }
 export async function restoreSession(config) {
   if (!integrationReady(config) || !sessionToken()) return null;
-  try { const result = await callBackend(config, '/api/session'); return result.student || null; }
+  try { const result = await callBackend(config, '/api/session',undefined,AbortSignal.timeout(12000)); return result.student || null; }
   catch (error) { if (error.status === 401) return null; throw error; }
 }
 export async function logout(config) { try { await callBackend(config, '/api/logout', {}); } finally { clearSession(); } }
