@@ -49,11 +49,20 @@ export async function prepare(){
     setTimeout(route,0)
   }
   function save(n,r){api.store.setItem('attempt:'+n,JSON.stringify(r))}
+  // Keep verified receipts even when localStorage is full.
+  const receipts=new Map()
+  const receiptKey=(n,id)=>scope+'receipt:'+n+':'+id
   function currentAttempt(n){
     const raw=api.store.getItem('attempt:'+n)
     if(raw===null)return null
     const r=JSON.parse(raw)
     if(typeof r?.id!=='string'||!r.id)throw Error('实验记录编号无效。')
+    if(!r.receipt){
+      const key=receiptKey(n,r.id)
+      let receipt=receipts.get(key)
+      try{receipt ||= sessionStorage.getItem(key)}catch{}
+      if(receipt)Object.assign(r,{receipt,localWarning:true})
+    }
     return r
   }
   function message(v){if(status)status.textContent=v}
@@ -73,7 +82,7 @@ export async function prepare(){
       if(counter && record?.id===id && Number.isInteger(result.progress))
         counter.textContent='已计时 '+result.progress+' 步 · 提交至少需要 10 步';
     },()=>{});
-    queue.catch(e=>{if(record?.id===id)message('过程记录未同步 · '+e.message)})
+    queue.catch(e=>{if(!submitting&&record?.id===id&&!record.receipt)message('过程记录未同步 · '+e.message)})
     return queue
   }
   function attach(c,s,n){
@@ -150,6 +159,7 @@ export async function prepare(){
       if(n===4)lockOptics()
       if(n===5)reader().lock()
       message('已提交给教师 · 回执 '+record.receipt+(n===4||n===5?'。本次设计与报告已锁定，可下载数据或新建记录。':n===2||n===3?'。本次答案已锁定，可继续探索参数。':'。后续修改仅保存在本机。'))
+      if(record.localWarning)status.textContent+=' 本机未能保存回执，请保留回执号并在学习记录中核对，无需重复提交。'
       if(n===3)el.querySelectorAll('[data-text],[data-meta],[data-act^="ans"],[data-act="grade"],[data-act="done"]').forEach(control=>control.disabled=true)
       if(n===2)el.querySelectorAll('[data-text], [name=verdict2], [data-lab=edit], [data-lab=finish], [data-lab=grade]').forEach(control=>control.disabled=true)
       let again=document.createElement('button')
@@ -170,6 +180,19 @@ export async function prepare(){
     for(const type of ['change','click','input'])form.addEventListener(type,e=>e.stopPropagation())
     form.innerHTML='<label><input type="checkbox" required> 我已核对报告及 AI 使用声明</label> <button type="submit">提交报告给教师</button>'
     host.append(form)
+    host.append(status)
+    const button=form.querySelector('[type=submit]')
+    const box=status
+    box.tabIndex=-1
+    function notify(text){
+      box.textContent=text
+      box.focus()
+      box.scrollIntoView({block:'nearest'})
+    }
+    form.addEventListener('invalid',event=>{
+      const field=event.target
+      notify(field.type==='checkbox'?'请勾选“我已核对报告及 AI 使用声明”。':field.validationMessage||'请核对 AI 使用次数和工具。')
+    },true)
     message('请先核对下方报告。未使用 AI 请填 0。提交后当前记录锁定。')
     const draftRecord=record
     const fields=declarationForm(form,record,aiDraft=>{
@@ -184,50 +207,81 @@ export async function prepare(){
     form.onsubmit=async e=>{
       e.preventDefault()
       if(submitting)return
-      if(!fields.read)return message('正在读取 AI 使用记录。')
-      const ai=fields.read(),calls=ai.ai_call_count
-      if(!ai.confirmed||!form.elements.calls.value||!Number.isSafeInteger(calls)||calls<0||calls>1000000)return message('请填写 AI 次数并核对声明。')
-      if(!calls&&(ai.ai_models_used.length||ai.ai_usage_scenarios.length))return message('次数为 0 时请清空模型和场景。')
-      if(calls&&(!ai.ai_models_used.length||ai.ai_models_used.some(m=>!m.model||!m.version)||!ai.ai_usage_scenarios.length))return message('请核对使用过的工具。')
-      const r=draftRecord,box=status
+      const r=draftRecord
+      if(r.receipt)return
       function ensureCurrent(){
         const current=currentAttempt(n)
         if(active!==n||record?.id!==r.id||current?.id!==r.id||current.receipt)
           throw Error('当前记录已在其他页面提交或更换，请刷新并核对学习记录。')
+        if(!form.isConnected)throw Error('报告页面已变化，请重新核对后提交。')
       }
+      function working(label){
+        button.textContent=label
+        box.textContent=label
+      }
+      let sent=false
       try{
-        submitting=true
-        form.querySelector('[type=submit]').disabled=true
+        if(!fields.read)return notify('正在读取 AI 使用记录，请稍后核对声明。')
+        const ai=fields.read(),calls=ai.ai_call_count
+        if(!form.elements.calls.value||!Number.isSafeInteger(calls)||calls<0||calls>1000000)return notify('请填写 0 到 1000000 之间的整数。')
+        if(calls&&(!ai.ai_models_used.length||ai.ai_models_used.some(m=>!m.model||!m.version)||!ai.ai_usage_scenarios.length))return notify('请核对使用过的工具。')
+        if(!calls&&(ai.ai_models_used.length||ai.ai_usage_scenarios.length))return notify('次数为 0 时请清空模型和场景。')
+        if(!ai.confirmed)return notify('请勾选“我已核对报告及 AI 使用声明”。')
         ensureCurrent()
         const state=reader()
-        if(state.issue){box.textContent=state.issue;return}
-        if(!state.ready){box.textContent='请先完成并确认各必做环节，再提交报告。';return}
-        const packet=snapshot(n,state,r.id,crypto.randomUUID(),ai)
-        if(new TextEncoder().encode(JSON.stringify({snapshot:packet})).length>3000000){
-          box.textContent='报告、插图和程序合计超过 3 MB，请缩短后再提交。';return
-        }
+        if(state.issue)return notify(state.issue)
+        if(!state.ready)return notify('请先完成并确认各必做环节，再提交报告。')
+        const packet=structuredClone(snapshot(n,state,r.id,crypto.randomUUID(),ai))
+        if(new TextEncoder().encode(JSON.stringify({snapshot:packet})).length>3000000)
+          return notify('报告、插图和程序合计超过 3 MB，请缩短后再提交。')
+        if(!confirm('确认提交实验'+('一二三四五'[n-1])+'《'+packet.title+'》给教师评阅？\n将提交当前报告、实验结果及 AI 使用声明。提交成功后本次记录将锁定。'))
+          return notify('已取消，报告尚未发送，可以继续修改。')
+        submitting=true
+        button.disabled=true
+        working('正在核对学习记录…')
         const signature=JSON.stringify({...packet,snapshotId:''})
         const hash=Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256',new TextEncoder().encode(signature)))).join('-')
         ensureCurrent()
-        if(r.hash===hash)packet.snapshotId=r.snapshotId
-        Object.assign(r,{hash,snapshotId:packet.snapshotId});save(n,r)
-        box.textContent='正在核对学习记录和回执…'
+        if(r.hash===hash&&r.snapshotId)packet.snapshotId=r.snapshotId
+        Object.assign(r,{hash,snapshotId:packet.snapshotId})
+        try{save(n,r)}catch{throw Error('无法保存本次提交编号，请先备份草稿并检查浏览器存储。')}
         await queue.catch(()=>{})
         const progress=await sendActivity(config,r.id,'heartbeat')
+        if(!Number.isInteger(progress.progress))throw Error('无法读取学习步数，请刷新重试。')
         if(progress.progress<10)throw Error('仅记录到 '+progress.progress+' 个有效步骤，请回到实验各节阅读并实际操作，至少完成 10 步。')
         ensureCurrent()
-        const receipt=await submitSnapshot(config,submissionForServer(packet,progress))
+        if(!fields.read().confirmed)throw Error('报告或声明已修改，请重新核对。')
+        const outgoing=submissionForServer(packet,progress)
+        working('正在提交并核对回执…')
+        sent=true
+        const receipt=await submitSnapshot(config,outgoing)
         delete r.aiDraft
         r.receipt=receipt.receiptId
-        if(currentAttempt(n)?.id===r.id)save(n,r)
+        const key=receiptKey(n,r.id)
+        try{
+          if(currentAttempt(n)?.id===r.id)save(n,r)
+        }catch{
+          receipts.set(key,r.receipt)
+          try{sessionStorage.setItem(key,r.receipt)}catch{}
+          r.localWarning=true
+        }
+        button.textContent='已提交'
+        box.textContent='已提交给教师 · 回执 '+r.receipt
         if(active===n && record?.id===r.id){last=null;route()}
       }catch(err){
-        const rejected=err.status>=400 && err.status<500 && err.status!==408
-        const reason=err.status===409?'本次记录已提交，请查看成绩与教师反馈。':rejected?'提交未通过。':'提交未确认，请核对学习记录后重试。'
-        box.textContent=reason+err.message
+        if(r.receipt)return notify('已提交给教师 · 回执 '+r.receipt+'。请在学习记录中核对，无需重复提交。')
+        if(!sent){
+          const detail=err.name==='TimeoutError'?'学习记录同步超时，请检查网络后重试。':err.name==='TypeError'&&/fetch/i.test(err.message)?'学习记录同步失败，请检查网络后重试。':err.message
+          return notify('报告尚未发送。'+detail)
+        }
+        const rejected=err.status>=400&&err.status<500&&err.status!==408
+        notify(err.status===409?'本次记录已提交，请查看学习记录。':(rejected?'提交未通过。':'提交结果尚未确认，请先核对学习记录再决定是否重试。')+err.message)
+      }finally{
+        submitting=false
+        if(!r.receipt){button.disabled=false;button.textContent='提交报告给教师'}
       }
-      finally{submitting=false;form.querySelector('[type=submit]').disabled=false}
     }
   }
   return api
 }
+
