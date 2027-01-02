@@ -22,10 +22,17 @@ function packet(n,attemptId){
     2:{firstX:'1.2',sign:'minus',params:Array(7).fill({x:2}),notes:responses,code:'x=2;'},
     3:{tasks:Array.from({length:7},()=>({img:image,pred:'预测',data:'42.8',note:'验证',code:'U=0;'})),six:image,bound:{flat:42.8},runs:{0.001:[10,44,0.001]}},
     4:{x:initial,run:samples.A,source:'差分进化回放',trials:[900,910],weight:'A',verified:checks.A,prompt:'目标',ai:'建议',note:'验证完成'},
-    5:{mode:'RCWA 预计算回放',x:initial,base:replay('base'),w:[50,20,30],n:24,opt:replay('opt24'),pick:0,notes:responses,...replay('24-0')}
+    5:{mode:'RCWA 预计算回放',x:initial,base:replay('base'),w:[.8,.2],explorationWeights:[.65,.35],n:24,opt:replay('opt24'),pick:0,notes:responses,...replay('24-0')}
   }[n];
   return snapshot(n,{d,report:'测试报告 '+n,ready:true,responses},attemptId,randomUUID(),ai);
 }
+test('lab 5 accepts a cached zero PDL slot and stores only efficiency weights',async ()=>{
+  const {courseSubmission}=await import('../backend/course-model.mjs');
+  const input=packet(5,randomUUID());
+  input.results.weights=[.8,.2,0];
+  const steps=stepsFor(5).map(t=>({step_id:t.id,elapsed_ms:1000}));
+  assert.deepEqual(courseSubmission(input,steps).results.weights,[.8,.2]);
+});
 test('five published lab formats through student, review, iLAB v2 and student feedback',async t=>{
   let time=Date.now(),refreshes=0;
   const config={...readConfig({}),database:':memory:',key:randomBytes(32),teacherUsername:'grader',teacherPassword:randomUUID(),upstream:'https://example.invalid'};
@@ -67,7 +74,12 @@ test('five published lab formats through student, review, iLAB v2 and student fe
       if(j===2)await submit(input,400);
     }
     time+=2000;
-    await call('activity',student,{attemptId:id,kind:'heartbeat'});
+    const heartbeat=await call('activity',student,{attemptId:id,kind:'heartbeat'});
+    if(n===5){
+      assert.equal(heartbeat.lab5WeightCount,2);
+      await submit({...input,results:{...input.results,weights:[50,20,30]}},400);
+      await submit({...input,results:{...input.results,modelWeights:[.65]}},400);
+    }
     await call('activity',student,{attemptId:id,kind:'start',stepId:n===1?'lab2-1':'data-observe'},409);
     if(n>1){
       await submit({...input,answers:input.answers.slice(1)},400);
@@ -92,6 +104,10 @@ test('five published lab formats through student, review, iLAB v2 and student fe
     assert.equal(s.student.username,'test-user');assert.equal(s.learningSteps.length,steps.length);
     if(n===3){assert.deepEqual(s.figures,input.figures);assert.ok(app.db.get('SELECT COUNT(*) n FROM submission_parts WHERE submission_id=?',receiptId).n>1)}
     if(n>=4)assert.equal(s.results.verification.length,3003);
+    if(n===5){
+      assert.deepEqual(s.results.weights,[.8,.2]);
+      assert.deepEqual(s.results.modelWeights,[.65,.35]);
+    }
     assert.equal(s.aiReview.events.length,1);
     assert.equal(s.aiReview.events[0].at,time);
     assert.ok(s.aiReview.flags.length);
