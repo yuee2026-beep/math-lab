@@ -55,7 +55,7 @@ export function createRouter(service, config, metrics) {
     }
     if (path === '/api/activity' && method === 'POST') {
       if (user.role !== 'student') throw new ApiError(403, '需要学生身份。');
-      const body = await jsonBody(req); service.activity(user, body.attemptId, body.kind, body.stepId, body.actions); return send(200, { ok: true, progress: service.progress(user, body.attemptId) });
+      const body = await jsonBody(req); service.activity(user, body.attemptId, body.kind, body.stepId, body.actions); return send(200, { ok: true, progress: service.progress(user, body.attemptId), lab5WeightCount: 2 });
     }
     if (path === '/api/ilab/submissions' && method === 'POST') {
       if (user.role !== 'student') throw new ApiError(403, '需要学生身份。');

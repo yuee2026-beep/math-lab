@@ -23,17 +23,22 @@ function resultsFor(n,r){
     2:'firstX sign comparisons params',
     3:'boundary runs figureIndices',
     4:'dimensions finalDimensions source wavelength trial trials weight history responses grid verification',
-    5:'mode initial convergence responses finalDimensions weights budget algorithms selected verification device tolerances'
+    5:'mode initial convergence responses finalDimensions modelWeights weights budget algorithms selected verification device tolerances'
   }[n].split(' ');
   const result=Object.fromEntries(keys.filter(k=>Object.hasOwn(r,k)).map(k=>[k,r[k]]));
   checkData(result);
+  if(n===5){
+    // Cached clients may still append a zero for the PDL constraint.
+    if(vector(result.weights,3) && result.weights[2]===0) result.weights=result.weights.slice(0,2);
+    if(Object.hasOwn(result,'modelWeights') && !vector(result.modelWeights,2)) invalid('请核对第三环节的两个效率权重。');
+  }
   if(n===2 && (!['minus','plus'].includes(r.sign)||!String(r.firstX??'').trim()||!Array.isArray(r.params)||r.params.length<6))invalid('请补充梯度下降的方向、初值和实验参数。');
   if(n===3 && (!Number.isFinite(r.boundary?.flat)||!r.runs||!Object.keys(r.runs).length))invalid('请完成边界条件与同步迭代实验。');
   if(n>=4){
     if(!vector(r.finalDimensions,5)||!Array.isArray(r.verification)||r.verification.length!==3003||!r.verification.every(v=>vector(v,2)))invalid('请完成光栅独立验证并保留完整的双偏振数据。');
     if(!Array.isArray(r.responses)||r.responses.length<6||r.responses.slice(0,6).some(x=>typeof x!=='string'||!x.trim()||['待确认','未作答'].includes(x)))invalid('请完成六个环节的随堂判断。');
     if(n===4 && (!vector(r.dimensions,5)||!Array.isArray(r.history)||!r.history.length||!Array.isArray(r.trials)||r.trials.length<2))invalid('请完成高度探索和联合设计。');
-    if(n===5 && (![24,48,96].includes(r.budget)||![0,1,2].includes(r.selected)||!vector(r.initial,5)||!vector(r.weights,3)||!Array.isArray(r.algorithms)||r.algorithms.length!==3||
+    if(n===5 && (![24,48,96].includes(r.budget)||![0,1,2].includes(r.selected)||!vector(r.initial,5)||!vector(result.weights,2)||!Array.isArray(r.algorithms)||r.algorithms.length!==3||
       !r.algorithms.every(a=>vector(a?.x,5)&&Number.isFinite(a.loss))||!r.algorithms[r.selected].x.every((v,i)=>v===r.finalDimensions[i])||
       !r.convergence?.length||!r.device?.length||!r.tolerances?.length))invalid('请完整记录收敛、算法对比、器件和公差复核结果。');
   }
