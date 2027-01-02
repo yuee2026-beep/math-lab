@@ -3,6 +3,12 @@ import {studentAccess} from './student-access.js'
 import {loadConfig,readPortalCallback,authenticateTicket,clearSession,restoreSession,integrationReady,sendActivity,submitSnapshot} from './integration.js'
 import {courses,stepName,snapshot} from './course.js'
 
+// Older Workers require a trailing zero for PDL. Only adapt the outgoing
+// request, preserving the two efficiency weights in the report and draft.
+function submissionForServer(packet,progress){
+  if(packet.experimentId!==5 || progress.lab5WeightCount===2 || packet.results.weights.length!==2) return packet
+  return {...packet,results:{...packet.results,weights:[...packet.results.weights,0]}}
+}
 export async function prepare(){
   const callback=readPortalCallback(location.href)
   if(callback.ticket)clearSession()
@@ -210,7 +216,7 @@ export async function prepare(){
         const progress=await sendActivity(config,r.id,'heartbeat')
         if(progress.progress<10)throw Error('仅记录到 '+progress.progress+' 个有效步骤，请回到实验各节阅读并实际操作，至少完成 10 步。')
         ensureCurrent()
-        const receipt=await submitSnapshot(config,packet)
+        const receipt=await submitSnapshot(config,submissionForServer(packet,progress))
         delete r.aiDraft
         r.receipt=receipt.receiptId
         if(currentAttempt(n)?.id===r.id)save(n,r)

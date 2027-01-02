@@ -2438,5 +2438,5 @@ $('#lab5').onclick=async e=>{
 syncFour5()
 render()
 
-bridge.readers[5]=(full=true)=>!full?{i,key}:({i,key,d:{...d,mode:'RCWA 预计算回放 · 权重为最低效率、平均效率、PDL（仅约束）',explorationWeights:[...d.w],w:[...weights42(),0]},ready:count()===6&&!!d.notes[6]?.trim()&&!!ready23()&&ready43()&&d.verify?.length===3003&&ready63(),report:reportText5(),responses:responses5(),issue:reportIssue5(),lock:lock5});
+bridge.readers[5]=(full=true)=>!full?{i,key}:({i,key,d:{...d,mode:'RCWA 预计算回放 · 权重为最低效率、平均效率，PDL 仅作为约束',explorationWeights:[...d.w],w:[...weights42()]},ready:count()===6&&!!d.notes[6]?.trim()&&!!ready23()&&ready43()&&d.verify?.length===3003&&ready63(),report:reportText5(),responses:responses5(),issue:reportIssue5(),lock:lock5});
 bridge.attach(bridge.config,bridge.student,5);

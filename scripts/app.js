@@ -131,7 +131,9 @@ function connectedPanel() {
   return `<div class="connection-banner"><span>${config.environment === 'mock' ? '本机模拟联调 · 不会上传真实 iLAB' : config.environment === 'sandbox' ? '官方沙箱联调 · 测试数据' : 'iLAB 正式课程'}${identity ? ` · ${e(identity.displayName)}` : ' · 请从 iLAB 进入'}</span><span data-progress-message>${identity ? e(progressError || '过程记录已连接') : ''}</span><div>${config.environment === 'mock' && !identity ? '<button class="btn btn-quiet" data-action="demo-login" data-user="student_a">登录演示学生甲</button><button class="btn btn-quiet" data-action="demo-login" data-user="student_b">登录演示学生乙</button>' : ''}${identity ? '<button class="btn btn-quiet" data-action="logout">退出登录</button>' : ''}<a class="btn btn-quiet" href="./teacher/" target="_blank" rel="noopener">教师工作台</a></div></div>`;
 }
 function aiDisclosure() {
-  return draft.receipt?'<section class="panel">已提交 · AI 预计提问 '+draft.aiUsage.ai_call_count+' 次</section>':'<section class="panel ai-declaration"><div class="aid-manual"></div><label><input type="checkbox" id="ai-confirmed"> 我已核对本次实验的 AI 使用情况</label></section>';
+  const progress = identity ? `<p>服务器记录的学习环节：<strong data-progress-count>${progressCount} / 至少 10</strong>。登录后完成各模型的理解、编程及汇总环节即可积累真实记录。</p>` : '';
+  if(draft.receipt)return `<section class="panel">已提交 · AI 预计提问 ${draft.aiUsage.ai_call_count} 次${progress}</section>`;
+  return `<section class="panel ai-declaration"><div class="aid-manual"></div><label><input type="checkbox" id="ai-confirmed"> 我已核对本次实验的 AI 使用情况</label>${progress}</section>`;
 }
 const syncLabel = state => ({ 'awaiting-review':'待教师评阅', queued:'等待回传', synced:config.environment==='mock'?'本机模拟回执已收到，未上传真实平台':'iLAB 结果与报告均已接收', 'needs-login':'需要从 iLAB 重新进入后回传', unknown:'iLAB 接收状态待核对', conflict:'平台记录冲突，请联系教师', failed:'回传未完成', 'sending-result':'正在回传成绩', 'sending-report':'正在回传报告' }[state] || state);
 function remoteRecordsView() {
