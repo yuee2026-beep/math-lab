@@ -2,13 +2,13 @@ import {mountAI} from './ai-tools.js';
 import {lab2, bind2, record2, backup2} from './lab2.js';
 import { optics, bindOptics, opticsRecord, backup4 } from './lab4.js';
 import {trackVisits} from './visits.js';
-import {sendVisit} from './integration.js?v=login2';
+import {sendVisit} from './integration.js?v=submit0102';
 let visits, loginFailure = '';
 import { POPULATION, YEARS, STAGE_IDS, STAGES, NAV_STEPS, EXTENSIONS, LEARNING_STEPS, COMMON_SETUP } from './content.js';
 import { icon, heroArt, experimentArt, populationChart, referenceChart, formulaBlock } from './visuals.js';
 import { createDraft, validateScenarios, normaliseDraft, savedCount, isModified, saveStage, recordStep, makeSnapshot } from './draft.js';
 import { openDraftStorage } from './storage.js';
-import { DEFAULT_CONFIG, loadConfig, integrationReady, readPortalCallback, authenticateTicket, submitSnapshot, restoreSession, logout, clearSession, sendActivity, listSubmissions, getSubmission, retrySync } from './integration.js?v=login2';
+import { DEFAULT_CONFIG, loadConfig, integrationReady, readPortalCallback, authenticateTicket, submitSnapshot, restoreSession, logout, clearSession, sendActivity, listSubmissions, getSubmission, retrySync } from './integration.js?v=submit0102';
 import { escapeHTML as e, formatDate, downloadFile, highlightMatlab, submissionFigures } from './utils.js';
 import { createReport, exportCode } from './report.js';
 
@@ -133,7 +133,7 @@ function connectedPanel() {
 function aiDisclosure() {
   const progress = identity ? `<p>服务器记录的学习环节：<strong data-progress-count>${progressCount} / 至少 10</strong>。登录后完成各模型的理解、编程及汇总环节即可积累真实记录。</p>` : '';
   if(draft.receipt)return `<section class="panel">已提交 · AI 预计提问 ${draft.aiUsage.ai_call_count} 次${progress}</section>`;
-  return `<section class="panel ai-declaration"><div class="aid-manual"></div><label><input type="checkbox" id="ai-confirmed"> 我已核对本次实验的 AI 使用情况</label>${progress}</section>`;
+  return `<section class="panel ai-declaration"><div class="aid-manual"></div><label class="ai-confirm"><input type="checkbox" id="ai-confirmed"> 我已核对本次实验的 AI 使用情况</label>${progress}</section>`;
 }
 const syncLabel = state => ({ 'awaiting-review':'待教师评阅', queued:'等待回传', synced:config.environment==='mock'?'本机模拟回执已收到，未上传真实平台':'iLAB 结果与报告均已接收', 'needs-login':'需要从 iLAB 重新进入后回传', unknown:'iLAB 接收状态待核对', conflict:'平台记录冲突，请联系教师', failed:'回传未完成', 'sending-result':'正在回传成绩', 'sending-report':'正在回传报告' }[state] || state);
 function remoteRecordsView() {
@@ -374,6 +374,12 @@ document.addEventListener('click', async event => {
     else if (action === 'confirm-new-attempt') { await globalThis.courseAPI?.access?.enter(); queueProgress('stop'); await progressWrites; resetAttemptState(); draft = createDraft(); draft.scope = identity ? 'student:' + identity.id : 'guest'; await persistNow(); closeModal(); location.assign(link(stagePath('intro'))); }
     else if (action === 'skip-main') { event.preventDefault(); document.querySelector('#main-content').focus(); }
     else if (action === 'toggle-nav' || action === 'close-nav') { mobileOpen = action === 'toggle-nav' ? !mobileOpen : false; render(); }
+    else if (action === 'review-ai') {
+      closeModal();
+      const check = document.querySelector('#ai-confirmed');
+      check?.scrollIntoView?.({block:'center'});
+      check?.focus();
+    }
     else if (action === 'close-modal' || action === 'modal-backdrop') closeModal();
     else if (action === 'backup') route.startsWith('/experiment/2/') ? backup2() : route.startsWith('/experiment/4/') ? backup4() : openBackup();
     else if (action === 'export-draft') { checkInputs(); try { await persistNow(); } catch {} downloadFile(`人口预测实验-草稿-${new Date().toISOString().slice(0,10)}.json`, JSON.stringify(draft,null,2),'application/json;charset=utf-8'); toast('草稿备份已导出'); }
@@ -415,13 +421,26 @@ document.addEventListener('click', async event => {
       if (!identity) throw new Error('请从 iLAB 平台进入实验，完成身份识别后再提交。');
       checkInputs();
       if (!draft.aiUsage.confirmed) throw new Error('请先确认 AI 使用声明。');
-      pendingSnapshot = makeSnapshot(draft,identity); await persistNow(); queueProgress('heartbeat'); await progressWrites; if (progressError) throw new Error(progressError);
+      pendingSnapshot = makeSnapshot(draft,identity);
+      persistNow().catch(()=>toast('本地保存失败，请下载草稿备份。'));
       const missing = STAGE_IDS.filter(k=>!draft.stages[k].savedNote.trim());
       openModal('确认提交最终代码？',(missing.length ? '<p><strong>任务 '+missing.join('、').toUpperCase()+' 尚未填写观察，建议返回补充。</strong></p>' : '')+'<p>将提交四个任务已保存的代码、观察记录与过程摘要。提交期间继续编辑不会改变本次快照。本次代码将保存到实验数据库，由教师在本站工作台评阅。最终成绩与报告随后回传 iLAB。</p>',`${button('继续检查','close-modal')}${button('确认提交','confirm-submit','','primary','upload')}`);
     }
     else if (action === 'confirm-submit') {
       if (submitting || !pendingSnapshot) return; submitting = true; el.disabled = true; el.textContent = '正在提交…';
-      try { const receipt = await submitSnapshot(config,pendingSnapshot); visits?.mark('submit'); visits?.flush(); draft.receipt = receipt; pendingSnapshot = null;
+      try {
+        el.textContent = '正在核对学习记录…';
+        queueProgress('heartbeat');
+        await progressWrites;
+        if (progressError || progressCount < 10) {
+          pendingSnapshot = null;
+          const reason = progressError ? '学习记录同步失败，请检查连接或恢复实验席位后重试。' + progressError :
+            `服务器已记录 ${progressCount} 个有效步骤，至少需要 10 个。请回到数据观察和各题的模型理解、编程环节，补充尚未完成的学习步骤。`;
+          openModal('报告尚未发送','<p>'+e(reason)+'</p>',button('返回汇总','close-modal','','primary'));
+          return;
+        }
+        el.textContent = '正在提交…';
+        const receipt = await submitSnapshot(config,pendingSnapshot); visits?.mark('submit'); visits?.flush(); draft.receipt = receipt; pendingSnapshot = null;
         await persistNow().catch(()=>false); render(); openModal('已进入教师待评阅队列',`<p>${config.environment==="mock"?"本机模拟数据库已收到报告。":"教学平台已收到报告。"}请在学习记录中查看成绩和教师反馈；当前尚未产生 iLAB 成绩回执。</p><p class="receipt-id">本站提交回执：${e(receipt.receiptId)}</p>`,button('查看学习记录','show-records','','primary')); }
       catch(error) {
         if (error.status>=400 && error.status<500 && error.status!==408) {
@@ -432,7 +451,16 @@ document.addEventListener('click', async event => {
         openModal('提交状态尚未确认',`<p>${e(error.message)}</p><p>本地代码与待提交快照均已保留。请先核对平台记录，再决定是否重试。</p>`,button('返回汇总','close-modal','','primary')); }
       finally { submitting = false; }
     }
-  } catch (error) { toast(error.message || '操作未完成，请保留草稿后重试。'); }
+  } catch (error) {
+    const message = error.message || '操作未完成，请保留草稿后重试。';
+    toast(message);
+    if (action === 'submit-final' && !submitting && !draft.receipt) {
+      pendingSnapshot = null;
+      const reviewAI = identity && !draft.aiUsage.confirmed && !invalidCode.size;
+      openModal('提交前请先检查','<p>'+e(message)+'</p>',reviewAI ?
+        button('前往 AI 使用声明','review-ai','','primary') : button('返回汇总','close-modal','','primary'));
+    }
+  }
 });
 
 document.addEventListener('input', event => {

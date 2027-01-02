@@ -66,7 +66,7 @@ export async function sendActivity(config,attemptId,kind,stepId,actions=[]){
     if(kind==='start' && access.state==='released')await access.enter();
     else throw new Error('请先恢复实验席位。');
   }
-  return callBackend(config,'/api/activity',{attemptId,kind,stepId,actions});
+  return callBackend(config,'/api/activity',{attemptId,kind,stepId,actions},AbortSignal.timeout(15000));
 }
 export async function listSubmissions(config, signal=AbortSignal.timeout(15000)) {
   const rows=new Map(), session=sessionToken();
